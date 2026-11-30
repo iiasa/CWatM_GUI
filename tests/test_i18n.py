@@ -122,3 +122,33 @@ def test_live_switch_round_trip(qapp, isolated_qsettings):
         assert i18n.saved_language() == "en"
     finally:
         i18n.set_language("en")
+
+
+@pytest.mark.qt
+def test_window_titles_and_placeholders_are_translated_live(qapp, isolated_qsettings):
+    from PySide6.QtWidgets import QDialog, QLineEdit, QPlainTextEdit
+    dialog = QDialog()
+    dialog.setWindowTitle("Save")
+    field = QLineEdit(dialog)
+    field.setPlaceholderText("Save")
+    notes = QPlainTextEdit(dialog)
+    notes.setPlaceholderText("Save")
+    try:
+        i18n.set_language("de")
+        assert dialog.windowTitle() == "Speichern"
+        assert field.placeholderText() == "Speichern" and notes.placeholderText() == "Speichern"
+        # a title set while German is active (before or after show) is translated too
+        dialog.setWindowTitle("Load")
+        assert dialog.windowTitle() == "Laden"
+        dialog.show()
+        assert dialog.windowTitle() == "Laden"
+        # a second text of the same widget does not disturb the first
+        field.setPlaceholderText("Load")
+        qapp.processEvents()                    # translated before the next paint
+        assert field.placeholderText() == "Laden"
+        i18n.set_language("en")
+        assert dialog.windowTitle() == "Load" and field.placeholderText() == "Load"
+        assert notes.placeholderText() == "Save"
+    finally:
+        i18n.set_language("en")
+        dialog.close()

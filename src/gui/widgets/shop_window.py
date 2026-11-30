@@ -37,7 +37,8 @@ _ANIMAL_NAMES = S.ANIMAL_NAMES
 
 
 def _droplets(n):
-    return f"{n} droplet{'s' if n != 1 else ''}"
+    """A price / amount of droplets: a sign and a number, so no word needs a plural."""
+    return f"💧 {n}"
 
 
 def _emoji(code):
@@ -71,7 +72,7 @@ def level_row_text(item, status):
         return f"Buy {need} first", False, f"Expert needs the {need} level first"
     if state == S.UNAFFORDABLE:
         missing = int(item["price"]) - S.balance(status)
-        return f"{missing} more droplets needed", False, ""
+        return f"Droplets still needed: {missing}", False, ""
     return "", True, ""
 
 
@@ -174,8 +175,8 @@ class ShopWindow(_AccountDialogBase):
         need = S.points_to_cheapest(self._items, status)
         if need:
             self.body_lay.addWidget(self._note(
-                f"You cannot afford anything yet - the cheapest item needs "
-                f"{_droplets(need)} more."))
+                f"You cannot afford anything yet - droplets still needed for the "
+                f"cheapest item: {need}."))
         self.body_lay.addStretch(1)
         self._grow_to_content()
 

@@ -1140,6 +1140,19 @@ class TestAcceleratorDialogs:
         assert de.translate("Points: 6  ·  Droplets: 💧 4") == "Punkte: 6  ·  Tropfen: 💧 4"
         assert de.translate("Blabla · 6 pt · 💧4") == "Blabla · 6 Pkt. · 💧4"
 
+    def test_every_static_text_of_the_account_windows_is_translated(self, mw_logged_in):
+        from i18n_probe import untranslated
+        from src.gui.widgets.account_dialogs import (AcceleratorAccountWindow,
+                                                     AcceleratorLoginDialog,
+                                                     AdditionsWindow, LeaderboardWindow)
+        windows = [AcceleratorLoginDialog(mw_logged_in), LeaderboardWindow(mw_logged_in)]
+        account = AcceleratorAccountWindow(mw_logged_in)
+        mw_logged_in.worker.succeeded.emit("get_status", self.ACCOUNT)
+        windows.append(account)
+        windows.append(AdditionsWindow(mw_logged_in))
+        for win in windows:
+            assert untranslated(win) == [], type(win).__name__
+
     def test_account_window_logs_out(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
         d = AcceleratorAccountWindow(mw_logged_in)

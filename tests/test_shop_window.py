@@ -76,7 +76,7 @@ def test_nothing_affordable(shop):
     _m, w = shop(_status(3))
     assert not w.btn_animal.isEnabled()
     notes = [lbl.text() for lbl in w.body.findChildren(type(w.lbl_balance))]
-    assert any("needs 2 droplets more" in t for t in notes)
+    assert any("droplets still needed for the cheapest item: 2" in t for t in notes)
 
 
 def test_buying_asks_first_and_uses_the_purchase(shop, monkeypatch):
@@ -140,5 +140,13 @@ def test_level_row_text():
     adv, exp = ITEMS[0], ITEMS[1]
     assert W.level_row_text(exp, _status(100)) == (
         "Buy Advanced first", False, "Expert needs the Advanced level first")
-    assert W.level_row_text(adv, _status(5))[:2] == ("15 more droplets needed", False)
+    assert W.level_row_text(adv, _status(5))[:2] == ("Droplets still needed: 15", False)
     assert W.level_row_text(adv, _status(20, 20, ["advanced"]))[0] == "✓ already bought"
+
+
+def test_every_static_text_of_the_shop_is_translated(shop):
+    from i18n_probe import untranslated
+    _m, w = shop(_status(30))
+    assert untranslated(w) == []
+    _m2, w2 = shop(_status(3))                   # nothing affordable: the other notes
+    assert untranslated(w2) == []

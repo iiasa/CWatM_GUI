@@ -25,7 +25,9 @@ earlier test accounts is gone: this is a clean start.
   delete the Accelerator account itself, contact Accelerator support.
 - **Privacy notice rewritten** (Help ▸ CWatM account privacy): nothing is stored by third
   parties any more, and the notice is checked against the code by the tests.
-- **All new texts are translated** into the 13 GUI languages.
+- **Translations**: the login, account, leaderboard, Shop and Preferences ▸ Account texts are
+  translated into all 13 GUI languages, and window titles and input hints now follow the
+  language too. A test now stops a new English text from being added without its translations.
 
 ---
 

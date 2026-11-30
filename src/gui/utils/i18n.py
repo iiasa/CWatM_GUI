@@ -123,6 +123,13 @@ class Catalog:
             self._cache[text] = hit
         return hit
 
+    def knows(self, text):
+        """True when the table has an entry for ``text`` (a translation that happens to
+        equal the English word still counts)."""
+        if text in self._exact or (text.endswith(":") and text[:-1] in self._exact):
+            return True
+        return any(p[1].fullmatch(text) for p in self._patterns)
+
     def english_of(self, text):
         """The English source of an already translated text (a text copied from one
         widget onto another), or None. An English key is never reversed."""
@@ -234,27 +241,45 @@ def _source_of(text, mnemonic):
     return english.replace("&", "&&") if mnemonic else english
 
 
-def _retext(obj, get, put, mnemonic):
+def _retext(obj, get, put, mnemonic, kind=""):
     """Show ``obj``'s text in the current language, remembering the English source.
 
     ``_i18n_shown`` is what was last put on screen here: a different current text
-    means the code set a new (English) text since, which becomes the new source."""
+    means the code set a new (English) text since, which becomes the new source. ``kind``
+    keeps the bookkeeping of a second text of the same object apart (placeholder, window
+    title)."""
+    shown_key, source_key = _SHOWN + kind, _SOURCE + kind
     current = get()
-    shown = obj.property(_SHOWN)
+    shown = obj.property(shown_key)
     if current == shown:
-        source = obj.property(_SOURCE)
+        source = obj.property(source_key)
         if source is None:
             source = current
     else:
         if not current and shown is None:
             return
         source = _source_of(current, mnemonic)
-        obj.setProperty(_SOURCE, source)
+        obj.setProperty(source_key, source)
     new = _render(source, mnemonic)
     if new != current:
         put(new)
     if new != shown:
-        obj.setProperty(_SHOWN, new)
+        obj.setProperty(shown_key, new)
+
+
+def _retext_widget(obj):
+    """Every translatable text of one widget: a button's or label's text, an input's
+    placeholder, a window's title."""
+    from PySide6.QtWidgets import (QAbstractButton, QLabel, QLineEdit, QPlainTextEdit,
+                                   QTextEdit)
+    if isinstance(obj, QAbstractButton):
+        _retext(obj, obj.text, obj.setText, True)
+    elif isinstance(obj, QLabel) and obj.objectName() != "qtooltip_label":
+        _retext(obj, obj.text, obj.setText, False)
+    elif isinstance(obj, (QLineEdit, QPlainTextEdit, QTextEdit)):
+        _retext(obj, obj.placeholderText, obj.setPlaceholderText, False, ".ph")
+    if obj.isWidgetType() and obj.isWindow():
+        _retext(obj, obj.windowTitle, obj.setWindowTitle, False, ".title")
 
 
 def _show_tooltip(obj, event):
@@ -293,9 +318,9 @@ def _show_tooltip(obj, event):
 
 def _make_translator():
     from PySide6.QtCore import QEvent, QObject
-    from PySide6.QtWidgets import QAbstractButton, QLabel
 
     paint, polish = QEvent.Type.Paint, QEvent.Type.Polish
+    show, title = QEvent.Type.Show, QEvent.Type.WindowTitleChange
     added, changed = QEvent.Type.ActionAdded, QEvent.Type.ActionChanged
     tooltip = QEvent.Type.ToolTip
 
@@ -303,11 +328,8 @@ def _make_translator():
         def eventFilter(self, obj, event):
             kind = event.type()
             try:
-                if kind == paint or kind == polish:
-                    if isinstance(obj, QAbstractButton):
-                        _retext(obj, obj.text, obj.setText, True)
-                    elif isinstance(obj, QLabel) and obj.objectName() != "qtooltip_label":
-                        _retext(obj, obj.text, obj.setText, False)
+                if kind == paint or kind == polish or kind == show or kind == title:
+                    _retext_widget(obj)
                 elif kind == added or kind == changed:
                     action = event.action()
                     if action is not None:
@@ -324,17 +346,15 @@ def _make_translator():
 
 
 def retranslate_all():
-    """Put every existing button, label and action into the current language."""
-    from PySide6.QtWidgets import QAbstractButton, QApplication, QLabel
+    """Put every existing button, label, placeholder, window title and action into the
+    current language."""
+    from PySide6.QtWidgets import QApplication
     app = QApplication.instance()
     if app is None:
         return
     for widget in app.allWidgets():
         try:
-            if isinstance(widget, QAbstractButton):
-                _retext(widget, widget.text, widget.setText, True)
-            elif isinstance(widget, QLabel) and widget.objectName() != "qtooltip_label":
-                _retext(widget, widget.text, widget.setText, False)
+            _retext_widget(widget)
             for action in widget.actions():
                 _retext(action, action.text, action.setText, True)
         except RuntimeError:

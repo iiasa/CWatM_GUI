@@ -393,11 +393,11 @@ class PreferencesWindow(QDialog):
         self.cb_account_count_runs = self._check(
             lay, "Count my full CWatM runs (earn points)",
             "While you are logged in, every successful full run (main run, Windowed "
-            "Run, Batch scenario) is reported to your CWatM account: 1 point per "
-            "distinct model setup (the same settings run again earn no further "
-            "point), and badges as the points add up. Only a one-way fingerprint of "
+            "Run, Batch scenario) is reported to your CWatM account: 1 point and 1 "
+            "droplet per distinct model setup (the same settings run again earn no "
+            "more), and badges as the points add up. Only a one-way fingerprint of "
             "the settings and the number of timesteps (checked, not stored) are "
-            "sent; the server keeps the fingerprint and the day - no paths, no "
+            "sent; the service keeps the fingerprint and the day - no paths, no "
             "settings.")
         self.cb_account_locations = self._check(
             lay, "Record the location of my runs anonymously (first gauge, ~50 km)",

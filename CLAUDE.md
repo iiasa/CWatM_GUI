@@ -555,12 +555,20 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   placeholder makes a template — `Run '{name}'`; captured values are translated only
   when they are catalog words, e.g. `cell`, `3 rows`); **never branch on a displayed
   `text()`** (in German it is not the English literal); **English installs no filter**
-  (zero cost). Not covered: window titles, `QMessageBox` messages, combo items, table
-  headers, placeholders — nor tab titles, rich-text (link) labels and progress-bar
-  texts. `i18n.tr()` exists for the few texts outside the filter's reach: the
-  Preferences category list items, and in the account windows the tab titles, the
-  *Read the full privacy notice* link and the badge progress text (those windows are
-  built fresh on every open, so a construction-time `tr()` follows a switch).
+  (zero cost). Covered: buttons, labels, actions, tooltips, **window titles** and input
+  **placeholders** (`_retext_widget`: `Show` / `WindowTitleChange` / `Polish` / `Paint`), and
+  `QMessageBox` texts (they are labels). Not covered: combo items, table headers, tab titles,
+  rich-text (link) labels and progress-bar texts — `i18n.tr()` exists for the few of those
+  that matter: the Preferences category list items, and in the account windows the
+  *Read the full privacy notice* link and the badge progress text (those windows are built
+  fresh on every open, so a construction-time `tr()` follows a switch). A text that is a
+  number or a count is built so that **no word needs a plural** (`💧 10`, `Droplets still
+  needed: {n}`), because a template cannot inflect. **Coverage is enforced**:
+  `tools/i18n_gap.py` finds the texts the GUI puts on screen, and
+  `tests/test_i18n_backlog.py` fails for a text that is neither a table row nor on the
+  shrinking backlog `translations/untranslated_baseline.txt` (translate texts, then
+  `python tools/i18n_gap.py --write-baseline`); the account, Shop and login windows must be
+  **fully** translated (`tests/i18n_probe.py`).
 - **Asset paths**: never load assets with a relative path (`QPixmap("assets/...")`
   only worked when the CWD happened to contain an assets/ copy — in the frozen
   build assets live in `_internal/`, not next to the .exe). Always resolve through
