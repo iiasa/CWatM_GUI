@@ -264,6 +264,12 @@ class TestPointsService:
         assert f.calls[1][:3] == ("POST", "https://points.example/delete", {"confirm": True})
         assert fake.logouts == 1                                     # logged out afterwards
 
+    def test_reset_history_keeps_the_login(self, service, fake):
+        f = service(FakeResponse(200, self.ME))
+        status = AAC.AcceleratorAccountClient().reset_history()
+        assert f.calls[0][:3] == ("POST", "https://points.example/delete", {"confirm": True})
+        assert fake.logouts == 0 and status["profile"]["username"] == "SMILOVIC Mikhail"
+
     def test_award_run_sends_only_the_fingerprint_and_timesteps(self, service):
         f = service(FakeResponse(200, {"status": "awarded", "points_awarded": 1,
                                        "total_points": 8, "new_badges": []}))

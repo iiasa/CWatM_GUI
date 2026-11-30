@@ -1302,6 +1302,11 @@ class AcceleratorLoginDialog(_AccountDialogBase):
             self.accept()
 
 
+# said wherever the CWatM history can be reset: the two parts of "delete my account"
+ACCELERATOR_ACCOUNT_NOTE = ("To delete your Accelerator account itself, contact Accelerator "
+                            "support (accelerator.iiasa.ac.at).")
+
+
 class AcceleratorAccountWindow(_AccountDialogBase):
     """The logged-in Accelerator user: points, the river badges, the next badge and the
     leaderboard opt-in (the display name is the only thing others ever see)."""
@@ -1387,9 +1392,10 @@ class AcceleratorAccountWindow(_AccountDialogBase):
 
         outer.addWidget(self._line())
         outer.addWidget(self.status)
+        outer.addWidget(self._note(ACCELERATOR_ACCOUNT_NOTE))
         row = QHBoxLayout()
         row.addWidget(self._button("Export my data…", lambda: self._run("export_data")))
-        row.addWidget(self._button("Delete my CWatM data…", self._do_delete))
+        row.addWidget(self._button("Reset my CWatM history…", self._do_reset))
         row.addStretch(1)
         row.addWidget(self._button("Log out", lambda: self._run("logout")))
         close = QPushButton("Close")
@@ -1482,17 +1488,18 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         win.show()
         return win
 
-    def _do_delete(self):
+    def _do_reset(self):
         if QMessageBox.warning(
-                self, "Delete my CWatM data",
-                "Permanently delete everything the CWatM points service stores about you "
-                "- points, badges, purchases, Academy progress, your profile and Field "
-                "Test best?\n\nNot affected: your Accelerator account itself (delete that "
-                "at Accelerator), and the anonymous run-location counts and Field Test "
-                "record, which contain no user.\n\nThis cannot be undone.",
+                self, "Reset my CWatM history",
+                "Reset your CWatM history? Everything the CWatM points service stores about "
+                "you is deleted - points, badges, purchases, Academy progress, your "
+                "profile and Field Test best. You stay logged in and start from zero.\n\n"
+                "Not affected: the anonymous run-location counts and the Field Test "
+                "record (they contain no user).\n\n" + ACCELERATOR_ACCOUNT_NOTE
+                + "\n\nThis cannot be undone.",
                 QMessageBox.Yes | QMessageBox.Cancel,
                 QMessageBox.Cancel) == QMessageBox.Yes:
-            self._run("delete_account")
+            self._run("reset_history")
 
     def _save_export(self, data):
         path, _ = QFileDialog.getSaveFileName(
@@ -1518,16 +1525,14 @@ class AcceleratorAccountWindow(_AccountDialogBase):
     def handle_result(self, op, result):
         if op == "logout":
             self.accept()
-        elif op == "delete_account":
-            QMessageBox.information(self, "Delete my CWatM data",
-                                    "Your CWatM data was deleted and you are logged out.")
-            self.accept()
         elif op == "export_data":
             self._save_export(result or {})
-        elif op in ("get_status", "update_profile") and isinstance(result, dict):
+        elif op in ("get_status", "update_profile", "reset_history") and isinstance(result, dict):
             self._fill(result)
             if op == "update_profile":
                 self._say("Saved.", "text_gray")
+            elif op == "reset_history":
+                self._say("Your CWatM history was reset.", "ok_color")
 
 
 def _open_single(mw, attr, cls):

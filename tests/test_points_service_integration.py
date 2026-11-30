@@ -106,8 +106,8 @@ def test_touch_export_and_delete(client):
     assert touched["profile"]["username"] == "Test User" and touched["earned_points"] == 3
     data = client.export_data()
     assert data["points"]["earned"] == 3 and len(data["runs"]) == 3
-    assert client.delete_account()["status"] == "deleted"
-    assert client.get_status()["earned_points"] == 0                 # nothing left
+    after = client.reset_history()
+    assert after["earned_points"] == 0 and after["profile"]["username"] == "Test User"
 
 
 def _earn(client, n):

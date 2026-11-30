@@ -44,7 +44,7 @@ API call wakes it when it sleeps).
   never decay). `GET /export` returns everything stored for the caller; `POST /delete
   {"confirm": true}` removes the caller's whole `ledger/<uid>/` folder (the anonymous
   aggregates - location counts, Field Test record - contain no user and stay; the
-  Accelerator account itself is Accelerator's). Leaderboard ranks by the balance. Rules: `award_run.py`, `badges.py`,
+  Accelerator account itself is Accelerator's). The leaderboard ranks by **earned** points (spending or decay never costs rank). In the GUI the delete route is "Reset my CWatM history" (the user stays logged in); deleting the Accelerator account itself is Accelerator's. Rules: `award_run.py`, `badges.py`,
   `game.py` (Shop prices, Academy, feature tiers, Field Test). Points = counted runs +
   5 per Academy level; balance = points - purchases.
 - `event_store.py` - one tiny immutable file per event in the routine's read-write folder

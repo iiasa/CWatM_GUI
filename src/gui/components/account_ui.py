@@ -39,7 +39,7 @@ _RESTORE_DELAY_MS = 2500
 
 # Worker operations whose result is the full status dict of the logged-in user.
 _STATUS_OPS = {"restore", "login", "confirm_signup", "reset_password", "get_status",
-               "update_profile", "register", "buy", "touch_activity"}
+               "update_profile", "register", "buy", "touch_activity", "reset_history"}
 # ...of those, the ones that start a session: the offline queue is sent after them.
 _LOGIN_OPS = {"restore", "login", "confirm_signup", "reset_password", "register"}
 # Interactive logins after which the one-time run-location question is asked.

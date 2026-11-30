@@ -189,18 +189,18 @@ def status_of(store, uid, points=None, moment=None):
                         "academy_completed": store.academy_levels(uid)}}
 
 
-def leaderboard_entries(store, moment=None):
-    """(balance, display name, top badge code, uid, country) of every user who opted in,
-    best first - ranked by the points they have (after purchases and decay), the badge is
-    the highest ever earned; ties are ordered by display name."""
-    moment = moment or _utc_now()
+def leaderboard_entries(store):
+    """(earned points, display name, top badge code, uid, country) of every user who opted
+    in, best first - ranked by the points ever earned, so spending in the Shop or a
+    quiet spell never costs rank; ties are ordered by display name."""
     entries = []
     for uid in store.user_ids():
         profile = store.read_profile(uid)
         if not profile.get("show_on_leaderboard") or not profile.get("display_name"):
             continue
-        top = (badges.earned_badges(points_of(store, uid)) or [None])[-1]
-        entries.append((balance_of(store, uid, moment), profile["display_name"], top, uid,
+        earned = points_of(store, uid)
+        top = (badges.earned_badges(earned) or [None])[-1]
+        entries.append((earned, profile["display_name"], top, uid,
                         profile.get("country") or ""))
     entries.sort(key=lambda e: (-e[0], e[1].lower()))
     return entries
@@ -239,7 +239,8 @@ def export_of(store, uid, now=_utc_now):
 
 
 def handle_delete(store, uid, body):
-    """Delete everything stored for the caller - only on an explicit ``confirm: true``."""
+    """Reset the caller's CWatM history: delete everything stored for them - only on an
+    explicit ``confirm: true``. (The Accelerator account itself is not ours to delete.)"""
     if body.get("confirm") is not True:
         return 400, {"error": "confirm_required"}
     return {"status": "deleted" if store.delete_user(uid) else "nothing_stored"}
@@ -426,7 +427,7 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
 
     def ranking(caller_uid):
         if board["at"] is None or clock() - board["at"] > LEADERBOARD_TTL_SECONDS:
-            board["entries"] = leaderboard_entries(store, now())
+            board["entries"] = leaderboard_entries(store)
             board["at"] = clock()
         return leaderboard_rows(board["entries"], caller_uid)
 

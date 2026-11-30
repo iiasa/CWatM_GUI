@@ -427,14 +427,16 @@ class TestDecay:
         assert res["status"] == "bought" and res["balance"] == 27
         assert res["earned_points"] == 40
 
-    def test_the_leaderboard_ranks_by_what_is_left(self, store):
+    def test_the_leaderboard_ranks_by_earned_points_not_by_what_is_left(self, store):
         for uid, name, runs in ((7, "Seven", 12), (8, "Eight", 11)):
             store.write_profile(uid, {"show_on_leaderboard": True, "display_name": name})
             earn(store, uid, runs)
-        PS.handle_buy(store, 7, "trout", lambda: NOW)                    # 12 - 10 = 2
-        rows = PS.leaderboard_rows(PS.leaderboard_entries(store, NOW), 7)
-        assert [(r["username"], r["total_points"]) for r in rows] == [("Eight", 11), ("Seven", 2)]
-        assert rows[1]["top_badge"] == "Breg"                            # the badge stays
+        PS.handle_buy(store, 7, "trout", lambda: NOW)                    # balance 2, earned 12
+        PS.handle_touch(store, 8, lambda: NOW)
+        PS.settle_decay(store, 8, NOW + 6 * WEEK)                        # 8 loses some balance
+        rows = PS.leaderboard_rows(PS.leaderboard_entries(store), 7)
+        assert [(r["username"], r["total_points"]) for r in rows] == [("Seven", 12), ("Eight", 11)]
+        assert rows[0]["top_badge"] == "Breg"
 
 
 class TestExportAndDelete:
@@ -475,7 +477,7 @@ class TestExportAndDelete:
     def test_a_deleted_user_is_off_the_leaderboard_and_can_start_again(self, store):
         self.fill(store)
         PS.handle_delete(store, 7, {"confirm": True})
-        assert PS.leaderboard_entries(store, NOW) == []
+        assert PS.leaderboard_entries(store) == []
         assert PS.handle_claim(store, 7, claim(1), lambda: NOW)["total_points"] == 1
 
     def test_anonymous_aggregates_stay(self, store):

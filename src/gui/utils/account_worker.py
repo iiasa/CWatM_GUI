@@ -27,7 +27,7 @@ OPS = frozenset({
     "username_available", "register", "confirm_signup", "resend_confirmation",
     "request_password_reset", "reset_password",
     "get_status", "update_profile", "award_run", "get_leaderboard", "get_badges",
-    "export_data", "delete_account", "set_remember", "record_location",
+    "export_data", "delete_account", "reset_history", "set_remember", "record_location",
     "get_run_locations", "get_user_locations",
     "academy_complete_level", "academy_reset",
     "get_field_test_record", "get_field_test_highscore", "field_test_submit_score",

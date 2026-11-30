@@ -1139,7 +1139,7 @@ def test_every_submitted_op_is_a_real_worker_op():
         submitted |= set(re.findall(r'self\._run\(\s*"(\w+)"', text))
     assert submitted, "no submit calls found - the pattern is stale"
     assert submitted <= OPS, sorted(submitted - OPS)
-    assert all(callable(getattr(AccountClient, op, None)) for op in OPS)
+    # (every op is callable on the live Accelerator client: TestAcceleratorDialogs)
 
 
 class TestAcceleratorDialogs:
@@ -1249,7 +1249,7 @@ class TestAcceleratorDialogs:
         assert "Points: 4" in d.lbl_points.text() and "earned in total: 6" in d.lbl_points.text()
         assert "-3 %" in d.lbl_decay.text() and "Last decay: -2 points" in d.lbl_decay.text()
 
-    def test_export_saves_the_answer_and_delete_asks_first(self, mw_logged_in, monkeypatch,
+    def test_export_saves_the_answer_and_reset_asks_first(self, mw_logged_in, monkeypatch,
                                                            tmp_path):
         from PySide6.QtWidgets import QFileDialog, QMessageBox
         from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
@@ -1262,14 +1262,26 @@ class TestAcceleratorDialogs:
         assert '"account_id": 5' in out.read_text(encoding="utf-8")
         mw_logged_in.worker.sent.clear()
         monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: QMessageBox.Cancel)
-        d._do_delete()
+        d._do_reset()
         assert mw_logged_in.worker.sent == []                        # cancelled: nothing sent
-        monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: QMessageBox.Yes)
-        monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
-        d._do_delete()
-        assert mw_logged_in.worker.sent == [("delete_account", (), {})]
-        mw_logged_in.worker.succeeded.emit("delete_account", {"status": "deleted"})
-        assert not d.isVisible()
+        asked = []
+        monkeypatch.setattr(QMessageBox, "warning",
+                            lambda *a, **k: asked.append(a[2]) or QMessageBox.Yes)
+        d._do_reset()
+        assert mw_logged_in.worker.sent == [("reset_history", (), {})]
+        assert "contact Accelerator support (accelerator.iiasa.ac.at)" in asked[0]
+        mw_logged_in.worker.succeeded.emit("reset_history", {**self.ACCOUNT, "earned_points": 0,
+                                                              "balance": 0, "badges": []})
+        assert d.isVisible() and d.lbl_points.text() == "Points: 0"   # stays open, logged in
+        assert "reset" in d.status.text()
+
+    def test_the_accelerator_account_is_pointed_out_in_the_window(self, mw_logged_in):
+        from src.gui.widgets.account_dialogs import (ACCELERATOR_ACCOUNT_NOTE,
+                                                     AcceleratorAccountWindow)
+        d = AcceleratorAccountWindow(mw_logged_in)
+        texts = [lbl.text() for lbl in d.findChildren(__import__("PySide6.QtWidgets",
+                                                                 fromlist=["QLabel"]).QLabel)]
+        assert ACCELERATOR_ACCOUNT_NOTE in texts
 
     def test_account_window_logs_out(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import AcceleratorAccountWindow

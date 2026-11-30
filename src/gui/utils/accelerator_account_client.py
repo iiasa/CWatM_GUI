@@ -198,6 +198,13 @@ class AcceleratorAccountClient:
         """Everything the points service stores for this user (one JSON document)."""
         return self._call("GET", "/export")
 
+    def reset_history(self):
+        """Reset the CWatM history: everything the points service stores for this user is
+        deleted; the user stays logged in, with no points. The Accelerator account itself
+        is Accelerator's and is not touched."""
+        self._call("POST", "/delete", {"confirm": True})
+        return self.get_status()
+
     def delete_account(self, *_ignored):
         """Delete everything the points service stores for this user, then log out. The
         Accelerator account itself is Accelerator's and is not touched."""
