@@ -66,7 +66,7 @@ class TestButtonLabels:
     def test_logged_in(self):
         assert account_button_text("logged_in", STATUS) == "Blabla · 1 pt · 💧1"
         tip = account_button_tooltip("logged_in", STATUS)
-        assert "Breg" in tip and "Thames (4 more points)" in tip
+        assert "Breg" in tip and "Thames (points still needed: 4)" in tip
 
     def test_other_states(self):
         assert account_button_text("logged_out", None) == "Log in"
@@ -75,7 +75,7 @@ class TestButtonLabels:
 
     def test_one_point_missing_is_singular(self):
         st = dict(STATUS, total_points=4)
-        assert "(1 more point)" in account_button_tooltip("logged_in", st)
+        assert "(points still needed: 1)" in account_button_tooltip("logged_in", st)
 
 
 def _dispose(qapp, *widgets):
@@ -442,13 +442,13 @@ class TestPointDecay:
         h._on_account_succeeded("touch_activity", dict(STATUS, balance=87,
                                                        decayed_points=13,
                                                        inactive_weeks=3))
-        assert any("-13 droplets" in n and "3 weeks" in n for n in h.notes)
+        assert any("droplets -13" in n and "weeks without using CWatM GUI: 3" in n for n in h.notes)
         assert h._account_button.text() == "Blabla · 1 pt · 💧87"
 
     @pytest.mark.parametrize("result,text", [
         ({"decayed_points": 0, "inactive_weeks": 2}, ""),
         ({"decayed_points": 1, "inactive_weeks": 1},
-         "-1 droplet - CWatM GUI was not used for 1 week."),
+         "droplets -1 - weeks without using CWatM GUI: 1."),
         ({}, ""),
     ])
     def test_decay_message(self, result, text):
@@ -522,7 +522,7 @@ AWARDED = {"status": "awarded", "points_awarded": 1, "total_points": 5,
 class TestAwardMessages:
     def test_awarded_with_badge(self):
         lines = account_ui.award_messages(AWARDED)
-        assert lines[0] == "CWatM account: +1 point and +1 droplet for this run (points in total: 5)."
+        assert lines[0] == "CWatM account: points +1, droplets +1 for this run (points in total: 5)."
         assert "Thames" in lines[1]
 
     def test_quiet_for_duplicate(self):
@@ -571,7 +571,7 @@ class TestPointsForRuns:
         h = self._logged_in(host)
         h._on_run_recorded(_run())
         h._on_account_succeeded("award_run", AWARDED)
-        assert h.notes[0].startswith("CWatM account: +1 point")
+        assert h.notes[0].startswith("CWatM account: points +1")
         assert any("Thames" in n for n in h.notes)
         assert h.fake.sent[-1] == ("get_status", (), {})
 

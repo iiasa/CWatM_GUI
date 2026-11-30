@@ -29,7 +29,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QToolButton, QMessageBox
 
 from src.gui import __version__ as GUI_VERSION
-from src.gui.utils import (academy_progress, account_config, account_runs,
+from src.gui.utils import (academy_progress, account_config, account_runs, i18n,
                            account_shop, run_ledger)
 from src.gui.utils.gui_log import get_logger
 
@@ -55,9 +55,8 @@ def award_messages(result):
     if status == "awarded":
         pts = result.get("points_awarded", 1)
         total = result.get("total_points", result.get("earned_points", "?"))
-        plural = "s" if pts != 1 else ""
-        lines = [f"CWatM account: +{pts} point{plural} and +{pts} droplet{plural} for "
-                 f"this run (points in total: {total})."]
+        lines = [f"CWatM account: points +{pts}, droplets +{pts} for this run "
+                 f"(points in total: {total})."]
         for badge in result.get("new_badges") or []:
             lines.append(f"CWatM account: 🏅 new badge - {badge.get('name')}!")
         return lines
@@ -88,9 +87,8 @@ def decay_message(result):
     if pts <= 0:
         return ""
     weeks = int(result.get("inactive_weeks") or 0)
-    return (f"CWatM account: -{pts} droplet{'s' if pts != 1 else ''} - CWatM GUI was not "
-            f"used for {weeks} week{'s' if weeks != 1 else ''}. Log in at least once a "
-            "week to keep your droplets.")
+    return (f"CWatM account: droplets -{pts} - weeks without using CWatM GUI: {weeks}. "
+            "Log in at least once a week to keep your droplets.")
 
 
 def account_button_text(state, status):
@@ -111,17 +109,17 @@ def account_button_tooltip(state, status):
     if state == "logged_in" and status:
         badges = [b.get("name", "") for b in status.get("badges") or []]
         earned = account_shop.earned(status)
-        lines = [f"Logged in as {(status.get('profile') or {}).get('username', '')}",
-                 f"Points: {earned}",
-                 f"Droplets: {account_shop.balance(status)}"]
-        lines.append("Badges: " + (", ".join(badges) if badges else "none yet"))
+        lines = [i18n.tr(f"Logged in as {(status.get('profile') or {}).get('username', '')}"),
+                 i18n.tr(f"Points: {earned}"),
+                 i18n.tr(f"Droplets: {account_shop.balance(status)}")]
+        lines.append(i18n.tr(f"Badges: {', '.join(badges)}" if badges else "Badges: none yet"))
         nxt = status.get("next_badge")
         if nxt:
             # badges follow the EARNED points - spending never moves the goal
             missing = max(0, nxt.get("points_required", 0) - earned)
-            lines.append(f"Next badge: {nxt.get('name')} "
-                         f"({missing} more point{'s' if missing != 1 else ''})")
-        lines.append("Click to open your account")
+            lines.append(i18n.tr(f"Next badge: {nxt.get('name')} "
+                                 f"(points still needed: {missing})"))
+        lines.append(i18n.tr("Click to open your account"))
         return "\n".join(lines)
     if state == "offline":
         return ("Your CWatM account could not be reached (no connection).\n"
@@ -848,7 +846,7 @@ class AccountMixin:
 
     def _account_note(self, text):
         try:
-            self.append_to_cwatminfo(text + "\n")
+            self.append_to_cwatminfo(i18n.tr(text) + "\n")
         except Exception:
             log.debug("output box note failed", exc_info=True)
         try:
