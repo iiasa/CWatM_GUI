@@ -105,7 +105,16 @@ def table_keys():
 def template_matches(text, keys):
     """True when ``text`` (with ``{}`` holes) is covered by a ``{name}`` template row."""
     shape = re.sub(r"\{[^}]*\}", "{}", text)
-    return any(re.sub(r"\{[^}]*\}", "{}", k) == shape for k in keys if "{" in k)
+    templates = [k for k in keys if "{" in k]
+    if any(re.sub(r"\{[^}]*\}", "{}", k) == shape for k in templates):
+        return True
+    # a literal text ("Points: 0") that a template row ("Points: {points}") fills in at run time
+    for k in templates:
+        rx = "".join("(.+?)" if part.startswith("{") else re.escape(part)
+                     for part in re.split(r"(\{[^}]*\})", k) if part)
+        if re.fullmatch(rx, text, re.S):
+            return True
+    return False
 
 
 # product names, settings-file key names and the like: the same in every language

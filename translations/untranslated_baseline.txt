@@ -1,159 +1,85 @@
-'{}' is already in the timeseries
 '{}' not found
-(no file)
 (no settings file - press Load, or drop one here)
-+{} for every basin found, minus the kilometers of every wrong click
 <a href="privacy" style="color: {};">{}</a>
 A guided, ten-level introduction to the CWatM GUI
-A login is already running.
-A ten-level guided tour of the CWatM GUI.
-Active side has no file on disk to reload.
-Add '{}' to the last opened Timeseries window
 Add option
-Add to timeseries
 Added gauge {} ({} {}) - use Copy Gauge to write all gauges to the settings.
-Ask about CWatM…  (Enter to send, Shift+Enter for a new line)
 BRIEFING
-Badge: {}
-Badge: {} — CWatM Academy complete!
-Basin skipped: -{} points. Awaiting target …
 Basin2 map build failed: {}
-Begin
-Bold
 Boolean options from the [Options] section:
-CWatM Academy - Field Test
 CWatM world map
 Cheat - you can use all animals
 Check settingsfile: {} missing file(s), {} unresolved placeholder(s), {} settings problem(s){}{} - see the output box
-Choose a browser (Edge / Chrome) - Google's sign-in page opens in it; sign in there
-Choose a level
 Chord Analysis
 Cleared Check settingsfile marks and bookmarks
 Click a location first to create a gauge.
 Click a variable to insert it at the cursor in the settings editor.\nRight-click it to pick the output type instead.\n✓ = already written by this settings file (click again to take it out);  [index] = an array variable, you are asked which one.
 Click on the map to pick a point.
-Completed ✓ - do it again
-Completed ✓ - next level
 Configuration Options
 Confirm this outlet
-Continue
 Continue to Level 2
-Copy
-Could not add the sector:\n{}: {}
-Could not build the map.
-Could not build the timeseries:\n{}: {}
-Could not display the map.
-Could not load the list of river basins.
-Could not load the upstream-area map.
 Could not open the file:\n{}
 Could not read the file:\n{}
-Could not reload:\n{}
-Could not save - the file is open in Excel (or read-only).\nClose it there and try again.
 Could not save the file:\n{}
-Discard your edits and load another Excel file?
-Discard your edits and reload the workbook from disk?
 Displayed period: {} – {}{}
 Double-click a result to open it: .nc → map, .csv → timeseries, WaterCycle .csv → sunburst.
-Edited - gray lines are virtual padding (never saved). Save or reload to diff again.
 End Date:
-Excel
-Excel — {}
-Field Test - statistics
 Filter name, unit or description…
 Filter options…
 Find in output
-Find text:
 Flow duration of the displayed period for the given timeserie
 Flow regime (diagram of one year) of the displayed period for the given timeserie
-From now on you see the shape of a river basin, not its name - one of the {} biggest on Earth. Find it on the map and click anywhere inside it: +{} for a hit, a miss costs the distance to the basin (at most 1000, then 500, then 250).
-Highscore: –
 Lets you select every animal for the live discharge plot without buying it in the Shop - for this session only: it is off again the next time CWatM GUI starts. Works without a login.
-Level 2
-Level {}: {}
-Loading {} …
-Log in to continue
-Log out of NotebookLM?\n\nThe stored Google session is removed from this computer; you will need to sign in again to ask questions.
-Logged in to NotebookLM - click to log out (removes the stored Google session from this computer)
 Logged in to the CWatM account as {}
-Login to NotebookLM
 MISSION
-Map unavailable: {}\n(needs folium and PySide6 QtWebEngine)
-Mark level complete
 Mean Weekly Fluxes
 Mean weekly fluxes (mm/week) over the year of a daily WaterCycle csv
-Monthly timeseries of '{}'
-New here
-New highscore
 New mask created at {} - use Copy Mask to save it.
 Next
 No boolean options found
-No differences to navigate.
 No mask to zoom to.
 No result columns found in the file.
 No settings file is currently open in the main editor, and the example settings file could not be loaded - MaskMap/Gauges could not be written.
 None of the result files could be read.
-Notebook id or URL (leave empty for the default CWatM notebook):
-NotebookLM login
-NotebookLM notebook
 Nothing to check - load a settings file first
 Nothing to save yet.
 Observed ({}) loaded, but no overlapping dates with this series.
-Open a Timeseries of a sector first
 Panels
 PathOut does not exist yet.\n\nRun the model (or use Tools ▸ Create PathOut Folder) first, then reopen the Output Explorer.
 Pick the outlet of your catchment
-Points: 0
 Removed gauge {} ({} {}) - use Copy Gauge to update the settings.
 Replace with:
 Replaced {} occurrence(s)
 Replaced {} occurrence(s) in the selection
-Right-click on a sector (e.g. Rain) to add it
-Right-click on a sector (e.g. Rain) to see its timeseries
 Save CSV
 Save the table and all sunbursts as a self-contained HTML file (opens in any browser)
 Save the values of this plot as a CSV file (for the selected station and period)
 Show the water balance of a WaterCycle_areasum_monthtot.csv as a chord diagram
 Spin Date:
-Start Over
-Start walkthrough
 Surface water usually flows from upstream to downstream.\n\nThe map on the left shows the upstream area for each point - the more blue a cell is, the more cells are upstream of it.\n\nChoose the most downstream point of the area you want to simulate, its outlet. Everything upstream of that point is your watershed: every drop of rain that falls anywhere in the watershed and continues to flow as surface water will eventually flow through this outlet.
-That is too many cells to bold in one go.\nMark a smaller block and try again.
-That is {} cells - too much for one copy.\nSelect the cells you need and copy those instead.
 The CWatM account is not available in this version.
 The [Options] section does not contain any True/False settings.
-The two files are identical.
 The world map could not be built: {}
 The world map could not be opened:\n{}
 The {} {} badge
 These locations could not be loaded (see gui.log).
 This settings file already defines every option the GUI knows about.
 This settings file has no [OPTIONS] section to add it to.
-Try the outlet of a different river basin - costs {} points while this one is not found yet
 Windowed Run
 Windowed Run CWatM - {}
 With this window you can check the data of the settings file<br>It will run CWatM but only analyse the data in the settings file<br><br><b style='color:#c0392b;'>Works only if you use a MaskMap map, not coordinates!</b>
-You see the shape of a river basin (right, north up, with its rivers) - about {} km², one of the {} biggest - but not its name. Click anywhere inside that basin on the map: a hit earns {} points, a miss costs the distance to the basin in kilometers (at most 1000, then 500, then 250).
-Your best: 0
 elapsed 0:00
-{}\nnot installed
-{} difference block(s): {} changed line(s) left, {} right (gray = alignment padding). Use Next/Previous Diff.
-{} is not installed on this computer.\n\nChoose another browser?
 {} match(es) in the file
 {} point{} needed for this badge
-{} rows × {} columns   |   {}
 {} | Basin area: {} | Mask: {}
 {}lon: {}, lat: {}
 {}lon: {}, lat: {}\n{}
 {}lon: {}, lat: {}\n{}  |  mean of each week of the year
 {}lon: {}, lat: {}  |  {} km²  |  {} ({} years)
-⇔ Compare settings
-🌀 Watercycle: {}
 🌊 Chord Analysis: {}
 🌊 Flow Diagram: {}
 🌊 Full Waterbalance: {}
 🌊 Mean Weekly Fluxes: {}
 📁 Output Explorer
 📈 Timeseries: {}
-🔒  Your everyday browser windows, cookies and passwords are not touched. Your password goes only to Google.
 🗺️ {} — Basin ({})
-🤖 CWatM AI
