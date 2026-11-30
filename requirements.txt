@@ -121,25 +121,10 @@ pyee==13.0.1
 # ---- CWatM account (optional Accelerator login, points, badges - accelerator_backend/) ----
 # keyring keeps the Accelerator login token in the Windows Credential Manager (Secret
 # Service on Linux) instead of a plain-text QSettings value; imported lazily, never on the
-# startup path. The pins below the keyring line are shared transitive dependencies that
-# came in with the removed Supabase client; they may be trimmed after a clean-venv check.
-pydantic==2.13.5
-pydantic_core==2.46.5
-annotated-types==0.8.0
-typing-inspection==0.4.4
-PyJWT==2.15.0
+# startup path.
 cryptography==50.0.1
 cffi==2.1.1
 pycparser==3.0
-deprecation==2.1.0
-StrEnum==0.4.15
-websockets==15.0.1
-h2==4.4.1
-hpack==4.2.0
-hyperframe==6.1.0
-yarl==1.25.1
-multidict==7.0.0
-propcache==0.5.4
 keyring==25.7.0
 pywin32-ctypes==0.2.3; sys_platform == "win32"
 jaraco.classes==3.4.0
