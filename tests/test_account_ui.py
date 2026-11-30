@@ -705,9 +705,11 @@ def test_same_settings_message():
 
 
 class TestLeaderboard:
-    ROWS = [{"rank": 1, "username": "Anna", "total_points": 12, "top_badge": "Volga",
+    ROWS = [{"rank": 1, "username": "Anna", "country": "AT", "total_points": 12,
+             "top_badge": "Volga",
              "top_badge_code": "volga", "is_me": False},      # no image -> emoji fallback
-            {"rank": 2, "username": "Blabla", "total_points": 6, "top_badge": "Breg",
+            {"rank": 2, "username": "Blabla", "country": "Austria", "total_points": 6,
+             "top_badge": "Breg",
              "top_badge_code": "breg", "is_me": True},
             {"rank": 3, "username": "newbie", "total_points": 0, "top_badge": None,
              "top_badge_code": None, "is_me": False}]
@@ -719,11 +721,12 @@ class TestLeaderboard:
         mw_logged_in.worker.succeeded.emit("get_leaderboard", self.ROWS)
         t = w.table
         assert t.rowCount() == 3
-        assert [t.item(1, c).text() for c in range(4)] == ["2", "Blabla", "Breg", "6"]
-        assert not t.item(1, 2).icon().isNull()            # the medal image
-        assert t.item(0, 2).text() == "🏅 Volga"           # no image -> emoji
+        assert [t.item(1, c).text() for c in range(5)] == \
+            ["2", "Blabla", "Austria", "Breg", "6"]
+        assert not t.item(1, 3).icon().isNull()            # the medal image
+        assert t.item(0, 3).text() == "🏅 Volga"           # no image -> emoji
         assert t.item(1, 1).font().bold() and not t.item(0, 1).font().bold()
-        assert t.item(2, 2).text() == ""                   # no badge yet
+        assert t.item(2, 3).text() == ""                   # no badge yet
         assert "number 2" in w.lbl_me.text()
 
     def test_not_listed_says_how_to_take_part(self, mw_logged_in):
@@ -1236,9 +1239,11 @@ class TestAcceleratorDialogs:
         d._do_save()
         assert mw_logged_in.worker.sent == [] and "name" in d.status.text()
         d.ed_display_name.setText(" Mo ")
+        d.ed_country.setText(" Austria ")
         d._do_save()
         assert mw_logged_in.worker.sent == [
-            ("update_profile", (), {"show_on_leaderboard": True, "display_name": "Mo"})]
+            ("update_profile", (), {"show_on_leaderboard": True, "display_name": "Mo",
+                                    "country": "Austria"})]
         saved = {**self.ACCOUNT, "profile": {**self.ACCOUNT["profile"],
                                              "show_on_leaderboard": True, "display_name": "Mo"}}
         mw_logged_in.worker.succeeded.emit("update_profile", saved)

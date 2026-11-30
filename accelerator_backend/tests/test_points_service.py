@@ -117,7 +117,9 @@ class TestProfileAndLeaderboard:
     def test_status_carries_the_ladder_and_an_empty_profile(self, store):
         st = PS.status_of(store, 7)
         assert [b["code"] for b in st["ladder"]][:2] == ["breg", "thames"]
-        assert st["profile"] == {"show_on_leaderboard": False, "display_name": ""}
+        assert st["profile"] == {"show_on_leaderboard": False, "display_name": "",
+                                 "country": "", "academy_completed": []}
+        assert st["purchases"] == []
 
     @pytest.mark.parametrize("body,ok", [
         ({"show_on_leaderboard": True, "display_name": "Ann"}, True),
@@ -153,7 +155,146 @@ class TestProfileAndLeaderboard:
     def test_rows_never_carry_an_id(self, store):
         self._join(store, 7, "Seven", 1)
         assert set(PS.leaderboard_rows(PS.leaderboard_entries(store), 7)[0]) == {
-            "rank", "username", "total_points", "top_badge", "top_badge_code", "is_me"}
+            "rank", "username", "country", "total_points", "top_badge", "top_badge_code",
+            "is_me"}
+
+
+class TestCountry:
+    def test_country_is_optional_trimmed_and_shown_only_on_the_board(self, store):
+        got = PS.clean_profile({"show_on_leaderboard": True, "display_name": "A",
+                                "country": "  Austria "})
+        assert got["country"] == "Austria"
+        assert PS.clean_profile({"show_on_leaderboard": False, "display_name": ""})["country"] == ""
+        store.write_profile(7, got)
+        PS.handle_claim(store, 7, claim(1), lambda: NOW)
+        assert PS.leaderboard_rows(PS.leaderboard_entries(store), 7)[0]["country"] == "Austria"
+
+
+def earn(store, uid, n):
+    for k in range(n):
+        PS.handle_claim(store, uid, claim(uid * 1000 + k), lambda: NOW)
+
+
+class TestShop:
+    def buy(self, store, code, uid=7):
+        return PS.handle_buy(store, uid, code, lambda: NOW)
+
+    def test_the_price_list_hides_the_reward_item(self):
+        codes = [i["code"] for i in PS.game.items_for_sale()]
+        assert "mole" not in codes and codes[:2] == ["advanced", "expert"]
+
+    def test_needs_the_breg_badge_first(self, store):
+        earn(store, 7, 4)
+        assert self.buy(store, "trout")["status"] == "badge_required"
+
+    def test_buying_spends_points_but_keeps_the_badges(self, store):
+        earn(store, 7, 12)
+        res = self.buy(store, "trout")                      # 10 points
+        assert res["status"] == "bought" and res["earned_points"] == 12 and res["balance"] == 2
+        assert [b["code"] for b in res["badges"]] == ["breg"]
+        assert [p["code"] for p in res["purchases"]] == ["trout"]
+        assert self.buy(store, "trout")["status"] == "already_owned"
+
+    def test_not_enough_points_and_requires(self, store):
+        earn(store, 7, 5)
+        assert self.buy(store, "otter")["status"] == "not_enough_points"
+        assert self.buy(store, "otter")["missing"] == 15
+        assert self.buy(store, "expert")["status"] == "requires_item"
+        assert self.buy(store, "nothing")["status"] == "unknown_item"
+        assert self.buy(store, "mole")["status"] == "reward_only"
+
+    def test_reward_is_given_once_and_can_be_reset_only_if_free(self, store):
+        first = PS.handle_reward(store, 7, "modflow_first_run", lambda: NOW)
+        assert first["status"] == "granted" and first["items"] == ["mole"]
+        assert PS.handle_reward(store, 7, "modflow_first_run", lambda: NOW)["status"] == "already_owned"
+        back = PS.handle_reward(store, 7, "modflow_first_run", lambda: NOW, reset=True)
+        assert back["status"] == "reset" and back["purchases"] == []
+        assert PS.handle_reward(store, 7, "x", lambda: NOW)["status"] == "unknown_reward"
+
+    def test_a_bought_item_is_never_taken_back_by_a_reset(self, store):
+        store.write_purchase(7, "mole", 5, False, "t")
+        assert PS.handle_reward(store, 7, "modflow_first_run", lambda: NOW,
+                                reset=True)["status"] == "not_owned"
+
+
+class TestAcademy:
+    def test_a_level_pays_once_ever_and_reset_keeps_the_points(self, store):
+        first = PS.handle_academy(store, 7, 1, lambda: NOW)
+        assert first["status"] == "awarded" and first["points_awarded"] == 5
+        assert first["earned_points"] == 5 and first["academy_completed"] == [1]
+        assert [b["code"] for b in first["new_badges"]] == ["breg"]
+        assert PS.handle_academy(store, 7, 1, lambda: NOW)["status"] == "already_done"
+        store.reset_academy(7)
+        assert store.academy_levels(7) == []
+        again = PS.handle_academy(store, 7, 1, lambda: NOW)
+        assert again["status"] == "already_done" and again["earned_points"] == 5
+
+    @pytest.mark.parametrize("level", [0, 11, "1", None, True])
+    def test_invalid_level(self, store, level):
+        assert PS.handle_academy(store, 7, level, lambda: NOW) == {"status": "invalid_level"}
+
+    def test_academy_points_add_to_run_points(self, store):
+        earn(store, 7, 2)
+        PS.handle_academy(store, 7, 3, lambda: NOW)
+        assert PS.points_of(store, 7) == 7
+
+
+class TestFeatures:
+    def run(self, store, feature, n, timesteps=365):
+        return PS.handle_feature_run(store, 7, {"feature": feature, **claim(n, timesteps)},
+                                     lambda: NOW)
+
+    def test_first_run_is_bronze_and_counts_once_per_feature(self, store):
+        first = self.run(store, "modflow", 1)
+        assert first["status"] == "awarded" and first["tier"] == "bronze" and first["new_tier"]
+        assert self.run(store, "modflow", 1)["status"] == "same_settings"
+        assert self.run(store, "glacier", 1)["status"] == "awarded"      # another feature
+
+    def test_tiers_replace_each_other(self, store):
+        results = [self.run(store, "pysnowclim", n) for n in range(1, 21)]
+        assert results[18]["tier"] == "bronze" and not results[18]["new_tier"]
+        assert results[19]["tier"] == "silver" and results[19]["new_tier"]
+
+    def test_refusals(self, store):
+        assert self.run(store, "x", 1)["status"] == "unknown_feature"
+        assert self.run(store, "glacier", 1, timesteps=3)["status"] == "too_short"
+        assert PS.handle_feature_run(store, 7, {"feature": "glacier"},
+                                     lambda: NOW)["status"] == "no_settings_hash"
+
+    def test_feature_badges_count_runs(self, store):
+        self.run(store, "modflow", 1)
+        self.run(store, "modflow", 2)
+        assert PS.feature_badges(store, 7) == {"modflow": {"runs": 2}, "pysnowclim": {"runs": 0},
+                                               "glacier": {"runs": 0}}
+
+
+class TestFieldTest:
+    def submit(self, store, uid, score, initials=None):
+        return PS.handle_field_test_score(store, uid, {"score": score, "initials": initials},
+                                          lambda: NOW)
+
+    def test_own_best_and_record(self, store):
+        first = self.submit(store, 7, 3000, "ab")
+        assert first["status"] == "new_highscore" and first["record_status"] == "new_record"
+        assert first["highscore"] == 3000 and first["record_initials"] == "AB"
+        lower = self.submit(store, 8, 1000, "cd")
+        assert lower["status"] == "new_highscore" and lower["record_status"] == "kept"
+        assert lower["record_score"] == 3000 and lower["record_initials"] == "AB"
+        worse = self.submit(store, 7, 10)
+        assert worse["status"] == "kept" and worse["highscore"] == 3000
+
+    def test_the_record_is_readable_without_an_own_best(self, store):
+        self.submit(store, 7, 500, "xy")
+        assert PS.field_test_scores(store) == {"record_score": 500, "record_initials": "XY"}
+
+    @pytest.mark.parametrize("score", [-1, 10_000_001, "5", None, True, 1.5])
+    def test_invalid_score_changes_nothing(self, store, score):
+        assert self.submit(store, 7, score)["status"] == "invalid_score"
+        assert store.read_field_test(7) == {} and store.read_field_test_record() == {}
+
+    def test_initials_need_two_letters(self, store):
+        assert self.submit(store, 7, 5, "a")["record_initials"] is None
+        assert self.submit(store, 7, 9, "a1b2")["record_initials"] == "AB"
 
 
 class TestIdentity:
@@ -314,7 +455,8 @@ class TestHttp:
     def test_profile_round_trip_and_leaderboard(self, base):
         assert self.call(base + "/profile", "tok7",
                          {"show_on_leaderboard": True, "display_name": "Sev"})[1] == \
-            {"show_on_leaderboard": True, "display_name": "Sev"}
+            {"show_on_leaderboard": True, "display_name": "Sev", "country": "",
+             "academy_completed": []}
         self.call(base + "/claim", "tok7", claim(1))
         assert self.call(base + "/me", "tok7")[1]["profile"]["display_name"] == "Sev"
         code, res = self.call(base + "/leaderboard", "tok8")
@@ -333,6 +475,24 @@ class TestHttp:
         assert self.call(base + "/profile", body={"show_on_leaderboard": False,
                                                   "display_name": ""})[0] == 401
         assert self.call(base + "/leaderboard")[0] == 401
+
+    def test_the_new_routes_over_http(self, base):
+        for n in range(5):
+            self.call(base + "/claim", "tok7", claim(n + 1))
+        assert [i["code"] for i in self.call(base + "/shop", "tok7")[1]["items"]][0] == "advanced"
+        code, res = self.call(base + "/buy", "tok7", {"item": "bottle"})
+        assert code == 200 and res["status"] == "bought" and res["balance"] == 3
+        assert self.call(base + "/reward", "tok7", {"reward": "modflow_first_run"})[1]["status"] == "granted"
+        assert self.call(base + "/academy", "tok7", {"level": 2})[1]["status"] == "awarded"
+        assert self.call(base + "/academy/reset", "tok7", {})[1]["academy_completed"] == []
+        assert self.call(base + "/feature", "tok7", {"feature": "glacier", **claim(9)})[1]["tier"] == "bronze"
+        assert self.call(base + "/feature_badges", "tok7")[1]["glacier"] == {"runs": 1}
+        assert self.call(base + "/field_test", "tok7", {"score": 700, "initials": "mo"})[0] == 200
+        assert self.call(base + "/field_test", "tok7")[1]["highscore"] == 700
+        assert self.call(base + "/field_test/record", "tok8")[1] == {"record_score": 700,
+                                                                     "record_initials": "MO"}
+        for path in ("/shop", "/field_test/record"):
+            assert self.call(base + path)[0] == 401
 
     def test_unknown_path(self, base):
         assert self.call(base + "/nothing", "tok7")[0] == 404

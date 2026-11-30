@@ -9,10 +9,10 @@ keep working unchanged; only the backend differs:
   CWatM points service (``accelerator_backend/``, an Accelerator interactive routine)
   with the user's access token. A sleeping service needs 1-2 minutes to wake, so the
   waits are long and an unreachable service is ``offline`` (the offline queue retries);
-- ``update_profile`` / ``get_leaderboard`` / ``get_badges``: the opt-in leaderboard and the
-  badge ladder from the same service;
-- everything else (shop, academy, locations) answers ``not_available``
-  until its counterpart is built; the UI treats that like any other failed request.
+- the leaderboard, Shop, rewards, Academy progress, feature badges and the Field Test are
+  routes of the same service;
+- what has no counterpart yet (run locations, the world map, export / delete account)
+  answers ``not_available``; the UI treats that like any other failed request.
 
 Login is the device flow in ``accelerator_auth``: the user opens the Accelerator
 login page in a browser, gets a short code and types it into the GUI.
@@ -22,7 +22,7 @@ Synchronous, network I/O - used from the ``AccountWorker`` thread only.
 
 from src.gui.utils import accelerator_auth as auth
 from src.gui.utils import accelerator_config as config
-from src.gui.utils.account_client import AccountError
+from src.gui.utils.account_client import AccountError, shop_refusal
 from src.gui.utils.gui_log import get_logger
 
 log = get_logger("accelerator_account_client")
@@ -125,19 +125,32 @@ class AcceleratorAccountClient:
             raise AccountError("server_error", detail=f"HTTP {res.status_code}")
         return data
 
-    def _with_points(self, status, timeout):
-        me = self._call("GET", "/me", timeout=timeout)
-        for key in ("earned_points", "balance", "badges", "next_badge", "ladder"):
+    @staticmethod
+    def _apply_points(status, me):
+        """Merge the service's view (points, badges, purchases, profile settings)."""
+        for key in ("earned_points", "balance", "badges", "next_badge", "ladder",
+                    "purchases"):
             if key in me:
                 status[key] = me[key]
-        if isinstance(me.get("profile"), dict):           # the leaderboard opt-in + name
+        if isinstance(me.get("profile"), dict):           # opt-in, name, country, academy
             status["profile"] = {**status["profile"], **me["profile"]}
         return status
 
-    def update_profile(self, show_on_leaderboard=None, display_name=None, **_ignored):
-        """Leaderboard opt-in + the name shown there; answers the refreshed status."""
+    def _with_points(self, status, timeout):
+        return self._apply_points(status, self._call("GET", "/me", timeout=timeout))
+
+    def _merged(self, answer):
+        """A service answer that carries the status (buy, rewards): the identity part
+        plus the answer - its own keys (``status``, ``item``, ...) are kept."""
+        status = self._apply_points(self._status(), answer)
+        return {**status, **{k: v for k, v in answer.items() if k not in status}}
+
+    def update_profile(self, show_on_leaderboard=None, display_name=None, country=None,
+                       **_ignored):
+        """Leaderboard opt-in + the name and country shown there; answers the status."""
         self._call("POST", "/profile", {"show_on_leaderboard": show_on_leaderboard,
-                                        "display_name": display_name}, _STATUS_TIMEOUT_S)
+                                        "display_name": display_name,
+                                        "country": country or ""}, _STATUS_TIMEOUT_S)
         return self.get_status()
 
     def get_leaderboard(self, limit=100):
@@ -155,6 +168,55 @@ class AcceleratorAccountClient:
         return self._call("POST", "/claim",
                           {"settings_hash": meta.get("settings_hash"),
                            "timesteps": meta.get("timesteps")}, _WAKE_TIMEOUT_S)
+
+    # ---- the Shop and rewards --------------------------------------------------------
+    def get_shop_items(self):
+        return self._call("GET", "/shop").get("items") or []
+
+    def buy(self, item_code):
+        """A refusal (not enough points, no Breg badge yet, ...) raises with its message."""
+        code = (item_code or "").strip().lower()
+        if not code:
+            raise AccountError("invalid_input", "No item chosen.")
+        answer = self._call("POST", "/buy", {"item": code})
+        refusal = shop_refusal(answer)
+        if refusal is not None:
+            raise refusal
+        return self._merged(answer)
+
+    def claim_reward(self, reward):
+        return self._merged(self._call("POST", "/reward", {"reward": str(reward)}))
+
+    def reset_reward(self, reward):
+        return self._merged(self._call("POST", "/reward/reset", {"reward": str(reward)}))
+
+    # ---- the Academy ------------------------------------------------------------------
+    def academy_complete_level(self, level):
+        return self._call("POST", "/academy", {"level": int(level)})
+
+    def academy_reset(self):
+        return self._call("POST", "/academy/reset", {})
+
+    # ---- feature badges ---------------------------------------------------------------
+    def get_feature_badges(self):
+        return self._call("GET", "/feature_badges")
+
+    def record_feature_run(self, feature, meta):
+        meta = meta or {}
+        return self._call("POST", "/feature", {
+            "feature": str(feature), "settings_hash": meta.get("settings_hash"),
+            "timesteps": meta.get("timesteps")}, _WAKE_TIMEOUT_S)
+
+    # ---- the Field Test ---------------------------------------------------------------
+    def get_field_test_record(self):
+        return self._call("GET", "/field_test/record")
+
+    def get_field_test_highscore(self):
+        return self._call("GET", "/field_test")
+
+    def field_test_submit_score(self, score, initials=None):
+        return self._call("POST", "/field_test",
+                          {"score": int(score), "initials": initials or None})
 
     def close(self):
         """GUI is closing: without "stay logged in" the stored login goes with it."""

@@ -80,6 +80,60 @@ def test_leaderboard_opt_in_and_ranking(client):
     assert client.get_leaderboard() == []
 
 
+def test_country_travels_with_the_profile(client):
+    client.award_run("u", {"settings_hash": H, "timesteps": 365})
+    status = client.update_profile(True, "Tester", "Austria")
+    assert status["profile"]["country"] == "Austria"
+    assert client.get_leaderboard()[0]["country"] == "Austria"
+
+
+def _earn(client, n):
+    for k in range(n):
+        client.award_run("u", {"settings_hash": f"{k:064x}", "timesteps": 365})
+
+
+def test_shop_buy_is_a_status_and_a_refusal_is_an_error(client):
+    assert [i["code"] for i in client.get_shop_items()][:2] == ["advanced", "expert"]
+    with pytest.raises(AccountError) as exc:
+        client.buy("trout")                                   # no Breg badge yet
+    assert exc.value.code == "badge_required"
+    _earn(client, 12)
+    bought = client.buy("trout")
+    assert bought["status"] == "bought" and bought["balance"] == 2
+    assert bought["profile"]["username"] == "Test User" and bought["email"] == "t@example.org"
+    assert [p["code"] for p in bought["purchases"]] == ["trout"]
+    with pytest.raises(AccountError) as exc:
+        client.buy("otter")
+    assert exc.value.code == "not_enough_points" and "more point" in exc.value.message
+    assert client.get_status()["purchases"][0]["code"] == "trout"
+
+
+def test_reward_round_trip_returns_a_status(client):
+    got = client.claim_reward("modflow_first_run")
+    assert got["status"] == "granted" and "profile" in got
+    assert [p["code"] for p in got["purchases"]] == ["mole"]
+    assert client.reset_reward("modflow_first_run")["purchases"] == []
+
+
+def test_academy_points_and_progress(client):
+    done = client.academy_complete_level(1)
+    assert done["status"] == "awarded" and done["academy_completed"] == [1]
+    assert client.get_status()["profile"]["academy_completed"] == [1]
+    assert client.get_status()["earned_points"] == 5
+    assert client.academy_reset()["academy_completed"] == []
+    assert client.get_status()["earned_points"] == 5          # points stay
+
+
+def test_feature_badges_and_field_test(client):
+    res = client.record_feature_run("glacier", {"settings_hash": H, "timesteps": 365})
+    assert res["status"] == "awarded" and res["tier"] == "bronze" and res["new_tier"]
+    assert client.get_feature_badges()["glacier"] == {"runs": 1}
+    assert client.get_field_test_record() == {"record_score": 0, "record_initials": None}
+    sub = client.field_test_submit_score(1200, "mo")
+    assert sub["status"] == "new_highscore" and sub["record_initials"] == "MO"
+    assert client.get_field_test_highscore()["highscore"] == 1200
+
+
 @pytest.mark.qt          # imports account_ui
 def test_every_refusal_is_a_status_the_gui_knows(client):
     from src.gui.components.account_ui import _AWARD_FINAL

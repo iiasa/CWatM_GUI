@@ -1142,7 +1142,7 @@ class LeaderboardWindow(_AccountDialogBase):
     """Info ▸ Leaderboard: the users who opted in, ranked by points, with their
     highest badge; the viewer's own row highlighted."""
 
-    COLUMNS = ["#", "User", "Highest badge", "Points"]
+    COLUMNS = ["#", "User", "Country", "Highest badge", "Points"]
     ICON = 32                # px - the badge medal in the table
 
     def __init__(self, mw):
@@ -1155,7 +1155,7 @@ class LeaderboardWindow(_AccountDialogBase):
         outer.addWidget(self._note(
             "Points for full CWatM runs - one per distinct model setup. Only users "
             "who switched on 'Show me on the leaderboard' in their account window "
-            "are listed, under the name they chose."))
+            "are listed, under the name and country they chose."))
         self.lbl_me = self._note("")
         outer.addWidget(self.lbl_me)
 
@@ -1207,14 +1207,15 @@ class LeaderboardWindow(_AccountDialogBase):
         bold.setBold(True)
         for r, entry in enumerate(rows):
             values = [entry.get("rank", ""), entry.get("username", ""),
-                      entry.get("top_badge"), entry.get("total_points", 0)]
+                      entry.get("country") or "", entry.get("top_badge"),
+                      entry.get("total_points", 0)]
             is_me = bool(entry.get("is_me"))
             if is_me:
                 mine = entry
             for c, value in enumerate(values):
-                item = (self._badge_item(value, entry.get("top_badge_code")) if c == 2
+                item = (self._badge_item(value, entry.get("top_badge_code")) if c == 3
                         else QTableWidgetItem(str(value)))
-                if c in (0, 3):
+                if c in (0, 4):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 if is_me:
                     item.setFont(bold)
@@ -1348,13 +1349,18 @@ class AcceleratorAccountWindow(_AccountDialogBase):
             "counted before."))
         body.addWidget(self._line())
 
-        self.cb_leaderboard = QCheckBox("Show me on the leaderboard (name and points only)")
+        self.cb_leaderboard = QCheckBox(
+            "Show me on the leaderboard (name, country and points only)")
         body.addWidget(self.cb_leaderboard)
         form = QFormLayout()
         self.ed_display_name = QLineEdit()
         self.ed_display_name.setMaxLength(40)
         self.ed_display_name.setPlaceholderText("the name the others see")
+        self.ed_country = QLineEdit()
+        self.ed_country.setMaxLength(40)
+        self.ed_country.setPlaceholderText("optional")
         form.addRow("Name on the leaderboard:", self.ed_display_name)
+        form.addRow("Country:", self.ed_country)
         body.addLayout(form)
         save_row = QHBoxLayout()
         save_row.addStretch(1)
@@ -1409,6 +1415,7 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         self.cb_leaderboard.setChecked(bool(profile.get("show_on_leaderboard")))
         self.ed_display_name.setText(profile.get("display_name")
                                      or profile.get("full_name") or "")
+        self.ed_country.setText(profile.get("country") or "")
 
     def _fill_badges(self, badges, nxt, points):
         """The earned badges as medals, then the next one faded with its goal."""
@@ -1442,7 +1449,8 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         name = self.ed_display_name.text().strip()
         if show and not name:
             return self._problem("Please enter the name the others should see.")
-        self._run("update_profile", show_on_leaderboard=show, display_name=name)
+        self._run("update_profile", show_on_leaderboard=show, display_name=name,
+                  country=self.ed_country.text().strip())
 
     def handle_result(self, op, result):
         if op == "logout":

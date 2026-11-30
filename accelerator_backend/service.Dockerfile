@@ -6,6 +6,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY accelerator_backend/award_run.py accelerator_backend/badges.py \
      accelerator_backend/config.py accelerator_backend/event_store.py \
+     accelerator_backend/game.py \
      accelerator_backend/identity.py accelerator_backend/ledger_paths.py \
      accelerator_backend/points_service.py /app/
 

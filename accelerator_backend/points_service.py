@@ -5,8 +5,14 @@ A small HTTP API the desktop GUI calls with the user's Accelerator access token:
     GET  /health            -> {"ok": true}
     GET  /me                -> the caller's points, badges, next badge, badge ladder, profile
     POST /claim             -> {"settings_hash", "timesteps"} : "this run completed"
-    POST /profile           -> {"show_on_leaderboard", "display_name"} : the caller's opt-in
+    POST /profile           -> {"show_on_leaderboard", "display_name", "country"}
     GET  /leaderboard       -> {"rows": [...]} the users who opted in, ranked by points
+    GET  /shop              -> {"items": [...]}      POST /buy {"item"}
+    POST /reward            -> {"reward"} (given once)   POST /reward/reset {"reward"}
+    POST /academy           -> {"level"} (+5 points once)  POST /academy/reset
+    POST /feature           -> {"feature", "settings_hash", "timesteps"}   GET /feature_badges
+    GET  /field_test        -> own best + record     GET /field_test/record
+    POST /field_test        -> {"score", "initials"}
 
 The caller is identified **only** by the token (``identity.verify`` -> ``/user/me``);
 anything identity-like in a request body is ignored. The rules are ``award_run`` and
@@ -29,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import award_run
 import badges
 import event_store
+import game
 import identity
 import ledger_paths
 
@@ -61,14 +68,31 @@ def clean_profile(body):
     name = body.get("display_name")
     name = "".join(ch for ch in name if ch.isprintable()).strip()[:NAME_MAX] \
         if isinstance(name, str) else ""
+    country = body.get("country")
+    country = "".join(ch for ch in country if ch.isprintable()).strip()[:NAME_MAX] \
+        if isinstance(country, str) else ""
     show = body.get("show_on_leaderboard")
     if not isinstance(show, bool) or (show and not name):
         return None
-    return {"show_on_leaderboard": show, "display_name": name}
+    return {"show_on_leaderboard": show, "display_name": name, "country": country}
 
 
 def points_of(store, uid):
-    return len(run_state(store.run_filenames(uid), "")[0])
+    """Points ever earned: one per counted run + the Academy's points (never go down)."""
+    return len(run_state(store.run_filenames(uid), "")[0]) \
+        + game.ACADEMY_POINTS * len(store.academy_point_levels(uid))
+
+
+def spent_of(store, uid):
+    return sum(int(p.get("price_paid") or 0) for p in store.purchases(uid).values())
+
+
+def purchases_list(store, uid):
+    mine = store.purchases(uid)
+    return [{"code": it["code"], "kind": it["kind"], "name": it["name"],
+             "price_paid": int(mine[it["code"]].get("price_paid") or 0),
+             "granted": bool(mine[it["code"]].get("granted"))}
+            for it in (game.item(i[0]) for i in game.ITEMS) if it["code"] in mine]
 
 
 def status_of(store, uid, points=None):
@@ -79,15 +103,17 @@ def status_of(store, uid, points=None):
     held = store.badge_codes(uid)
     held_badges = [b for b in LADDER if b["code"] in held]
     profile = store.read_profile(uid)
-    return {"earned_points": points, "balance": points,
+    return {"earned_points": points, "balance": points - spent_of(store, uid),
             "badges": held_badges, "next_badge": badges.next_badge(points),
-            "ladder": LADDER,
+            "ladder": LADDER, "purchases": purchases_list(store, uid),
             "profile": {"show_on_leaderboard": bool(profile.get("show_on_leaderboard")),
-                        "display_name": profile.get("display_name") or ""}}
+                        "display_name": profile.get("display_name") or "",
+                        "country": profile.get("country") or "",
+                        "academy_completed": store.academy_levels(uid)}}
 
 
 def leaderboard_entries(store):
-    """(points, display name, top badge code, uid) of every user who opted in, best first;
+    """(points, display name, top badge code, uid, country) of every user who opted in, best first;
     ties are ordered by display name."""
     entries = []
     for uid in store.user_ids():
@@ -96,7 +122,8 @@ def leaderboard_entries(store):
             continue
         points = points_of(store, uid)
         top = (badges.earned_badges(points) or [None])[-1]
-        entries.append((points, profile["display_name"], top, uid))
+        entries.append((points, profile["display_name"], top, uid,
+                        profile.get("country") or ""))
     entries.sort(key=lambda e: (-e[0], e[1].lower()))
     return entries
 
@@ -105,9 +132,9 @@ def leaderboard_rows(entries, caller_uid, limit=100):
     """The rows the GUI shows. No ids leave the service - only ``is_me`` marks the
     caller's own row."""
     names = {b["code"]: b["name"] for b in LADDER}
-    return [{"rank": i, "username": name, "total_points": points,
+    return [{"rank": i, "username": name, "country": country, "total_points": points,
              "top_badge": names.get(top), "top_badge_code": top, "is_me": uid == caller_uid}
-            for i, (points, name, top, uid) in enumerate(entries[:limit], 1)]
+            for i, (points, name, top, uid, country) in enumerate(entries[:limit], 1)]
 
 
 def handle_claim(store, uid, claim, now=_utc_now):
@@ -116,7 +143,7 @@ def handle_claim(store, uid, claim, now=_utc_now):
     today = moment.strftime("%Y-%m-%d")
     recorded, today_count = run_state(store.run_filenames(uid), today)
     result = award_run.decide(claim, recorded, today_count)
-    points = len(recorded)
+    points = points_of(store, uid)
     if result["status"] == "awarded":
         # minimal data: the file name (day + fingerprint) is the record
         if store.write_run(uid, claim["settings_hash"], today, {"points": result["points_awarded"]}):
@@ -129,6 +156,118 @@ def handle_claim(store, uid, claim, now=_utc_now):
             result = {"status": "same_settings"}
     result["total_points"] = points
     return result
+
+
+def _new_badges(store, uid, points, moment):
+    given = []
+    for badge in badges.new_badges(points, store.badge_codes(uid)):
+        if store.write_badge(uid, badge, moment.isoformat()):
+            given.append(badge)
+    return given
+
+
+def handle_buy(store, uid, code, now=_utc_now):
+    status = status_of(store, uid)
+    owned = set(store.purchases(uid))
+    result = game.decide_buy(code, owned, {b["code"] for b in status["badges"]},
+                             status["balance"])
+    if result["status"] == "bought":
+        store.write_purchase(uid, code, result["price"], False, now().isoformat())
+    return {**status_of(store, uid), **result}
+
+
+def handle_reward(store, uid, reward, now=_utc_now, reset=False):
+    """Give (or, for testing, take back) the free items of a reward. Only items given
+    for free are ever taken back - never one that was bought."""
+    codes = game.items_of_reward(reward) if isinstance(reward, str) else []
+    if not codes:
+        return {**status_of(store, uid), "status": "unknown_reward", "reward": reward}
+    changed = []
+    for code in codes:
+        if reset:
+            mine = store.purchases(uid).get(code)
+            if mine is not None and mine.get("granted") and not mine.get("price_paid") \
+                    and store.remove_purchase(uid, code):
+                changed.append(code)
+        elif store.write_purchase(uid, code, 0, True, now().isoformat()):
+            changed.append(code)
+    done, idle = ("reset", "not_owned") if reset else ("granted", "already_owned")
+    return {**status_of(store, uid), "status": done if changed else idle,
+            "reward": reward, "items": changed}
+
+
+def handle_academy(store, uid, level, now=_utc_now):
+    if not game.valid_level(level):
+        return {"status": "invalid_level"}
+    moment = now()
+    store.mark_academy_level(uid, level)
+    result = {"status": "already_done", "level": level, "points_awarded": 0,
+              "new_badges": []}
+    if store.write_academy_points(uid, level, game.ACADEMY_POINTS):
+        result.update(status="awarded", points_awarded=game.ACADEMY_POINTS)
+        result["new_badges"] = _new_badges(store, uid, points_of(store, uid), moment)
+    st = status_of(store, uid)
+    return {**result, "earned_points": st["earned_points"], "balance": st["balance"],
+            "total_points": st["earned_points"],
+            "academy_completed": store.academy_levels(uid)}
+
+
+def handle_feature_run(store, uid, body, now=_utc_now):
+    """A run with a model feature on: counted under the same rules as a point for a run,
+    once per setup *per feature*; the tier follows the number of counted runs."""
+    feature = body.get("feature")
+    if feature not in game.FEATURES:
+        return {"status": "unknown_feature", "feature": feature}
+    today = now().strftime("%Y-%m-%d")
+    recorded, today_count = run_state(store.feature_filenames(uid, feature), today)
+    claim = clean_claim(body)
+    result = award_run.decide(claim, recorded, today_count)
+    runs = len(recorded)
+    out = {"status": result["status"], "feature": feature, "runs": runs,
+           "tier": game.feature_tier(runs), "new_tier": False}
+    if result["status"] == "awarded" and store.write_feature_run(
+            uid, feature, claim["settings_hash"], today):
+        runs += 1
+        out.update(runs=runs, tier=game.feature_tier(runs),
+                   new_tier=game.feature_tier(runs) != game.feature_tier(runs - 1))
+    elif result["status"] == "awarded":
+        out["status"] = "same_settings"
+    return out
+
+
+def feature_badges(store, uid):
+    return {f: {"runs": len(run_state(store.feature_filenames(uid, f), "")[0])}
+            for f in game.FEATURES}
+
+
+def field_test_scores(store, uid=None):
+    record = store.read_field_test_record()
+    out = {"record_score": int(record.get("score") or 0),
+           "record_initials": record.get("initials")}
+    if uid is not None:
+        mine = store.read_field_test(uid)
+        out.update(highscore=int(mine.get("highscore") or 0), initials=mine.get("initials"))
+    return out
+
+
+def handle_field_test_score(store, uid, body, now=_utc_now):
+    """Keep the greater own best and the greater record of all users."""
+    score = body.get("score")
+    if not game.valid_score(score):
+        return {"status": "invalid_score", **field_test_scores(store, uid)}
+    initials = game.clean_initials(body.get("initials"))
+    mine = store.read_field_test(uid)
+    status = rstatus = "kept"
+    if score > int(mine.get("highscore") or 0):
+        store.write_field_test(uid, {"highscore": score,
+                                     "initials": initials or mine.get("initials")})
+        status = "new_highscore"
+    record = store.read_field_test_record()
+    if score > int(record.get("score") or 0):
+        store.write_field_test_record({"score": score, "initials": initials,
+                                       "set_at": now().isoformat()})
+        rstatus = "new_record"
+    return {"status": status, "record_status": rstatus, **field_test_scores(store, uid)}
 
 
 def clean_claim(body):
@@ -184,29 +323,81 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                     self._send(503, {"error": "identity_unavailable", "reason": exc.reason})
                 return None
 
-        def do_GET(self):
+        # every route: (handler(uid, body) -> payload); all need a valid token
+        def _routes(self):
+            def claim(uid, body):
+                result = handle_claim(store, uid, clean_claim(body), now)
+                if result["status"] == "awarded":
+                    forget_ranking()
+                return result
+
+            def profile(uid, body):
+                cleaned = clean_profile(body)
+                if cleaned is None:
+                    return 400, {"error": "bad_profile"}
+                store.write_profile(uid, cleaned)
+                forget_ranking()
+                return status_of(store, uid)["profile"]
+
+            def academy(uid, body):
+                result = handle_academy(store, uid, body.get("level"), now)
+                if result["status"] == "awarded":
+                    forget_ranking()
+                return result
+
+            def academy_reset(uid, body):
+                store.reset_academy(uid)
+                return {"status": "reset", "academy_completed": []}
+
+            def field_test_score(uid, body):
+                return handle_field_test_score(store, uid, body, now)
+
+            get = {
+                "/me": lambda uid, _b: {"uid": uid, **status_of(store, uid)},
+                "/leaderboard": lambda uid, _b: {"rows": ranking(uid)},
+                "/shop": lambda uid, _b: {"items": game.items_for_sale()},
+                "/feature_badges": lambda uid, _b: feature_badges(store, uid),
+                "/field_test": lambda uid, _b: field_test_scores(store, uid),
+                "/field_test/record": lambda uid, _b: field_test_scores(store),
+            }
+            post = {
+                "/claim": claim,
+                "/profile": profile,
+                "/buy": lambda uid, body: handle_buy(store, uid, body.get("item"), now),
+                "/reward": lambda uid, body: handle_reward(store, uid, body.get("reward"), now),
+                "/reward/reset": lambda uid, body: handle_reward(
+                    store, uid, body.get("reward"), now, reset=True),
+                "/academy": academy,
+                "/academy/reset": academy_reset,
+                "/feature": lambda uid, body: handle_feature_run(store, uid, body, now),
+                "/field_test": field_test_score,
+            }
+            return get, post
+
+        def _dispatch(self, table, body):
             path = self.path.split("?")[0]
             if path == "/health":
                 return self._send(200, {"ok": True})
-            if path == "/leaderboard":
-                who = self._caller()
-                if who:
-                    with lock:
-                        rows = ranking(who["uid"])
-                    self._send(200, {"rows": rows})
+            handler = table.get(path)
+            if handler is None:
+                return self._send(404, {"error": "not_found"})
+            who = self._caller()
+            if not who:
                 return None
+            with lock:
+                result = handler(who["uid"], body)
+            if isinstance(result, tuple):
+                return self._send(*result)
             if path == "/me":
-                who = self._caller()
-                if who:
-                    with lock:
-                        body = status_of(store, who["uid"])
-                    self._send(200, {"uid": who["uid"], "name": who["name"], **body})
-                return None
-            return self._send(404, {"error": "not_found"})
+                result["name"] = who["name"]
+            return self._send(200, result)
+
+        def do_GET(self):
+            return self._dispatch(self._routes()[0], {})
 
         def do_POST(self):
             path = self.path.split("?")[0]
-            if path not in ("/claim", "/profile"):
+            if path not in self._routes()[1]:
                 return self._send(404, {"error": "not_found"})
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -214,8 +405,8 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 return self._send(400, {"error": "bad_request"})
             if length > MAX_BODY_BYTES:
                 return self._send(413, {"error": "too_large"})
-            who = self._caller()
-            if not who:
+            who_first = self._caller()          # no body is read for a refused token
+            if not who_first:
                 return None
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
@@ -223,18 +414,10 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                     raise ValueError("not an object")
             except ValueError:
                 return self._send(400, {"error": "bad_request"})
-            if path == "/profile":
-                profile = clean_profile(body)
-                if profile is None:
-                    return self._send(400, {"error": "bad_profile"})
-                with lock:
-                    store.write_profile(who["uid"], profile)
-                    forget_ranking()
-                return self._send(200, status_of(store, who["uid"])["profile"])
             with lock:
-                result = handle_claim(store, who["uid"], clean_claim(body), now)
-                if result["status"] == "awarded":
-                    forget_ranking()
+                result = self._routes()[1][path](who_first["uid"], body)
+            if isinstance(result, tuple):
+                return self._send(*result)
             return self._send(200, result)
 
     server = ThreadingHTTPServer((host, port), Handler)

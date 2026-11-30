@@ -86,3 +86,91 @@ class EventStore:
     def user_ids(self):
         """Every user that has a folder in the ledger."""
         return sorted(int(n) for n in self._list(self._dir("ledger")) if n.isdigit())
+
+    # ---- academy progress (mutable list) and its points (immutable, once per level) ------
+    def _udir(self, uid, sub):
+        return self._dir(f"ledger/{self._uid(uid)}/{sub}")
+
+    def academy_levels(self, uid):
+        return sorted(int(n[:-5]) for n in self._list(self._udir(uid, "academy"))
+                      if n.endswith(".json") and n[:-5].isdigit())
+
+    def mark_academy_level(self, uid, level):
+        return self._create(self._udir(uid, "academy"), f"{int(level)}.json", {})
+
+    def reset_academy(self, uid):
+        """Forget the progress - never the points (``academy_points`` stays)."""
+        for name in self._list(self._udir(uid, "academy")):
+            os.remove(os.path.join(self._udir(uid, "academy"), name))
+
+    def academy_point_levels(self, uid):
+        return {int(n[:-5]) for n in self._list(self._udir(uid, "academy_points"))
+                if n.endswith(".json") and n[:-5].isdigit()}
+
+    def write_academy_points(self, uid, level, points):
+        return self._create(self._udir(uid, "academy_points"), f"{int(level)}.json",
+                            {"points": points})
+
+    # ---- purchases (and rewards given for free) -------------------------------------------
+    def purchases(self, uid):
+        """``{code: {"price_paid", "granted"}}``; an unreadable file counts as free."""
+        out = {}
+        for name in self._list(self._udir(uid, "purchases")):
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(self._udir(uid, "purchases"), name), encoding="utf-8") as fh:
+                    data = json.load(fh)
+            except (OSError, ValueError):
+                data = {}
+            out[name[:-5]] = data if isinstance(data, dict) else {}
+        return out
+
+    def write_purchase(self, uid, code, price_paid, granted, recorded_at):
+        return self._create(self._udir(uid, "purchases"), f"{code}.json",
+                            {"price_paid": price_paid, "granted": granted,
+                             "recorded_at": recorded_at})
+
+    def remove_purchase(self, uid, code):
+        try:
+            os.remove(os.path.join(self._udir(uid, "purchases"), f"{code}.json"))
+        except FileNotFoundError:
+            return False
+        return True
+
+    # ---- feature runs: features/<feature>/<date>-<hash>.json ------------------------------
+    def feature_filenames(self, uid, feature):
+        return self._list(self._udir(uid, f"features/{feature}"))
+
+    def write_feature_run(self, uid, feature, settings_hash, date):
+        return self._create(self._udir(uid, f"features/{feature}"),
+                            ledger_paths.run_event_filename(settings_hash, date), {})
+
+    # ---- field test: own best (mutable) and the record of all users (one file) ------------
+    def read_json(self, relative):
+        try:
+            with open(os.path.join(self._dir(relative)), encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def write_json(self, relative, data):
+        path = self._dir(relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, sort_keys=True)
+        os.replace(tmp, path)
+
+    def read_field_test(self, uid):
+        return self.read_json(f"ledger/{self._uid(uid)}/field_test.json")
+
+    def write_field_test(self, uid, data):
+        self.write_json(f"ledger/{self._uid(uid)}/field_test.json", data)
+
+    def read_field_test_record(self):
+        return self.read_json("ledger/field_test_record.json")
+
+    def write_field_test_record(self, data):
+        self.write_json("ledger/field_test_record.json", data)

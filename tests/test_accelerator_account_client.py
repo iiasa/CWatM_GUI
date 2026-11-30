@@ -132,8 +132,8 @@ class TestStayLoggedIn:
 
 
 class TestNotBuiltYet:
-    @pytest.mark.parametrize("op", ["buy", "record_feature_run",
-                                    "academy_complete_level", "claim_reward"])
+    @pytest.mark.parametrize("op", ["record_location", "get_run_locations",
+                                    "get_user_locations", "export_data", "delete_account"])
     def test_other_operations_answer_not_available(self, fake, op):
         with pytest.raises(AccountError) as exc:
             getattr(AAC.AcceleratorAccountClient(), op)("anything", key=1)
@@ -212,10 +212,11 @@ class TestPointsService:
 
     def test_update_profile_posts_then_answers_the_status(self, service):
         f = service(FakeResponse(200, self.ME))
-        status = AAC.AcceleratorAccountClient().update_profile(True, "Mo", ignored=1)
+        status = AAC.AcceleratorAccountClient().update_profile(True, "Mo", "Austria", ignored=1)
         post, get = f.calls
         assert post[:3] == ("POST", "https://points.example/profile",
-                            {"show_on_leaderboard": True, "display_name": "Mo"})
+                            {"show_on_leaderboard": True, "display_name": "Mo",
+                             "country": "Austria"})
         assert get[1].endswith("/me") and status["earned_points"] == 7
 
     def test_leaderboard_and_badges(self, service):
