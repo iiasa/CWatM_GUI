@@ -117,10 +117,15 @@ def test_anonymous_aggregates_hold_no_user(notice, tmp_path):
     store.write_profile(42, {"share_locations": True})
     ps.handle_location(store, 42, {"lon": 16.3, "lat": 48.1}, {}, "2026-11-30")
     ps.handle_field_test_score(store, 42, {"score": 100, "initials": "ab"})
-    for name in ("run_locations.json", "field_test_record.json"):
+    import json
+    expected = {"run_locations.json": {"cells"},
+                "field_test_record.json": {"score", "initials", "set_at"}}
+    for name, keys in expected.items():
         with open(os.path.join(str(tmp_path), "ledger", name), encoding="utf-8") as fh:
-            text = fh.read()
-        assert "42" not in text.replace("48.25", "").replace("16.25", ""), name
+            data = json.load(fh)
+        assert set(data) == keys, name                      # no user field, ever
+        if name == "run_locations.json":
+            assert all("," in cell and isinstance(n, int) for cell, n in data["cells"].items())
     assert "Kept without any link to you" in notice
 
 
