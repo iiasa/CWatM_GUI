@@ -1,5 +1,13 @@
 # SAST plan – CWatM GUI
 
+> **Status 2026-11:** the CWatM account no longer runs on Supabase — login, points and
+> badges moved to IIASA's Accelerator (`accelerator_backend/`, `documentation/CWatM_GUI_Account.md`,
+> story in `CWatM_GUI_History.md`). Everything below about Supabase (row level security,
+> migrations, Edge Functions, the publishable key) is **kept as the record of the review** and
+> no longer describes running code; findings about the GUI itself still apply. The current
+> data and consent rules are `documentation/CWatM_Account_Privacy.md` and the tests tying it
+> to the code.
+
 *Static Application Security Testing for `iiasa/CWatM_GUI`, written 2026-10-01.
 The repo is **public**, so GitHub's CodeQL code scanning, secret scanning and push
 protection are free. Findings are tracked in [`security.md`](security.md).*

@@ -27,6 +27,10 @@ are persisted keys or file names.
 | `analysis_netcdf.py` (data layer + Plotly viewer) | `analysis_netcdf_base.py` (`NetcdfDataBase`, data layer only) | — |
 | Check settingsfile + separate *Clear checking* (Shift+F4) | one F4 toggle item (`toggle_check_settings`) | — |
 | Shop animals `fish` / `sailboat` | `trout` / `bottle` (migration `20261007120000_shop_animals_v2.sql`; purchases cascade, nobody lost an animal) | old emoji names map to the same codes in `account_shop.ANIMAL_CODES` |
+| CWatM account on **Supabase** (`account_client.py`, `supabase/`, Register / Forgot password / username login) | the **Accelerator login + points service** (`accelerator_auth.py`, `accelerator_account_client.py`, `accelerator_backend/`) | the worker ops keep their names (`award_run`, `get_status`, …), so the mixin and dialogs did not change; `account_errors.py` holds `AccountError` |
+| Spendable *points* / *earned in total* | **droplets** (`balance`) / **points** (`earned_points`) | the service and status keys keep `balance` / `earned_points`; the Shop's `not_enough_points` refusal code is unchanged |
+| Leaderboard ranked by the *actual* points | ranked by **earned points** | a purchase or decay no longer costs rank |
+| Account window ▸ *Delete account…* | ▸ **Reset my CWatM history…** (`reset_history`, route `/delete`) | the Accelerator account itself is Accelerator's; the dialog says *contact Accelerator support* |
 | `t5*` routing libraries | `t6*` (`t6.dll`, `t6_linux.so`, `t6_mac_arm64.so`, `t6_mac_x86_64.so`) — since CWatM 1.07 | — |
 
 ## Removed features
@@ -62,6 +66,17 @@ are persisted keys or file names.
 - **Single-file `cwatm_gui.spec`** — only the one-folder `cwatm_gui_dir.spec` remains.
 - **`build_env/`** — a copied venv, deprecated; the project venv is `venv/`.
 - **`cwatm`/`src` trees as PyInstaller datas** — code ships only in the PYZ (report §4.2).
+
+- **The Supabase account** (2026-11): `supabase/` (migrations, the `login-with-username` and
+  `delete-account` Edge Functions), `account_client.py`, `account_store.py`,
+  `account_validation.py`, the **LoginDialog** (Log in / Register / Forgot password with the
+  emailed-code steps), the old **AccountWindow**, the `supabase*` / `postgrest` / `storage3` /
+  `realtime` requirements and spec bundles, the gitleaks Supabase rules and the CodeQL
+  JavaScript/TypeScript scan. Replaced entirely — **no migration** of old accounts, points or
+  badges (a clean cutover, decided explicitly). Also gone with it: the username, institute and
+  the user's **own location** (and the *User location* layer of the World Map, `USER_LAYER =
+  False`), the grandfathering of Advanced/Expert for pre-Shop accounts, and the stored
+  email/password.
 
 ## Fixes and regressions behind current rules
 
@@ -128,6 +143,29 @@ now and `tools/check_invariants.py` rejects exotic line separators.
 - `=$B$2` failed standalone — `$` is now stripped before `ast.parse`.
 - Journal rows were keyed on (ts, settings, pathout), so deleting one of two parallel
   runs of the same file deleted both — now keyed on `uid` (old key kept as fallback).
+
+### The CWatM account moved from Supabase to Accelerator (2026-11)
+**Why:** IIASA wanted the login, the points and the badges on its own platform, with nothing on
+a third-party service. **What did not work first:** a GitHub-Actions *validator* that logged into
+Accelerator on the user's behalf — Accelerator's **refresh token is single-use and rotating**
+(reuse → 401), so one stored token cannot serve many runs; and ordinary users cannot read or
+write the ledger *project* (non-members get 403). **What does:** a small HTTP **points service**
+running as an Accelerator *interactive routine* (reachable by anyone with its address, woken by an
+API call, a read-write folder saved when it stops); the GUI sends the user's **own access token**,
+the service verifies it with `/user/me` and keeps one small immutable file per event.
+- **Accelerator's firewall refuses Python's default `urllib` User-Agent** (403). The first
+  deployment therefore answered every login with 401, and the GUI — correctly — cleared the login,
+  so the button stayed "Log in" after a valid code. The service now sends an explicit User-Agent
+  and **returns a `reason`** (`accelerator_403 …`, never a token) with every 401/503; keep both.
+- **Partial profile updates**: `/profile` changes only the keys sent. When it replaced the whole
+  profile, Preferences' *run locations* tick (`share_locations` alone) wiped the leaderboard name.
+- **Public routes** (`/run_locations`, `/field_test/record`) exist because the World Map and the
+  Field Test record were readable without a login before; they hold anonymous totals only.
+- **Points vs droplets**: the old single number was both the rank and the money, so buying a
+  badge-neutral animal lowered the leaderboard place. Points (rank, badges) and droplets (spent,
+  decaying) were split; the service field stays `balance`.
+- The dev account on `main` was not touched: the work lived on the `accelerator-account` branch
+  until the user said so.
 
 ### Smaller ones
 - **Mean Weekly Fluxes, legend click**: a hidden panel kept its old y domain, and plotly

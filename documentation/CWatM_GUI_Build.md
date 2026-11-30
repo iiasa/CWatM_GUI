@@ -12,10 +12,12 @@ Developer reference for producing `CWatM_GUI.exe`, `CWatM_model.exe` and
   chunked point-series reads for Total Timeseries / Flow duration / Flow regime on a
   large `.nc`; trimmed in the frozen build (below).
 - **notebooklm-py** + **playwright** — CWatM AI and its login (needs Python ≥ 3.10).
-- **supabase** (supabase-py 2.31, reuses httpx) + **keyring** (+ `pywin32-ctypes` on
-  Windows, `SecretStorage`/`jeepney` on Linux) — the optional CWatM account; imported
-  lazily by `account_client.py` / `account_store.py` only. Bundled into the **GUI exe
-  only** (`account_*` in `cwatm_gui_dir.spec`, excluded from `CWatM_model.exe`).
+- **keyring** (+ `pywin32-ctypes` on Windows, `SecretStorage`/`jeepney` on Linux) — keeps
+  the Accelerator login token of the optional CWatM account; imported lazily by
+  `accelerator_store.py` only. Bundled into the **GUI exe only** (`account_*` in
+  `cwatm_gui_dir.spec`, excluded from `CWatM_model.exe`). The points service
+  (`accelerator_backend/`) is **not** part of the exe: it runs on Accelerator from
+  `accelerator_backend/service.Dockerfile` (standard library only).
   **keyring has no PyInstaller hook** — the spec collects its backends, its dist
   metadata (backend discovery reads the `keyring.backends` entry points) and
   `win32ctypes`, without which the frozen exe silently never remembers a login.

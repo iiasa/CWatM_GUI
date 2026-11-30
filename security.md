@@ -1,5 +1,13 @@
 # Security & privacy review – CWatM GUI + Supabase account
 
+> **Status 2026-11:** the CWatM account no longer runs on Supabase — login, points and
+> badges moved to IIASA's Accelerator (`accelerator_backend/`, `documentation/CWatM_GUI_Account.md`,
+> story in `CWatM_GUI_History.md`). Everything below about Supabase (row level security,
+> migrations, Edge Functions, the publishable key) is **kept as the record of the review** and
+> no longer describes running code; findings about the GUI itself still apply. The current
+> data and consent rules are `documentation/CWatM_Account_Privacy.md` and the tests tying it
+> to the code.
+
 *Reviewed 2026-10-01 by reading the code: `src/gui/**`, `cwatm_gui.py`,
 `supabase/migrations/*`, `supabase/functions/*`, and the CWatM model where the GUI
 runs it. Nothing was tested against the live server. Settings that live only in the

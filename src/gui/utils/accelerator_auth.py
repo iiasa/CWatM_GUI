@@ -23,9 +23,7 @@ device-flow login returned ``{'full_name': 'SMILOVIC Mikhail', 'email':
 'smilovic@iiasa.ac.at', 'roles': ['APP__VIEW'], 'uid': 315}``, and the
 cached access token correctly avoided a second network call on reuse.
 
-Unrelated to ``account_auth``/``account_client.py``'s Supabase-backed CWatM
-account login - a separate identity provider entirely, its own keyring
-entry (``accelerator_store.py``), never conflated.
+The login token lives in the OS keyring (``accelerator_store.py``).
 
 ``requests`` is imported lazily inside each function (never at module top
 level) per the fast-startup rule in CLAUDE.md - same convention already

@@ -55,6 +55,9 @@ class FakeMainWindow(QWidget):
     def _set_account_remember(self, value):
         self.remember_set.append(value)
 
+    def account_agree_privacy(self):
+        self.agreed = True
+
     def account_status(self):
         return self._status
 
@@ -104,120 +107,8 @@ def mw_logged_in(qapp):
     _dispose(qapp, w)
 
 
-class TestLoginDialog:
-    def _dialog(self, mw):
-        from src.gui.widgets.account_dialogs import LoginDialog
-        return LoginDialog(mw)
-
-    def test_empty_login_sends_nothing(self, mw):
-        d = self._dialog(mw)
-        d._do_login()
-        assert mw.worker.sent == []
-        assert "Please enter" in d.status.text()
-
-    def test_login_then_answer_closes(self, mw):
-        d = self._dialog(mw)
-        d.show()
-        d.ed_identifier.setText(" Blabla ")
-        d.ed_password.setText("secret123")
-        d._do_login()
-        assert mw.worker.sent == [("login", ("Blabla", "secret123"), {})]
-        # an answer for another operation (the main window's re-login) is ignored
-        mw.worker.succeeded.emit("restore", STATUS)
-        assert d.isVisible()
-        mw.worker.succeeded.emit("login", STATUS)
-        assert not d.isVisible()
-
-    def test_failure_shows_message_and_reenables(self, mw):
-        d = self._dialog(mw)
-        d.ed_identifier.setText("Blabla")
-        d.ed_password.setText("wrong-password")
-        d._do_login()
-        assert not any(b.isEnabled() for b in d._action_buttons)
-        mw.worker.failed.emit("login", "invalid_credentials", "Wrong password.")
-        assert d.status.text() == "Wrong password."
-        assert all(b.isEnabled() for b in d._action_buttons)
-
-    def test_register_needs_consent_then_asks_for_code(self, mw):
-        d = self._dialog(mw)
-        d.reg_username.setText("Blabla")
-        d.reg_email.setText("b@example.org")
-        d.reg_password.setText("secret123")
-        d.reg_repeat.setText("secret123")
-        d._do_register()
-        assert mw.worker.sent == []                       # consent not given
-        d.reg_agree.setChecked(True)
-        d.reg_locations.setChecked(True)                  # run locations confirmed
-        d._do_register()
-        op, args, kwargs = mw.worker.sent[-1]
-        assert op == "register" and args[2] == "Blabla"
-        from src.gui.utils.account_config import PRIVACY_VERSION
-        assert kwargs["privacy_version"] == PRIVACY_VERSION     # consent recorded
-        mw.worker.succeeded.emit("register", {"status": "confirm_email",
-                                              "email": "b@example.org"})
-        assert d.reg_stack.currentIndex() == 1
-        d.reg_code.setText("221435")
-        d._do_confirm()
-        assert mw.worker.sent[-1] == ("confirm_signup", ("b@example.org", "221435"), {})
-
-    def test_register_choices_are_optional_and_start_unticked(self, mw):
-        # a pre-ticked box is not consent (CJEU Planet49) - security.md finding 4
-        d = self._dialog(mw)
-        assert not d.reg_locations.isChecked()
-        assert not d.reg_leaderboard.isChecked() and not d.reg_map.isChecked()
-        d.reg_username.setText("Blabla")
-        d.reg_email.setText("b@example.org")
-        d.reg_password.setText("secret123")
-        d.reg_repeat.setText("secret123")
-        d.reg_agree.setChecked(True)
-        d._do_register()                                  # nothing ticked: still fine
-        kwargs = mw.worker.sent[-1][2]
-        assert kwargs["share_locations"] is False
-        assert kwargs["show_on_leaderboard"] is False
-        assert kwargs["show_location_on_map"] is False
-        d.reg_leaderboard.setChecked(True)                # the user may tick
-        d._do_register()
-        assert mw.worker.sent[-1][2]["show_on_leaderboard"] is True
-
-    def test_register_rejects_bad_input_locally(self, mw):
-        d = self._dialog(mw)
-        d.reg_agree.setChecked(True)
-        d.reg_username.setText("ab")
-        d._do_register()
-        assert mw.worker.sent == []
-        assert "3 to 30" in d.status.text()
-
-    def test_unconfirmed_email_login_jumps_to_code_step(self, mw):
-        d = self._dialog(mw)
-        d.ed_identifier.setText("b@example.org")
-        d.ed_password.setText("secret123")
-        d._do_login()
-        mw.worker.failed.emit("login", "email_not_confirmed", "Please confirm.")
-        assert d.tabs.currentIndex() == 1 and d.reg_stack.currentIndex() == 1
-        assert d._confirm_email == "b@example.org"
 
 
-class TestAccountWindow:
-    def test_only_changed_fields_are_sent(self, mw_logged_in):
-        from src.gui.widgets.account_dialogs import AccountWindow
-        mw = mw_logged_in
-        w = AccountWindow(mw)
-        assert mw.worker.sent == [("get_status", (), {})]   # refresh on open
-        mw.worker.succeeded.emit("get_status", STATUS)
-        w.ed_full_name.setText("Peter")
-        w.cb_leaderboard.setChecked(True)
-        w._do_save()
-        assert mw.worker.sent[-1] == ("update_profile", (),
-                                      {"full_name": "Peter",
-                                       "show_on_leaderboard": True})
-
-    def test_nothing_changed_sends_nothing(self, mw_logged_in):
-        from src.gui.widgets.account_dialogs import AccountWindow
-        mw = mw_logged_in
-        w = AccountWindow(mw)
-        mw.worker.succeeded.emit("get_status", STATUS)
-        w._do_save()
-        assert mw.worker.sent == [("get_status", (), {})]
 
 
 class _Host(AccountMixin, QWidget):
@@ -247,9 +138,43 @@ def host(qapp, tmp_path, monkeypatch):
     from src.gui.utils import run_ledger
     monkeypatch.setattr(run_ledger, "history_dir", lambda: str(tmp_path))
     h = _Host(tmp_path / "s.ini")
+    h.account_agree_privacy()                 # agreed at the login, as the dialog does
     yield h
     run_ledger.remove_listener(h._on_run_recorded)
     _dispose(qapp, h)
+
+
+class TestPrivacyConsent:
+    def test_the_agreed_version_goes_with_the_activity_ping(self, host):
+        host._init_account()
+        host._on_account_succeeded("login", STATUS)
+        assert ("touch_activity", (account_ui.account_config.PRIVACY_VERSION,), {}) \
+            in host.fake.sent
+
+    def test_a_stored_login_without_agreement_is_asked_to_log_in_again(self, qapp, tmp_path,
+                                                                       monkeypatch):
+        from src.gui.utils import run_ledger
+        monkeypatch.setattr(run_ledger, "history_dir", lambda: str(tmp_path))
+        h = _Host(tmp_path / "s2.ini")                    # nothing agreed on this computer
+        try:
+            h._init_account()
+            h._on_account_succeeded("restore", STATUS)
+            assert h.fake.sent[-1] == ("logout", (), {})
+            assert not any(op == "award_run" for op, _a, _k in h.fake.sent)
+            assert any("privacy notice has changed" in n for n in h.notes)
+            h.account_agree_privacy()                     # after agreeing: restores quietly
+            h.fake.sent.clear()
+            h._on_account_succeeded("restore", STATUS)
+            assert h.fake.sent[-1][0] == "touch_activity"
+        finally:
+            run_ledger.remove_listener(h._on_run_recorded)
+            _dispose(qapp, h)
+
+    def test_an_old_agreement_is_not_enough_for_a_new_notice(self, host):
+        host._settings.setValue("account/privacy_agreed", "2026-01-01")
+        host._init_account()
+        host._on_account_succeeded("restore", STATUS)
+        assert host.fake.sent[-1] == ("logout", (), {})
 
 
 class TestLoginState:
@@ -500,10 +425,10 @@ class TestPointDecay:
         host._init_account()
         return host
 
-    @pytest.mark.parametrize("op", ["login", "restore", "confirm_signup"])
+    @pytest.mark.parametrize("op", ["login", "restore"])
     def test_every_login_touches_the_activity(self, h, op):
         h._on_account_succeeded(op, STATUS)
-        assert ("touch_activity", (), {}) in h.fake.sent
+        assert ("touch_activity", (account_ui.account_config.PRIVACY_VERSION,), {}) in h.fake.sent
 
     def test_a_status_refresh_does_not_touch(self, h):
         h._on_account_succeeded("login", STATUS)
@@ -660,7 +585,7 @@ class TestPointsForRuns:
         h._on_account_succeeded("restore", STATUS)          # next session
         # the queued run, then the login's touch_activity (point decay)
         assert [(op, args[:1]) for op, args, _k in h.fake.sent] == [
-            ("award_run", ("a" * 32,)), ("touch_activity", ())]
+            ("award_run", ("a" * 32,)), ("touch_activity", (account_ui.account_config.PRIVACY_VERSION,))]
         assert h.fake.sent[0][1][1]["timesteps"] == 365           # meta kept
         h._on_account_succeeded("award_run", {"status": "duplicate"})
         assert account_runs.pending_for("Blabla") == []
@@ -769,13 +694,6 @@ class TestBadgeImages:
         from src.gui.utils.badge_images import badge_pixmap
         assert badge_pixmap("amazonas", 88) is None
 
-    def test_account_window_shows_medals(self, mw_logged_in):
-        from src.gui.widgets.account_dialogs import AccountWindow
-        w = AccountWindow(mw_logged_in)
-        mw_logged_in.worker.succeeded.emit("get_status", STATUS)
-        # earned Breg + the next one (Thames) faded with its goal
-        assert w.badge_grid.count() == 2
-        assert w.lbl_badges.text() == "Badges"
 
 
 # ---- anonymous run locations ----------------------------------------------------------
@@ -862,53 +780,15 @@ class TestRunLocations:
         h._ask_location_consent()
         assert h.fake.sent == []
 
-    def test_only_interactive_logins_ask(self, host, monkeypatch):
-        # the question is switched off with the Accelerator login (nothing records the
-        # consent yet); with the interactive ops listed again it asks only after those
-        monkeypatch.setattr(account_ui, "_ASK_LOCATION_OPS", {"login", "reset_password"})
+    def test_only_the_interactive_login_asks(self, host, monkeypatch):
         scheduled = []
         monkeypatch.setattr(account_ui.QTimer, "singleShot",
                             lambda ms, fn: scheduled.append(fn.__name__))
         host._init_account()
-        host._on_account_succeeded("restore", STATUS)
+        host._on_account_succeeded("restore", STATUS)          # the silent re-login
         assert "_ask_location_consent" not in scheduled
         host._on_account_succeeded("login", STATUS)
         assert "_ask_location_consent" in scheduled
-
-    def test_the_location_tick_is_not_a_condition_of_the_account(self, mw):
-        # consent must be freely given (GDPR Art. 7(4)) - security.md finding 4
-        from src.gui.widgets.account_dialogs import LoginDialog
-        d = LoginDialog(mw)
-        d.reg_username.setText("Blabla")
-        d.reg_email.setText("b@example.org")
-        d.reg_password.setText("secret123")
-        d.reg_repeat.setText("secret123")
-        d.reg_agree.setChecked(True)
-        assert not d.reg_locations.isChecked()              # default: no
-        d._do_register()
-        assert mw.worker.sent[-1][2]["share_locations"] is False   # registers anyway
-        d.reg_locations.setChecked(True)
-        d._do_register()
-        assert mw.worker.sent[-1][2]["share_locations"] is True
-
-    def test_no_second_question_right_after_registering(self, host, monkeypatch):
-        scheduled = []
-        monkeypatch.setattr(account_ui.QTimer, "singleShot",
-                            lambda ms, fn: scheduled.append(fn.__name__))
-        host._init_account()
-        host._on_account_succeeded("confirm_signup", STATUS)  # answered on the form
-        assert "_ask_location_consent" not in scheduled
-
-    def test_account_window_can_switch_it_off(self, qapp):
-        from src.gui.widgets.account_dialogs import AccountWindow
-        m = FakeMainWindow(status=SHARING)
-        w = AccountWindow(m)
-        m.worker.succeeded.emit("get_status", SHARING)
-        assert w.cb_locations.isChecked()
-        w.cb_locations.setChecked(False)
-        w._do_save()
-        assert m.worker.sent[-1] == ("update_profile", (), {"share_locations": False})
-        _dispose(qapp, m)
 
 
 class TestLocationDefaults:
@@ -943,68 +823,30 @@ class TestLocationDefaults:
         assert host.fake.sent == [("update_profile", (), {"share_locations": False})]
 
 
-class TestOwnLocationUI:
-    def test_register_sends_the_location(self, mw):
-        from src.gui.widgets.account_dialogs import LoginDialog
-        d = LoginDialog(mw)
-        for w, t in ((d.reg_username, "Blabla"), (d.reg_email, "b@example.org"),
-                     (d.reg_password, "secret123"), (d.reg_repeat, "secret123"),
-                     (d.reg_lat, "48.067"), (d.reg_lon, "16.357")):
-            w.setText(t)
-        d.reg_agree.setChecked(True)
-        d._do_register()
-        kwargs = mw.worker.sent[-1][2]
-        assert (kwargs["location_lat"], kwargs["location_lon"]) == (48.0, 16.5)
 
-    def test_register_rejects_half_a_location(self, mw):
-        from src.gui.widgets.account_dialogs import LoginDialog
-        d = LoginDialog(mw)
-        for w, t in ((d.reg_username, "Blabla"), (d.reg_email, "b@example.org"),
-                     (d.reg_password, "secret123"), (d.reg_repeat, "secret123"),
-                     (d.reg_lat, "48.067")):
-            w.setText(t)
-        d.reg_agree.setChecked(True)
-        d._do_register()
-        assert mw.worker.sent == [] and "longitude" in d.status.text()
 
-    def test_account_window_sends_the_pair(self, qapp):
-        from src.gui.widgets.account_dialogs import AccountWindow
-        m = FakeMainWindow(status=STATUS)
-        w = AccountWindow(m)
-        m.worker.succeeded.emit("get_status", STATUS)
-        w.ed_lat.setText("48.067")
-        w.ed_lon.setText("16.357")
-        w._do_save()
-        assert m.worker.sent[-1] == ("update_profile", (),
-                                     {"location_lat": 48.0, "location_lon": 16.5})
-        # stored value shown unchanged -> nothing to save
-        loc = dict(STATUS, profile=dict(STATUS["profile"], location_lat=48.0,
-                                        location_lon=16.5))
-        m.worker.succeeded.emit("update_profile", loc)       # the answer to the save
-        m.worker.sent.clear()
-        w._do_save()
-        assert m.worker.sent == []
-        # emptied -> removed (both None)
-        w.ed_lat.setText("")
-        w.ed_lon.setText("")
-        w._do_save()
-        assert m.worker.sent[-1] == ("update_profile", (),
-                                     {"location_lat": None, "location_lon": None})
-        _dispose(qapp, m)
 
 
 class TestBadgeEnlarge:
-    EARNED = dict(STATUS, badges=[{"code": "breg", "name": "Breg",
-                                   "awarded_at": "2026-09-28T11:03:12.5+00:00"}])
+    EARNED = {"profile": {"username": "Mo"}, "earned_points": 6, "balance": 6,
+              "badges": [{"code": "breg", "name": "Breg"}],
+              "next_badge": {"code": "thames", "name": "Thames", "points_required": 15},
+              "ladder": [{"code": "breg", "name": "Breg", "points_required": 5},
+                         {"code": "thames", "name": "Thames", "points_required": 15}]}
 
     def _window(self, qapp):
-        from src.gui.widgets.account_dialogs import AccountWindow
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
         m = FakeMainWindow(status=self.EARNED)
-        w = AccountWindow(m)
+        w = AcceleratorAccountWindow(m)
         m.worker.succeeded.emit("get_status", self.EARNED)
         return m, w
 
-    def test_earned_badge_click_opens_it_large(self, qapp):
+    def test_the_medals_are_shown_with_the_next_one_faded(self, qapp):
+        m, w = self._window(qapp)
+        assert w.badge_grid.count() == 2 and w.lbl_badges.text() == "Badges"
+        _dispose(qapp, m)
+
+    def test_earned_badge_click_opens_it_large_with_the_points_it_needed(self, qapp):
         from src.gui.widgets.account_dialogs import BadgeViewer, _ClickableLabel
         m, w = self._window(qapp)
         earned = w.badge_grid.itemAt(0).widget().findChild(_ClickableLabel)
@@ -1012,31 +854,8 @@ class TestBadgeEnlarge:
         earned.clicked.emit()
         v = w._badge_viewer
         assert isinstance(v, BadgeViewer) and v.windowTitle() == "Breg"
-        assert v.medal.width() == BadgeViewer.BIG
-        assert not v.medal.pixmap().isNull()
-        texts = [lbl.text() for lbl in v.findChildren(type(v.medal))]
-        assert "Earned on 28 September 2026" in texts
-        _dispose(qapp, m)
-
-    def test_enlarged_badge_shows_the_points_it_needed(self, qapp):
-        from src.gui.widgets.account_dialogs import _ClickableLabel
-        m, w = self._window(qapp)
-        m.worker.sent.clear()
-        earned = w.badge_grid.itemAt(0).widget().findChild(_ClickableLabel)
-        earned.clicked.emit()
-        v = w._badge_viewer
-        assert m.worker.sent == [("get_badges", (), {})]   # ladder fetched on demand
-        assert not v.points_note.isVisibleTo(v)
-        m.worker.succeeded.emit("get_badges", [
-            {"code": "breg", "name": "Breg", "points_required": 5},
-            {"code": "thames", "name": "Thames", "points_required": 15}])
-        assert v.points_note.text() == "5 points needed for this badge"
-        assert v.points_note.isVisibleTo(v)
-        # a second click uses the fetched ladder - nothing sent again
-        m.worker.sent.clear()
-        earned.clicked.emit()
-        assert m.worker.sent == []
-        assert w._badge_viewer.points_note.text() == "5 points needed for this badge"
+        assert v.medal.width() == BadgeViewer.BIG and not v.medal.pixmap().isNull()
+        assert v.points_note.text() == "5 points needed for this badge"   # from the ladder
         _dispose(qapp, m)
 
     def test_next_badge_is_not_clickable(self, qapp):
@@ -1126,10 +945,9 @@ class TestAcademyProgress:
 def test_every_submitted_op_is_a_real_worker_op():
     """The fake worker accepts anything; the real one refuses an op missing from
     OPS (that is how Academy level 1 crashed). Every op the GUI submits must be
-    in OPS and be an AccountClient method."""
+    in OPS (and OPS are all methods of the Accelerator client: test_accelerator_account_client)."""
     import pathlib
     import re
-    from src.gui.utils.account_client import AccountClient
     from src.gui.utils.account_worker import OPS
     root = pathlib.Path(__file__).resolve().parents[1] / "src" / "gui"
     submitted = set()
@@ -1164,6 +982,7 @@ class TestAcceleratorDialogs:
         d = AcceleratorLoginDialog(mw)
         d.show()
         d.ed_code.setText(" abc123 ")
+        d.cb_agree.setChecked(True)
         d._do_login()
         assert mw.worker.sent == [("login", ("abc123",), {})]
         mw.worker.succeeded.emit("get_status", {"profile": {}})   # another op: ignored
@@ -1176,14 +995,27 @@ class TestAcceleratorDialogs:
         d = AcceleratorLoginDialog(mw)
         d.show()
         d.ed_code.setText("nope")
+        d.cb_agree.setChecked(True)
         d._do_login()
         mw.worker.failed.emit("login", "invalid_code", "Invalid or expired code.")
         assert d.isVisible() and "Invalid or expired" in d.status.text()
+
+    def test_login_needs_the_privacy_consent(self, mw):
+        from src.gui.widgets.account_dialogs import AcceleratorLoginDialog
+        d = AcceleratorLoginDialog(mw)
+        d.ed_code.setText("abc")
+        assert not d.cb_agree.isChecked()                      # never preticked
+        d._do_login()
+        assert mw.worker.sent == [] and "agree" in d.status.text()
+        d.cb_agree.setChecked(True)
+        d._do_login()
+        assert mw.worker.sent == [("login", ("abc",), {})] and mw.agreed is True
 
     def test_stay_logged_in_tick_is_applied(self, mw):
         from src.gui.widgets.account_dialogs import AcceleratorLoginDialog
         d = AcceleratorLoginDialog(mw)
         d.ed_code.setText("abc")
+        d.cb_agree.setChecked(True)
         d.cb_remember.setChecked(False)
         d._do_login()
         assert mw.remember_set == [False]

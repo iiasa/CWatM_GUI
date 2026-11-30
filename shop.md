@@ -1,5 +1,9 @@
 # Idea of a shop:
 
+> **Status 2026-11:** this is the original idea. The Shop is built (`shop_window.py`, rules in
+> `accelerator_backend/game.py`); spendable points are now called **droplets** and the
+> leaderboard ranks by earned points. Current behaviour: `documentation/CWatM_GUI_Features.md`.
+
 ## The Shop
 Make a menu Shop right of the login menu. But this appears only if you have logged in and if you have the Breg badge.
 For the points you accumulated you can buy things in the shop.

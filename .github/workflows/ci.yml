@@ -47,8 +47,7 @@ jobs:
         run: pytest -m "not qt"
 
   # Secrets (sast.md step 3): gitleaks over the WHOLE git history on every push -
-  # 28 commits take ~20 s. Default rules + .gitleaks.toml (Supabase secret key,
-  # service_role JWT, Google session cookies; only the publishable key is allowed).
+  # 28 commits take ~20 s. Default rules + .gitleaks.toml (Google session cookies).
   # The binary is pinned to one release and its SHA-256 is written HERE, not taken
   # from a checksum file downloaded next to it. (gitleaks-action needs a paid
   # licence for organisation repos, hence the plain binary.)

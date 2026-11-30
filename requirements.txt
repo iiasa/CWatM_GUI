@@ -118,17 +118,11 @@ playwright==1.61.0
 greenlet==3.5.3
 pyee==13.0.1
 
-# ---- CWatM account (optional login, points, badges - see supabase/README.md) ----
-# supabase-py talks to the Supabase backend (auth + rpc); it reuses httpx above.
-# keyring keeps the login's refresh token in the Windows Credential Manager (Secret
-# Service on Linux) instead of a plain-text QSettings value. Both are imported only
-# by src/gui/utils/account_*.py, lazily - never on the startup path.
-supabase==2.31.0
-supabase-auth==2.31.0
-supabase-functions==2.31.0
-postgrest==2.31.0
-storage3==2.31.0
-realtime==2.31.0
+# ---- CWatM account (optional Accelerator login, points, badges - accelerator_backend/) ----
+# keyring keeps the Accelerator login token in the Windows Credential Manager (Secret
+# Service on Linux) instead of a plain-text QSettings value; imported lazily, never on the
+# startup path. The pins below the keyring line are shared transitive dependencies that
+# came in with the removed Supabase client; they may be trimmed after a clean-venv check.
 pydantic==2.13.5
 pydantic_core==2.46.5
 annotated-types==0.8.0

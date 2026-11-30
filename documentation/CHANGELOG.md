@@ -4,6 +4,31 @@ Release notes, newest first. The version itself lives in `src/gui/__init__.py`
 (`__version__`), which the About dialog reads and the installer scrapes at compile time.
 
 
+## Next release - what is new (in development)
+
+The CWatM account now runs on your **IIASA Accelerator** login. Everything earned in the
+earlier test accounts is gone: this is a clean start.
+
+- **Log in with Accelerator**: the account button opens a dialog - open the Accelerator login
+  page, copy the short code, type it in, tick the privacy notice. CWatM never sees your
+  password; registration and password reset are Accelerator's.
+- **Points and droplets** 💧: every full run with a new model setup (and every finished
+  Academy level) earns a point and a droplet. **Points** decide your badges and your place on
+  the **leaderboard** (ranked by points earned - spending never costs rank); **droplets** are
+  spent in the **Shop** and fade while the GUI is not used (-3 % after a week, then -5 % a
+  week, never below 5).
+- **Leaderboard**: shows the display name and optional country you type in the account
+  window - only if you opt in.
+- **Where runs happen** (optional, off): anonymous counts per 0.5° cell (about 50 km), no name,
+  no date - **Info ▸ World Map**, open to everyone. The "where users are" layer is gone.
+- **Your data**: *Export my data…* and *Reset my CWatM history…* in the account window; to
+  delete the Accelerator account itself, contact Accelerator support.
+- **Privacy notice rewritten** (Help ▸ CWatM account privacy): nothing is stored by third
+  parties any more, and the notice is checked against the code by the tests.
+- **All new texts are translated** into the 13 GUI languages.
+
+---
+
 ## CWatM GUI 1.13 — what is new
 
 *Released 20 October 2026. Previous release: 1.12 (16 October 2026).*

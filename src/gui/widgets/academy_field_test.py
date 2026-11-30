@@ -76,8 +76,8 @@ of the outlet's area and more) in blue, every other cell ``BASIN_ORANGE``; a fou
 basin is painted ``BASIN_ORANGE`` on the map with the upstream overlay on top.
 
 Below the score: **Highscore** = the record of *all* users with its holder's
-initials (Supabase table ``field_test_record``, no user column; read by everyone
-via rpc ``get_field_test_record``), and **Your best** = the own best (the profile's
+initials (the points service's one record file, no user in it; read by everyone
+via ``get_field_test_record``), and **Your best** = the own best (the profile's
 ``field_test_highscore`` while logged in, QSettings ``academy/field_test_highscore``
 otherwise - never merged, like the Academy progress). Beating the record asks once
 per window (``ask_initials``) for 2 to 3 letters and sends them with the score
@@ -1198,7 +1198,7 @@ class BasinFieldTestWindow(QDialog):
     # ---------------------------------------------------------- score / highscore
     #
     # Two numbers next to the score: the Highscore = the record of ALL users with
-    # its holder's initials (Supabase, public), and the learner's own best ("Your
+    # its holder's initials (points service, public), and the learner's own best ("Your
     # best": the profile while logged in, this computer otherwise - never merged).
 
     def _add_points(self, points):

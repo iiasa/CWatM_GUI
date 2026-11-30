@@ -194,7 +194,7 @@
   the full grid of combinations.
 - **Live discharge sparkline**: next to the progress clock, a small live plot of the
   discharge at the first gauge for the last ~3 months (older values fade out). Now and
-  then a little animal (Preferences ▸ Display ▸ **Select animal**: Fish / Otter / Beaver / Sailboat)
+  then a little animal (Preferences ▸ Display ▸ **Select animal**: Trout / Catfish / Clownfish / Salmon / Otter / Beaver / Octopus / Bottle / Mole)
   briefly swims along the trace.
 
 ### Journal of Runs (RUN CWATM ▸ Journal of Runs — 2nd item)
@@ -517,33 +517,45 @@ Full guide: `documentation/CWatM_AI_NotebookLM.md`.
 
 ### CWatM account, points and the Shop
 
-The CWatM account is **optional** - CWatM and the GUI work fully without it. Logged
-in (the account button in the menu bar's right corner), every full CWatM run with a
-new model setup earns a point, finished CWatM Academy levels earn points too, and the
-points earn **river badges** (Breg, Thames, Morava, …).
+The CWatM account is **optional** - CWatM and the GUI work fully without it. You log in
+with your **IIASA Accelerator account** (the account button in the menu bar's right corner):
+the dialog opens the Accelerator login page, you copy the short code it shows and type it
+in. CWatM never sees your password, and you agree to the privacy notice once, with a tick
+box, when you log in.
 
-- **Your points** are the points you can spend. Next to them the account window shows
-  the points **earned in total** - those never go down and decide your badges.
-- **The Shop** (the **Shop** button left of your name; it appears once you have the
-  **Breg** badge) sells:
-  - the **Advanced** (20 points) and **Expert** (40 points) skill levels - Advanced
-    first, then Expert. Expert stays greyed out until you own Advanced;
-  - **animals** for the live discharge plot: Fish (5), Otter (10), Beaver (20),
-    Sailboat (30), Octopus (50). The selector offers the ones you can afford.
-- **Buying** asks first, takes the price from your points and is final (no refunds).
-  Your badges stay, and the next badge still needs its full earned points. A bought
-  animal appears on the discharge plot at once; a bought level can be switched to
-  right away.
-- **Example:** you earned 20 points and hold Breg and Thames; you buy Advanced for 20 -
-  you now have 0 points to spend, still 20 earned in total, and both badges.
-- **The leaderboard** (Info ▸ Leaderboard) ranks by your current points.
-- **Use it or lose it a little:** without a login for a week your points drop by 3 %,
-  every further week by another 5 % of what is left - never below 5 points. Logging in
-  (the automatic login at start counts) stops it. Earned points and badges never shrink.
-- **Not interested in the game?** Tick **Cheat - and get the Expert level without
-  buying it** in Preferences ▸ Account: every skill level is open for this session,
-  logged in or not. It switches itself off when the GUI is restarted.
-- Accounts that existed when the Shop opened got Advanced and Expert for free.
+Logged in, every full CWatM run with a new model setup earns a **point** and a **droplet**,
+finished CWatM Academy levels earn them too, and the points earn **river badges** (Breg,
+Thames, Morava, …).
+
+- **Points** are earned for good: they never go down and they decide your badges and your
+  place on the **leaderboard** (Info ▸ Leaderboard - only if you switched it on in the account
+  window, under the name and country you typed).
+- **Droplets** 💧 are what you spend in the **Shop** (the **Shop** button left of your name;
+  it appears once you have the **Breg** badge): the **Advanced** (20 droplets) and **Expert**
+  (40) skill levels - Advanced first, then Expert - and **animals** for the live discharge
+  plot: Bottle (2), Trout (10), Salmon (20), Otter (20), Octopus (20), Catfish (30),
+  Clownfish (30), Beaver (30). The Mole cannot be bought: your first successful run with
+  coupled MODFLOW earns it.
+- **Buying** asks first, takes the price from your droplets and is final (no refunds).
+  Your points and badges stay. A bought animal appears on the discharge plot at once; a
+  bought level can be switched to right away.
+- **Example:** you earned 20 points and hold Breg and Thames; you buy Advanced for 20 - you
+  now have 0 droplets, still 20 points, and both badges.
+- **Use it or lose it a little:** without a login for a week your droplets drop by 3 %, every
+  further week by another 5 % of what is left - never below 5. Logging in (the automatic
+  login at start counts) stops it. Points and badges never shrink.
+- **More badges** (account window ▸ **Addition**): **MoleFlow**, **pySnowClim** and **Glacier
+  OGGM** for successful runs with that part of the model on (bronze at the first, silver at 20,
+  gold at 50), and the **Field Test** badge from the CWatM Academy.
+- **Your data:** the account window lets you **export** everything stored about you, and
+  **reset your CWatM history** (you stay logged in and start from zero). To delete the
+  Accelerator account itself, contact Accelerator support (accelerator.iiasa.ac.at).
+- **Where runs happen (optional, off):** if you agree, the first gauge of every run that earns a
+  point is counted anonymously - 0.5° (about 50 km) cells, no name, no date - and shown on
+  **Info ▸ World Map**, which anyone can open.
+- **Not interested in the game?** Tick **Cheat - and get the Expert level without buying it**
+  in Preferences ▸ Account: every skill level is open for this session, logged in or not. It
+  switches itself off when the GUI is restarted.
 
 ## Usage
 
@@ -603,8 +615,8 @@ points earn **river badges** (Breg, Thames, Morava, …).
     date picker style, the date timeline, auto-bookmark on change, and **Use Tabs**
     (the settings-file tabs, Expert level only). Advanced and Expert are bought in
     the **Shop** - or tick *Cheat* on the Account page.
-  - **Account** — stay logged in, count my runs, record run locations, and the
-    **Cheat** tick (all skill levels for this session, no purchase needed).
+  - **Account** — stay logged in, count my runs, count where my runs happen (anonymous,
+    optional), and the **Cheat** tick (all skill levels for this session, no purchase needed).
   - **Run History** — where the Journal of Runs is kept and for how long.
 
   Nothing changes while you are clicking around: **Apply** puts the current page's
@@ -626,7 +638,7 @@ points earn **river badges** (Breg, Thames, Morava, …).
   Map/data content (OSM tiles, the basin canvas) stays in its natural colours.
 - **Select animal** (Preferences ▸ Display): pick the little animal that
   occasionally appears on the live discharge sparkline. The list holds the animals you
-  bought in the **Shop** (Fish / Otter / Beaver / Sailboat / Octopus); without one, the
+  bought in the **Shop** (Trout / Catfish / Clownfish / Salmon / Otter / Beaver / Octopus / Bottle / Mole); without one, the
   sparkline shows a plain dot.
 - **Font of the settings file** (Preferences ▸ Display): **Font of settingsfile** picks
   the family the settings editor is displayed with (the list shows the monospaced fonts

@@ -20,7 +20,7 @@ skips:
   - B106
   - B107
   # B311 "random": used for the sparkline animal and the Academy's random basin -
-  # never for anything security-related (tokens come from Supabase).
+  # never for anything security-related (tokens come from Accelerator).
   - B311
   # B404 / B603 "subprocess": we start programs with an argument LIST only;
   # tools/check_invariants.py forbids shell=, os.system, os.popen and single-string

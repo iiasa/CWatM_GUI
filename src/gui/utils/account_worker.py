@@ -23,17 +23,15 @@ from src.gui.utils.gui_log import get_logger
 log = get_logger("account_worker")
 
 OPS = frozenset({
-    "restore", "login", "logout",
-    "username_available", "register", "confirm_signup", "resend_confirmation",
-    "request_password_reset", "reset_password",
-    "get_status", "update_profile", "award_run", "get_leaderboard", "get_badges",
-    "export_data", "delete_account", "reset_history", "set_remember", "record_location",
-    "get_run_locations", "get_user_locations",
+    "restore", "login", "logout", "set_remember",
+    "get_status", "touch_activity", "update_profile", "award_run",
+    "get_leaderboard", "get_badges",
+    "export_data", "reset_history", "delete_account",
+    "record_location", "get_run_locations", "get_user_locations",
     "academy_complete_level", "academy_reset",
     "get_field_test_record", "get_field_test_highscore", "field_test_submit_score",
-    "get_moleflow", "record_modflow_run", "get_feature_badges", "record_feature_run",
-    "get_shop_items", "buy", "touch_activity", "claim_reward",
-    "reset_reward",
+    "get_feature_badges", "record_feature_run",
+    "get_shop_items", "buy", "claim_reward", "reset_reward",
 })
 
 
@@ -75,9 +73,7 @@ class AccountWorker(QThread):
                 result = getattr(self._client, op)(*args, **kwargs)
                 self.succeeded.emit(op, result)
             except Exception as e:  # noqa: BLE001 - surfaced to the UI, never crash
-                # account_client imports only light modules at its top, so this
-                # import cannot fail.
-                from src.gui.utils.account_client import translate_error
+                from src.gui.utils.account_errors import translate_error
                 err = translate_error(e)
                 if err.code in ("offline", "server_error"):
                     log.warning("account %s failed: %s (%s)", op, err.code,

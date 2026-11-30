@@ -21,8 +21,9 @@ SRC = "src/gui"
 HEAVY = {
     "xarray", "rasterio", "plotly", "folium", "netCDF4", "pandas",
     "matplotlib", "flopy", "branca", "openpyxl",
-    # CWatM account: only src/gui/utils/account_client.py may import these, lazily.
-    "supabase", "supabase_auth", "postgrest", "pydantic", "keyring",
+    # the login token store: only accelerator_store.py / accelerator_auth.py import
+    # keyring, lazily.
+    "pydantic", "keyring",
 }
 HEAVY_PREFIXES = ("cwatm.run_cwatm", "cwatm.management_modules",
                   "cwatm.hydrological_modules")
@@ -133,7 +134,7 @@ def content_problems(path, tree, raw):
     a) no pickle / marshal / shelve / unsafe yaml for reading data (running code
        hidden in a file); yaml.load only with a Safe loader;
     b) no verify=False (switching off TLS certificate checks);
-    c) no Supabase secret key / JWT literal in the code (gitleaks checks too);
+    c) no secret key / JWT literal in the code (gitleaks checks too);
     d) every rich-text sink (setHtml / insertHtml / setMarkdown / appendHtml) carries
        a '# html-safe: <reason>' note, and setOpenExternalLinks(True) is not used -
        links go through open_path.make_links_safe()."""

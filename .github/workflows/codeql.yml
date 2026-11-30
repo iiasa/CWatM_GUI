@@ -1,8 +1,8 @@
 name: CodeQL
 
 # sast.md steps 9-11: GitHub code scanning for the GUI's OWN code - Python (src,
-# cwatm_gui.py, cwatm_model.py, tools), the TypeScript Supabase functions, and the
-# GitHub Actions workflows themselves (injection in CI).
+# cwatm_gui.py, cwatm_model.py, tools) and the GitHub Actions workflows
+# themselves (injection in CI).
 #
 # - cwatm/ is NOT scanned here: it is the model, which the GUI must not change. It
 #   gets its own report-only scan (codeql-cwatm.yml, step 12).
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [python, javascript-typescript, actions]
+        language: [python, actions]
     steps:
       - uses: actions/checkout@v4
 

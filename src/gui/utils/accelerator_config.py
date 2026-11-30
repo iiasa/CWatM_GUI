@@ -2,9 +2,8 @@
 Tauri client's own ``tauri-app/src/lib/accelerator/config.ts`` (same
 defaults, confirmed against the live OpenAPI spec at ``{SERVER_URL}/api/docs``).
 
-Kept separate from ``account_config.py`` (the unrelated Supabase-backed
-CWatM account) on purpose - two different identity providers, two
-different keyring entries, never conflated.
+``account_config.py`` only says whether the CWatM account is switched on and which
+privacy notice it refers to; the login itself and the points service address are here.
 """
 
 SERVER_URL = "https://accelerator.iiasa.ac.at"
@@ -25,9 +24,8 @@ ATERM_BASE = f"{API_BASE}/aterm-cli"
 
 def keyring_entry():
     """(service, username) under which the Accelerator refresh token is kept
-    in the OS keyring. Keyed by the server host, same convention as
-    account_config.keyring_entry (a dev/prod split would never overwrite
-    each other), under a distinct username prefix from the Supabase entry."""
+    in the OS keyring. Keyed by the server host, so a test server's login
+    never overwrites the real one."""
     host = SERVER_URL.split("://", 1)[-1]
     return "CWatM_GUI", f"accelerator:{host}"
 

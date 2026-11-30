@@ -690,7 +690,7 @@ installed, CWatM says so and lets you choose another.
   with access to your Windows account could use that file to act as your Google
   account, so treat it like a password. **Delete the file (or the `.notebooklm`
   folder) to remove the session.** It is used only to ask NotebookLM and is never sent
-  to the CWatM account server.
+  to the CWatM points service.
 ### 14.3 Using the chat
 
 - **Ask a question:** type in the input box and press **Enter** (**Shift+Enter** for a
@@ -772,8 +772,8 @@ the settings — the GUI does not ship the DLL.)*
   open with.
 - **Default openstreet map** — the default basemap for the map windows.
 - **Select animal** — the little animal that occasionally appears on the live discharge
-  sparkline during a run. Only the animals you bought in the **Shop** are listed (Fish /
-  Otter / Beaver / Sailboat / Octopus); with none bought the box reads *None – buy one
+  sparkline during a run. Only the animals you bought in the **Shop** are listed (Trout / Catfish /
+  Clownfish / Salmon / Otter / Beaver / Octopus / Bottle / Mole); with none bought the box reads *None – buy one
   in the Shop* and the sparkline shows a plain dot.
 
 **Editor & Dates**
@@ -811,40 +811,46 @@ the settings — the GUI does not ship the DLL.)*
 **Account**
 
 - **Stay logged in on this computer**, **Count my full CWatM runs (earn points)** and
-  **Record the location of my runs anonymously** — see the account window.
+  **Record the location of my runs anonymously** (0.5° cells, about 50 km, no name, no
+  date) — see the account window.
 - **Cheat - and get the Expert level without buying it** — every skill level is open,
   without buying it in the Shop. Works without a login, too. It is **for this session
   only**: it is never saved, so it is off again the next time CWatM GUI starts.
 
 ### The Shop
 
-Logged in to your CWatM account, full CWatM runs with a new model setup and finished
-CWatM Academy levels earn points, and points earn river badges. Once you hold the
-**Breg** badge, a **Shop** button appears in the menu bar, left of your name.
+Logged in to your CWatM account (an IIASA Accelerator login), full CWatM runs with a new
+model setup and finished CWatM Academy levels earn **points** and **droplets** 💧, and points
+earn river badges. Once you hold the **Breg** badge, a **Shop** button appears in the menu
+bar, left of your name.
 
 | Item | Price | Note |
 |------|-------|------|
-| Advanced skill level | 20 points | |
-| Expert skill level | 40 points | needs Advanced first - greyed out until then |
-| Fish · Otter · Beaver · Sailboat · Octopus | 5 · 10 · 20 · 30 · 50 points | animals for the live discharge plot; only the ones you can afford are offered |
+| Advanced skill level | 20 droplets | |
+| Expert skill level | 40 droplets | needs Advanced first - greyed out until then |
+| Bottle · Trout · Salmon · Otter · Octopus · Catfish · Clownfish · Beaver | 2 · 10 · 20 · 20 · 20 · 30 · 30 · 30 droplets | animals for the live discharge plot; only the ones you can afford are offered |
+| Mole | - | not for sale: the reward for your first successful run with coupled MODFLOW |
 
-- **Two numbers.** *Your points* are what you can spend (shown on the account button
-  and the leaderboard). *Earned in total* never goes down and decides your badges.
-- **Buying** asks for confirmation, takes the price from your points and is final.
-  Your badges stay, and the next badge still needs its full earned points - e.g. 20
-  earned with Breg and Thames, buy something for 18: 2 points left, both badges kept.
-- A bought **animal** appears on the discharge plot at once; after buying a **level**
-  you are asked whether to switch to it now.
-- If you cannot afford anything yet, the Shop says how many points the cheapest item
-  still needs.
-- Accounts that existed when the Shop opened got Advanced and Expert for free.
-- **Points shrink when you do not use CWatM GUI.** If you do not log in for a week,
-  your points drop by 3 %; every further week by another 5 % of what is left - never
-  below 5 points. With 100 points: 97 after one week, 92 after two, 88 after three.
-  Logging in (also the automatic login at start) stops it; you are told in the output
-  box when points were lost. Earned points and badges never shrink.
-- What you bought is stored in your account (see Help ▸ CWatM account privacy) and
-  works on any computer; a copy kept on your computer covers a missing connection.
+- **Two numbers.** *Points* are earned for good: they decide your badges and your place on
+  the leaderboard. *Droplets* are what you spend (shown on the account button and in the
+  Shop).
+- **Buying** asks for confirmation, takes the price from your droplets and is final. Your
+  points and badges stay - e.g. 20 points with Breg and Thames, buy something for 18: 2
+  droplets left, 20 points, both badges.
+- A bought **animal** appears on the discharge plot at once; after buying a **level** you are
+  asked whether to switch to it now.
+- If you cannot afford anything yet, the Shop says how many droplets the cheapest item still
+  needs.
+- **Droplets shrink when you do not use CWatM GUI.** If you do not log in for a week, your
+  droplets drop by 3 %; every further week by another 5 % of what is left - never below 5. With
+  100 droplets: 97 after one week, 92 after two, 88 after three. Logging in (also the automatic
+  login at start) stops it; you are told in the output box when droplets were lost. Points and
+  badges never shrink.
+- What you bought is stored in your account (see Help ▸ CWatM account privacy) and works on
+  any computer; a copy kept on your computer covers a missing connection.
+- **Your data.** The account window has **Export my data…** (everything stored about you) and
+  **Reset my CWatM history…** (you stay logged in, starting from zero). To delete the
+  Accelerator account itself, contact Accelerator support (accelerator.iiasa.ac.at).
 
 ---
 

@@ -55,8 +55,7 @@ def test_every_field_a_run_sends_is_named(notice):
     for gone in ("GUI version", "run time", "run kind"):
         assert gone not in notice, gone
     assert "**not stored**: the number of timesteps" in notice
-    assert "which level it was - no date" in notice
-    assert "masked" in notice
+    assert "which level it was" in notice
 
 
 def test_bundled_into_the_exe():
@@ -64,47 +63,78 @@ def test_bundled_into_the_exe():
         assert account_config.PRIVACY_DOC in f.read()
 
 
-supabase_auth = pytest.importorskip("supabase_auth")
-from src.gui.utils import account_client as AC  # noqa: E402
+def _service():
+    """The points service modules (a separate component, imported by path)."""
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "accelerator_backend"))
+    import event_store
+    import game
+    import identity
+    import points_service
+    return event_store, game, identity, points_service
 
 
-class _Auth:
-    def __init__(self):
-        self.signed_up = None
-
-    def sign_up(self, credentials):
-        from types import SimpleNamespace
-        self.signed_up = credentials
-        return SimpleNamespace(user=SimpleNamespace(identities=[object()]),
-                               session=None)
-
-
-def _client(monkeypatch):
-    from types import SimpleNamespace
-    c = AC.AccountClient.__new__(AC.AccountClient)
-    c._remember = False
-    c._stored_refresh = None
-    auth = _Auth()
-    c._client = SimpleNamespace(auth=auth)
-    monkeypatch.setattr(c, "username_available", lambda name: True)
-    return c, auth
-
-
-def test_register_without_consent_is_refused(monkeypatch):
-    c, auth = _client(monkeypatch)
-    with pytest.raises(AC.AccountError) as info:
-        c.register("a@example.org", "secret123", "Blabla")
-    assert info.value.code == "invalid_input"
-    assert auth.signed_up is None                      # nothing sent
+def test_every_kind_of_data_the_service_stores_is_in_the_notice(notice, tmp_path):
+    """The export is everything stored for one user: a new key means a new kind of data
+    - the notice (and this table) must be updated with it."""
+    event_store, _game, _identity, ps = _service()
+    out = ps.export_of(event_store.EventStore(str(tmp_path)), 7)
+    named = {"account_id": "account number", "points": "one point and one droplet",
+             "profile": "display name", "runs": "fingerprint", "badges": "river badge",
+             "purchases": "Shop purchases", "academy": "Academy level",
+             "feature_runs": "feature badge", "field_test": "Field Test",
+             "activity": "last used CWatM GUI", "decay": "point decay",
+             "exported_at": None}
+    assert set(out) == set(named), "export_of changed - update the notice and this test"
+    for phrase in filter(None, named.values()):
+        assert phrase in notice, phrase
+    # the profile's own fields
+    profile = ps.clean_profile({"display_name": "x"}, {})
+    fields = {"show_on_leaderboard": "leaderboard", "display_name": "display name",
+              "country": "country", "share_locations": "anonymous run locations",
+              "privacy_version": "version of this notice you agreed to",
+              "agreed_at": "version of this notice you agreed to"}
+    assert set(profile) == set(fields), "profile fields changed - update the notice"
+    for phrase in fields.values():
+        assert phrase in notice, phrase
 
 
-def test_register_sends_the_consent_version(monkeypatch):
-    c, auth = _client(monkeypatch)
-    result = c.register("a@example.org", "secret123", "Blabla",
-                        privacy_version=account_config.PRIVACY_VERSION)
-    assert result["status"] == "confirm_email"
-    assert auth.signed_up["options"]["data"]["privacy_version"] == \
-        account_config.PRIVACY_VERSION
+def test_the_numbers_the_notice_states_are_the_code_constants(notice):
+    _event_store, game, identity, ps = _service()
+    assert f"-{game.DECAY_FIRST_WEEK_PCT} % after one week" in notice
+    assert f"-{game.DECAY_WEEKLY_PCT} % a week" in notice
+    assert f"never below {game.DECAY_MIN_POINTS} droplets" in notice
+    assert f"at most {identity.CACHE_SECONDS // 60} minutes" in notice
+    assert "0.5° cell" in notice and game.LOCATION_CELL_DEGREES == 0.5
+    assert f"silver at {game.TIER_SILVER}, gold at {game.TIER_GOLD}" in notice
+    assert game.ACADEMY_POINTS > 0 and "earns points once" in notice
+
+
+def test_anonymous_aggregates_hold_no_user(notice, tmp_path):
+    """The two files the notice calls 'without any link to you' really hold no user."""
+    event_store, _game, _identity, ps = _service()
+    store = event_store.EventStore(str(tmp_path))
+    store.write_profile(42, {"share_locations": True})
+    ps.handle_location(store, 42, {"lon": 16.3, "lat": 48.1}, {}, "2026-11-30")
+    ps.handle_field_test_score(store, 42, {"score": 100, "initials": "ab"})
+    for name in ("run_locations.json", "field_test_record.json"):
+        with open(os.path.join(str(tmp_path), "ledger", name), encoding="utf-8") as fh:
+            text = fh.read()
+        assert "42" not in text.replace("48.25", "").replace("16.25", ""), name
+    assert "Kept without any link to you" in notice
+
+
+def test_deleting_the_data_and_the_accelerator_account_are_both_explained(notice):
+    from src.gui.widgets.account_dialogs import ACCELERATOR_ACCOUNT_NOTE
+    assert "Reset my CWatM history" in notice
+    assert "contact Accelerator support (accelerator.iiasa.ac.at)" in notice
+    assert ACCELERATOR_ACCOUNT_NOTE.startswith("To delete your Accelerator account itself")
+
+
+def test_nothing_else_is_named_as_a_processor(notice):
+    for gone in ("Supabase", "Gmail", "password-reset codes"):
+        assert gone not in notice, gone
+    assert "Nobody else" in notice
 
 
 def test_notice_describes_the_shop(notice):
@@ -112,16 +142,16 @@ def test_notice_describes_the_shop(notice):
     # under account/owned/<user>), and that deleting the account removes purchases
     from src.gui.components import account_ui
     assert "account/owned/" in account_ui.AccountMixin._owned_cache_key(None, "x")
-    for phrase in ("Shop purchases", "the points paid", "marked as given",
-                   "list of Shop items you own", "actual points",
-                   "badges, Shop purchases, point decays and run records are deleted"):
+    for phrase in ("Shop purchases", "the droplets paid", "marked as given",
+                   "list of Shop items you own", "droplets paid",
+                   "badges, Shop purchases, point decays"):
         assert phrase in notice, phrase
 
 
 def test_notice_describes_the_point_decay(notice):
     # the rule the notice states = the rule the GUI explains (account_ui.DECAY_RULE)
     from src.gui.components.account_ui import DECAY_RULE
-    for number in ("-3 %", "-5 %", "5 points"):
+    for number in ("-3 %", "-5 %", "5 droplets"):
         assert number in DECAY_RULE and number in notice, number
     assert "time of your last login" in notice
 
@@ -129,47 +159,28 @@ def test_notice_describes_the_point_decay(notice):
 def test_notice_describes_the_field_test_highscore(notice):
     from src.gui.widgets import academy_field_test as ft
     assert "field_test_submit_score" in ft._HIGHSCORE_OPS
-    # the public record names no account: its table has no user column
-    sql = open(os.path.join(ROOT, "supabase", "migrations",
-                            "20261007160000_field_test_record.sql"),
-               encoding="utf-8").read()
-    table = sql.split("create table public.field_test_record")[1].split(");")[0]
-    assert "user" not in table
-    for phrase in ("Field Test highscore", "it earns no points",
+    for phrase in ("Field Test: your best score", "it earns no points",
                    "the 2 to 3 initials you typed for it",
                    "The Field Test record of all users",
-                   "without your name or username",
-                   "also after your account is deleted",
-                   "the highscore stays on your computer only"):
+                   "only with the initials",
+                   "While logged out it stays on your computer only"):
         assert phrase in notice, phrase
 
 
-def test_notice_describes_the_moleflow_count(notice):
+def test_notice_describes_the_feature_badges(notice):
     from src.gui.utils import account_shop
-    assert (account_shop.MOLEFLOW_SILVER, account_shop.MOLEFLOW_GOLD) == (20, 50)
-    for phrase in ("successful runs with coupled MODFLOW, with pySnowClim and with "
-                   "glaciers (one number each)",
-                   "silver at 20, gold at 50", "sent at your next login"):
-        assert phrase in notice, phrase
-    # every feature that is counted is named in the notice
     assert set(account_shop.FEATURE_BADGES) == {"modflow", "pysnowclim", "glacier"}
-    # what a feature run stores: the feature, the fingerprint, the day
-    assert ("which feature (MODFLOW, pySnowClim or glaciers), the fingerprint of the "
-            "model settings") in notice
-    assert "the same settings count once per feature" in notice
-    sql = open(os.path.join(ROOT, "supabase", "migrations",
-                            "20261009120000_feature_runs_distinct.sql"),
-               encoding="utf-8").read()
-    table = sql.split("create table public.feature_run_settings")[1].split(");")[0]
-    columns = {line.split()[0] for line in table.strip("( \n").splitlines()
-               if line.strip() and not line.strip().startswith("primary key")}
-    assert columns == {"user_id", "feature", "settings_hash", "counted_on"}
+    for phrase in ("coupled MODFLOW, pySnowClim or glaciers",
+                   "the same one-way settings fingerprint and the day - nothing else",
+                   "the same settings count once per feature"):
+        assert phrase in notice, phrase
+    _event_store, game, _identity, _ps = _service()
+    assert set(game.FEATURES) == set(account_shop.FEATURE_BADGES)
 
 
 def test_notice_describes_the_run_locations(notice):
-    for phrase in ("first gauge", "0.001°", "anonymous", "cannot be shown, exported or "
-                   "deleted per person", "Record the location of my runs",
-                   "Info ▸ World Map", "Only runs that earn a point",
-                   "Your location - latitude/longitude",
-                   "Show my location on the world map", "without your name"):
+    for phrase in ("first gauge", "0.5° cell", "anonymous", "cannot be shown, exported or "
+                   "reset per person", "Count where my runs happen", "Info ▸ World Map",
+                   "Only runs that earn a point", "Your own location is **not** stored",
+                   "without your account number, name or email"):
         assert phrase in notice, phrase

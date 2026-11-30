@@ -90,29 +90,18 @@ def test_animal_codes_cover_the_sparkline_animals():
     assert S.ANIMAL_NAMES[S.ANIMAL_CODES[S.MODFLOW_REWARD_ANIMAL]] == "Mole"
 
 
-def test_the_migration_sells_these_animals():
-    """The GUI's codes and the server's price list agree (prices from the request)."""
-    import pathlib
-    import re
-    sql = (pathlib.Path(__file__).resolve().parents[1] / "supabase" / "migrations"
-           / "20261007120000_shop_animals_v2.sql").read_text(encoding="utf-8")
-    prices = {"trout": 10, "catfish": 30, "otter": 20, "clownfish": 30, "beaver": 30,
-              "octopus": 20, "bottle": 2}
-    for code, price in prices.items():
-        # an insert row ('catfish', ..., 30, ...) or an update line naming the code
-        # and 'price = N' (in either order)
-        lines = [ln for ln in sql.splitlines()
-                 if f"'{code}'" in ln and not ln.lstrip().startswith("--")]
-        assert any(re.search(rf"\('{code}',.*\b{price}\b", ln)
-                   or re.search(rf"price = {price}\b", ln) for ln in lines), code
-    assert re.search(r"'mole'.*'modflow_first_run'", sql)
-    assert S.MODFLOW_REWARD == "modflow_first_run"
-
-
-def test_the_salmon_migration_sells_the_salmon_for_20():
-    import pathlib
-    import re
-    sql = (pathlib.Path(__file__).resolve().parents[1] / "supabase" / "migrations"
-           / "20261016120000_shop_salmon.sql").read_text(encoding="utf-8")
-    assert re.search(r"\('salmon',\s*'animal',\s*'Salmon',\s*20,\s*null,\s*\d+,\s*null\)",
-                     sql)
+def test_the_service_sells_these_animals():
+    """The GUI's codes and the points service's price list agree."""
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "accelerator_backend"))
+    import game
+    prices = {"trout": 10, "catfish": 30, "salmon": 20, "otter": 20, "clownfish": 30,
+              "beaver": 30, "octopus": 20, "bottle": 2}
+    sold = {i["code"]: i["price"] for i in game.items_for_sale() if i["kind"] == "animal"}
+    assert sold == prices
+    assert game.item("mole")["reward"] == S.MODFLOW_REWARD == "modflow_first_run"
+    assert set(S.ANIMAL_CODES.values()) >= set(sold) | {"mole"}
+    levels = {i["code"]: i["price"] for i in game.items_for_sale() if i["kind"] == "level"}
+    assert levels == {"advanced": 20, "expert": 40}
+    assert set(S.LEVEL_CODES.values()) == set(levels)

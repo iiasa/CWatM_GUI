@@ -171,16 +171,13 @@ ai_hiddenimports += ['click', 'src.gui.utils.notebooklm_browser_login',
                      'notebooklm.cli.services.playwright_login',
                      'playwright.sync_api']
 
-# CWatM account (optional login, points, badges - src/gui/utils/account_*.py, GUI exe
-# only). supabase-py and its sub-clients import statically, but account_client.py
-# imports them lazily inside a method, so they are collected explicitly; pydantic,
-# websockets and cryptography have their own PyInstaller hooks.
+# CWatM account (optional Accelerator login, points, badges - src/gui/utils/accelerator_*.py
+# and account_*.py, GUI exe only).
 # keyring has NO hook and finds its backends through the 'keyring.backends' entry
 # points: without its dist metadata + backend modules + win32ctypes it silently falls
 # back to "no keyring" in the frozen exe and the login is never remembered.
 account_datas, account_binaries, account_hiddenimports = [], [], []
-for _pkg in ('supabase', 'supabase_auth', 'supabase_functions', 'postgrest',
-             'storage3', 'realtime', 'keyring', 'win32ctypes'):
+for _pkg in ('keyring', 'win32ctypes'):
     try:
         _d, _b, _h = collect_all(_pkg)
         account_datas += _d
@@ -188,15 +185,14 @@ for _pkg in ('supabase', 'supabase_auth', 'supabase_functions', 'postgrest',
         account_hiddenimports += _h
     except Exception as _e:
         print(f"[spec] account package not collected: {_pkg} ({_e})")
-for _meta in ('keyring', 'supabase', 'supabase_auth', 'postgrest', 'storage3',
-              'realtime', 'supabase_functions'):
+for _meta in ('keyring',):
     try:
         account_datas += copy_metadata(_meta)
     except Exception as _e:
         print(f"[spec] metadata not copied: {_meta} ({_e})")
 account_hiddenimports += ['keyring.backends.Windows', 'win32ctypes.pywin32',
                           'win32ctypes.core', 'jaraco.classes', 'jaraco.context',
-                          'jaraco.functools', 'jwt', 'strenum', 'deprecation']
+                          'jaraco.functools']
 
 # MODFLOW coupling: flopy (CWatM<->MODFLOW) + its matplotlib plotting stack and xmipy.
 # Bundled so a MODFLOW-coupled run works frozen; because flopy imports matplotlib, the
@@ -290,7 +286,7 @@ hiddenimports += folium_hiddenimports + webengine_hiddenimports
 hiddenimports += openpyxl_hiddenimports + requests_hiddenimports
 hiddenimports += ai_hiddenimports  # CWatM AI (notebooklm) + markdown rendering
 hiddenimports += modflow_hiddenimports  # MODFLOW coupling (flopy + matplotlib stack)
-hiddenimports += account_hiddenimports  # CWatM account (supabase + keyring)
+hiddenimports += account_hiddenimports  # CWatM account (keyring)
 
 # Data files to include.
 # §4.2: do NOT ship the whole cwatm/ and src/ trees - their code is already
@@ -475,12 +471,10 @@ model_a = Analysis(
         # notebooklm/playwright never run in the model child - exclude here too.
         'playwright', 'notebooklm',
         # The CWatM account (login/points) lives in the GUI only - the model child
-        # never talks to the account server.
-        'supabase', 'supabase_auth', 'supabase_functions', 'postgrest', 'storage3',
-        'realtime', 'keyring',
-        # pydantic came with supabase; some model-side package imports it only
-        # optionally, so without this it is dragged into the model child for nothing
-        # (it was never installed before the account feature).
+        # never talks to the points service.
+        'keyring',
+        # some model-side package imports pydantic only optionally, so without this it
+        # is dragged into the model child for nothing.
         'pydantic', 'pydantic_core',
     ],
     win_no_prefer_redirects=False,

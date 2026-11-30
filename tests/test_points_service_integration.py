@@ -17,7 +17,7 @@ import event_store  # noqa: E402
 import points_service  # noqa: E402
 
 from src.gui.utils import accelerator_account_client as AAC  # noqa: E402
-from src.gui.utils.account_client import AccountError  # noqa: E402
+from src.gui.utils.account_errors import AccountError  # noqa: E402
 
 H = "c" * 64
 
@@ -110,6 +110,13 @@ def test_touch_export_and_delete(client):
     assert after["earned_points"] == 0 and after["profile"]["username"] == "Test User"
 
 
+def test_the_consent_proof_reaches_the_ledger(client):
+    touched = client.touch_activity("2026-11-30-draft6")
+    assert touched["profile"]["privacy_version"] == "2026-11-30-draft6"
+    assert client.export_data()["profile"]["agreed_at"]               # set by the service
+    assert client.update_profile(True, "T")["profile"]["privacy_version"] == "2026-11-30-draft6"
+
+
 def _earn(client, n):
     for k in range(n):
         client.award_run("u", {"settings_hash": f"{k:064x}", "timesteps": 365})
@@ -127,7 +134,7 @@ def test_shop_buy_is_a_status_and_a_refusal_is_an_error(client):
     assert [p["code"] for p in bought["purchases"]] == ["trout"]
     with pytest.raises(AccountError) as exc:
         client.buy("otter")
-    assert exc.value.code == "not_enough_points" and "more point" in exc.value.message
+    assert exc.value.code == "not_enough_points" and "more droplet" in exc.value.message
     assert client.get_status()["purchases"][0]["code"] == "trout"
 
 

@@ -33,6 +33,7 @@ Environment: ``LEDGER_DIR`` (the read-write folder, default ``/mnt/wdrv``), ``PO
 import datetime
 import json
 import os
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,6 +69,9 @@ LEADERBOARD_TTL_SECONDS = 60
 PUBLIC_GET = {"/run_locations", "/field_test/record"}      # anonymous totals only
 
 
+_VERSION_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(-draft\d{1,2})?$")
+
+
 def _text(value):
     return "".join(ch for ch in value if ch.isprintable()).strip()[:NAME_MAX]
 
@@ -77,7 +81,7 @@ def clean_profile(body, current=None):
     not acceptable. Opting in to the leaderboard needs a display name (what the others
     see); control characters are dropped; only the keys sent change."""
     out = {"show_on_leaderboard": False, "display_name": "", "country": "",
-           "share_locations": False}
+           "share_locations": False, "privacy_version": "", "agreed_at": ""}
     out.update({k: v for k, v in (current or {}).items() if k in out})
     for key in ("display_name", "country"):
         if key in body:
@@ -89,6 +93,11 @@ def clean_profile(body, current=None):
             if not isinstance(body[key], bool):
                 return None
             out[key] = body[key]
+    if "privacy_version" in body:                  # the notice the user agreed to
+        version = body["privacy_version"]
+        if not isinstance(version, str) or not _VERSION_RE.match(version):
+            return None
+        out["privacy_version"] = version
     if out["show_on_leaderboard"] and not out["display_name"]:
         return None
     return out
@@ -138,9 +147,18 @@ def settle_decay(store, uid, moment):
     return {"points": points, "weeks": total_weeks}
 
 
-def handle_touch(store, uid, now=_utc_now):
-    """A login = the GUI is used: settle the decay due, restart the clock."""
+def handle_touch(store, uid, now=_utc_now, body=None):
+    """A login = the GUI is used: settle the decay due, restart the clock. A login also
+    carries the privacy-notice version the user agreed to (kept in the profile as the
+    proof of consent)."""
     moment = _moment(now)
+    version = (body or {}).get("privacy_version")
+    if version is not None:
+        current = store.read_profile(uid)
+        cleaned = clean_profile({"privacy_version": version}, current)
+        if cleaned is not None and cleaned["privacy_version"] != current.get("privacy_version"):
+            cleaned["agreed_at"] = moment.isoformat()
+            store.write_profile(uid, cleaned)
     decay = settle_decay(store, uid, moment)
     store.write_activity(uid, {"last_active_at": moment.isoformat(), "decay_weeks_applied": 0})
     return {**status_of(store, uid, moment=moment), "status": "active",
@@ -186,6 +204,7 @@ def status_of(store, uid, points=None, moment=None):
                         "display_name": profile.get("display_name") or "",
                         "country": profile.get("country") or "",
                         "share_locations": bool(profile.get("share_locations")),
+                        "privacy_version": profile.get("privacy_version") or "",
                         "academy_completed": store.academy_levels(uid)}}
 
 
@@ -476,6 +495,11 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 cleaned = clean_profile(body, store.read_profile(uid))
                 if cleaned is None:
                     return 400, {"error": "bad_profile"}
+                current = store.read_profile(uid)
+                if cleaned["privacy_version"] != (current.get("privacy_version") or ""):
+                    cleaned["agreed_at"] = now().isoformat()   # set here, never by the client
+                else:
+                    cleaned["agreed_at"] = current.get("agreed_at") or ""
                 store.write_profile(uid, cleaned)
                 forget_ranking()
                 return status_of(store, uid, moment=now())["profile"]
@@ -516,7 +540,7 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 "/claim": claim,
                 "/profile": profile,
                 "/location": location,
-                "/touch": lambda uid, _b: handle_touch(store, uid, now),
+                "/touch": lambda uid, body: handle_touch(store, uid, now, body),
                 "/delete": delete,
                 "/buy": lambda uid, body: handle_buy(store, uid, body.get("item"), now),
                 "/reward": lambda uid, body: handle_reward(store, uid, body.get("reward"), now),

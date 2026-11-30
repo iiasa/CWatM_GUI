@@ -1,8 +1,8 @@
 """``AcceleratorAccountClient`` - the CWatM account over IIASA's Accelerator login.
 
-Same interface as the old Supabase ``AccountClient`` (the ``AccountWorker`` calls
-``getattr(client, op)(*args)``), so the main window, the dialogs and the offline queues
-keep working unchanged; only the backend differs:
+The ``AccountWorker`` calls ``getattr(client, op)(*args)`` on one thread; each method
+returns what the main window and the dialogs expect (the status dict, an answer) or raises
+``AccountError``:
 
 - **identity** - restore / login / logout: the Accelerator login (fast, no service call);
 - **points and badges** - ``award_run`` / ``get_status`` / ``touch_activity`` call the
@@ -24,7 +24,7 @@ Synchronous, network I/O - used from the ``AccountWorker`` thread only.
 
 from src.gui.utils import accelerator_auth as auth
 from src.gui.utils import accelerator_config as config
-from src.gui.utils.account_client import AccountError, shop_refusal
+from src.gui.utils.account_errors import AccountError, shop_refusal
 from src.gui.utils.gui_log import get_logger
 
 log = get_logger("accelerator_account_client")
@@ -32,8 +32,7 @@ log = get_logger("accelerator_account_client")
 _STATUS_TIMEOUT_S = 30
 _WAKE_TIMEOUT_S = 150          # a sleeping service takes 1-2 minutes to wake
 
-_NOT_AVAILABLE = ("This part of the CWatM account is not available yet with the "
-                  "Accelerator login.")
+_NOT_AVAILABLE = "The CWatM points service is not configured in this version."
 
 
 def _translate(exc):
@@ -93,11 +92,13 @@ class AcceleratorAccountClient:
     def get_status(self):
         return self._with_points(self._status(), _STATUS_TIMEOUT_S)
 
-    def touch_activity(self):
+    def touch_activity(self, privacy_version=None):
         """A login = the GUI is in use: the service settles the point decay due and
-        restarts the clock (waits for a sleeping service). The status, plus
-        ``decayed_points`` / ``inactive_weeks``."""
-        return self._merged(self._call("POST", "/touch", {}, _WAKE_TIMEOUT_S))
+        restarts the clock (waits for a sleeping service). ``privacy_version`` = the
+        privacy notice the user agreed to at the login (kept as the proof of consent).
+        The status, plus ``decayed_points`` / ``inactive_weeks``."""
+        body = {"privacy_version": privacy_version} if privacy_version else {}
+        return self._merged(self._call("POST", "/touch", body, _WAKE_TIMEOUT_S))
 
     # ---- the points service --------------------------------------------------------
     def _call(self, method, path, body=None, timeout=_STATUS_TIMEOUT_S, public=False):
@@ -265,12 +266,3 @@ class AcceleratorAccountClient:
         """GUI is closing: without "stay logged in" the stored login goes with it."""
         if not self._remember:
             auth.logout()
-
-    # ---- everything else is built later ---------------------------------------------
-    def __getattr__(self, op):
-        if op.startswith("_"):
-            raise AttributeError(op)
-
-        def not_available(*_args, **_kwargs):
-            raise AccountError("not_available", _NOT_AVAILABLE)
-        return not_available

@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from src.gui.utils import accelerator_account_client as AAC
-from src.gui.utils.account_client import AccountError
+from src.gui.utils.account_errors import AccountError
 
 ME = {"full_name": "SMILOVIC Mikhail", "email": "m@example.org",
       "roles": ["APP__VIEW"], "uid": 315}
@@ -131,16 +131,15 @@ class TestStayLoggedIn:
         assert fake.logouts == 0
 
 
-class TestNotBuiltYet:
-    @pytest.mark.parametrize("op", ["get_nothing", "something_else"])
-    def test_other_operations_answer_not_available(self, fake, op):
-        with pytest.raises(AccountError) as exc:
-            getattr(AAC.AcceleratorAccountClient(), op)("anything", key=1)
-        assert exc.value.code == "not_available"
+class TestOperations:
+    def test_every_worker_operation_is_a_method_of_the_client(self):
+        from src.gui.utils.account_worker import OPS
+        assert sorted(op for op in OPS if not callable(getattr(AAC.AcceleratorAccountClient,
+                                                             op, None))) == []
 
-    def test_private_names_are_not_operations(self, fake):
+    def test_an_unknown_name_is_not_an_operation(self, fake):
         with pytest.raises(AttributeError):
-            AAC.AcceleratorAccountClient()._nothing
+            AAC.AcceleratorAccountClient().register
 
 
 class FakeResponse:
@@ -254,6 +253,13 @@ class TestPointsService:
         assert f.calls[0][3] == AAC._WAKE_TIMEOUT_S
         assert res["decayed_points"] == 3 and res["inactive_weeks"] == 2
         assert res["profile"]["username"] == "SMILOVIC Mikhail"     # still a status
+
+    def test_touch_sends_the_agreed_privacy_version(self, service):
+        f = service(FakeResponse(200, self.ME))
+        AAC.AcceleratorAccountClient().touch_activity("2026-11-30-draft6")
+        assert f.calls[0][2] == {"privacy_version": "2026-11-30-draft6"}
+        AAC.AcceleratorAccountClient().touch_activity()
+        assert f.calls[1][2] == {}
 
     def test_export_and_delete(self, service, fake):
         f = service(FakeResponse(200, {"account_id": 315, "status": "deleted"}))

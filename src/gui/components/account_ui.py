@@ -18,8 +18,8 @@ States: ``logged_out`` · ``restoring`` (re-login in flight) · ``logged_in`` ·
 the next click). The account is optional: nothing else in the GUI depends on it.
 
 QSettings keys: ``account/remember`` (Preferences: stay logged in, default on),
-``account/remembered`` (a refresh token is stored in the keyring - avoids loading
-supabase at startup for users who never logged in), ``account/count_runs``
+``account/remembered`` (a login token is stored in the keyring - avoids starting the
+account worker at startup for users who never logged in), ``account/count_runs``
 (Preferences: count my runs, used by the run hook).
 """
 
@@ -38,10 +38,10 @@ log = get_logger("account_ui")
 _RESTORE_DELAY_MS = 2500
 
 # Worker operations whose result is the full status dict of the logged-in user.
-_STATUS_OPS = {"restore", "login", "confirm_signup", "reset_password", "get_status",
-               "update_profile", "register", "buy", "touch_activity", "reset_history"}
+_STATUS_OPS = {"restore", "login", "get_status", "update_profile", "buy",
+               "touch_activity", "reset_history"}
 # ...of those, the ones that start a session: the offline queue is sent after them.
-_LOGIN_OPS = {"restore", "login", "confirm_signup", "reset_password", "register"}
+_LOGIN_OPS = {"restore", "login"}
 # Interactive logins after which the one-time run-location question is asked.
 _ASK_LOCATION_OPS = {"login"}
 # award_run answers that settle a run for good (anything else = try again later).
@@ -329,8 +329,8 @@ class AccountMixin:
         try:
             worker.stop()
             if not worker.wait(3000):
-                # Still inside a request (the first one imports supabase, which can
-                # take long from a network share). The app is exiting and the thread
+                # Still inside a request (the first one may wait for a sleeping points
+                # service, 1-2 minutes). The app is exiting and the thread
                 # is a child of this window: destroyed while running, Qt aborts the
                 # process - so end it here. Nothing it holds needs a clean close.
                 log.info("account worker still busy at exit - terminating it")
@@ -673,6 +673,17 @@ class AccountMixin:
             "Log in to your CWatM account (the account button in the menu bar) to "
             "collect it.")
 
+    # ---- consent to the privacy notice (given in the login dialog) ----------------------
+    _PRIVACY_KEY = "account/privacy_agreed"
+
+    def privacy_agreed_version(self):
+        """The version of the privacy notice the user agreed to on this computer."""
+        return str(self._settings.value(self._PRIVACY_KEY, "") or "")
+
+    def account_agree_privacy(self):
+        """The login dialog's tick: remember the notice version that was agreed to."""
+        self._settings.setValue(self._PRIVACY_KEY, account_config.PRIVACY_VERSION)
+
     def _shares_locations(self):
         profile = (self.account_status() or {}).get("profile") or {}
         return bool(profile.get("share_locations"))
@@ -911,11 +922,22 @@ class AccountMixin:
         elif op in _STATUS_OPS and isinstance(result, dict) and "profile" in result:
             self._set_account_status(result)
             if op in _LOGIN_OPS:
+                agreed = self.privacy_agreed_version()
+                if op == "restore" and agreed != account_config.PRIVACY_VERSION:
+                    # a login from before the notice existed / changed: agree again
+                    self._account_note("CWatM account: the privacy notice has changed - "
+                                       "please log in again to agree to it.")
+                    self.account_worker().submit("logout")
+                    return
                 self._send_pending_awards()
                 self._claim_pending_reward()
-                # a login = CWatM GUI is used: record the point decay due, restart
-                # the clock (the answer is a status - handled just above)
-                self.account_worker().submit("touch_activity")
+                # a login = CWatM GUI is used: record the point decay due, restart the
+                # clock (the answer is a status - handled just above) and send the
+                # privacy notice the user agreed to (the proof of consent)
+                if agreed:
+                    self.account_worker().submit("touch_activity", agreed)
+                else:
+                    self.account_worker().submit("touch_activity")
             if op == "touch_activity":
                 note = decay_message(result)
                 if note:

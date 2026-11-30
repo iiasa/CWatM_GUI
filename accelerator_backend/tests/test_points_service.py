@@ -119,7 +119,7 @@ class TestProfileAndLeaderboard:
         assert [b["code"] for b in st["ladder"]][:2] == ["breg", "thames"]
         assert st["profile"] == {"show_on_leaderboard": False, "display_name": "",
                                  "country": "", "share_locations": False,
-                                 "academy_completed": []}
+                                 "privacy_version": "", "academy_completed": []}
         assert st["purchases"] == []
 
     @pytest.mark.parametrize("body,ok", [
@@ -305,12 +305,46 @@ class TestFieldTest:
 class TestPartialProfile:
     def test_only_the_keys_sent_change(self):
         base = {"show_on_leaderboard": True, "display_name": "Ann", "country": "AT",
-                "share_locations": False}
+                "share_locations": False, "privacy_version": "", "agreed_at": ""}
         got = PS.clean_profile({"share_locations": True}, base)
         assert got == {**base, "share_locations": True}
 
     def test_opting_in_needs_a_name_even_when_set_earlier_without(self):
         assert PS.clean_profile({"show_on_leaderboard": True}, {}) is None
+
+
+class TestConsentProof:
+    V = "2026-11-30-draft6"
+
+    def test_the_version_is_validated_and_the_time_is_set_by_the_service(self, store):
+        for bad in ("x", "2026-11-30-draft", 5, None, "2026-11-30\nX"):
+            assert PS.clean_profile({"privacy_version": bad}, {}) is None
+        ok = PS.clean_profile({"privacy_version": self.V, "agreed_at": "1999-01-01"}, {})
+        assert ok["privacy_version"] == self.V and ok["agreed_at"] == ""   # client cannot set it
+
+    def test_a_login_stores_the_version_once_with_its_time(self, store):
+        PS.handle_touch(store, 7, lambda: NOW, {"privacy_version": self.V})
+        prof = store.read_profile(7)
+        assert prof["privacy_version"] == self.V and prof["agreed_at"] == NOW.isoformat()
+        later = NOW + WEEK
+        res = PS.handle_touch(store, 7, lambda: later, {"privacy_version": self.V})
+        assert store.read_profile(7)["agreed_at"] == NOW.isoformat()      # unchanged
+        assert res["profile"]["privacy_version"] == self.V
+        PS.handle_touch(store, 7, lambda: later, {"privacy_version": "2027-01-01"})
+        assert store.read_profile(7)["agreed_at"] == later.isoformat()    # a new notice
+
+    def test_a_bad_version_in_touch_is_ignored(self, store):
+        PS.handle_touch(store, 7, lambda: NOW, {"privacy_version": "junk"})
+        assert store.read_profile(7) == {}
+
+    def test_other_profile_changes_keep_the_proof(self, store):
+        PS.handle_touch(store, 7, lambda: NOW, {"privacy_version": self.V})
+        got = PS.clean_profile({"display_name": "A"}, store.read_profile(7))
+        assert got["privacy_version"] == self.V and got["agreed_at"] == NOW.isoformat()
+
+    def test_the_export_carries_the_proof(self, store):
+        PS.handle_touch(store, 7, lambda: NOW, {"privacy_version": self.V})
+        assert PS.export_of(store, 7, lambda: NOW)["profile"]["privacy_version"] == self.V
 
 
 class TestRunLocations:
@@ -662,7 +696,7 @@ class TestHttp:
         assert self.call(base + "/profile", "tok7",
                          {"show_on_leaderboard": True, "display_name": "Sev"})[1] == \
             {"show_on_leaderboard": True, "display_name": "Sev", "country": "",
-             "share_locations": False, "academy_completed": []}
+             "share_locations": False, "privacy_version": "", "academy_completed": []}
         self.call(base + "/claim", "tok7", claim(1))
         assert self.call(base + "/me", "tok7")[1]["profile"]["display_name"] == "Sev"
         code, res = self.call(base + "/leaderboard", "tok8")

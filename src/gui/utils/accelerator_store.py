@@ -1,7 +1,5 @@
 """Remember the Accelerator login between sessions - the refresh token in the
-OS keyring. Same pattern as ``account_store.py`` (the unrelated Supabase
-CWatM account), just under ``accelerator_config``'s own keyring entry so the
-two logins never collide.
+OS keyring, under ``accelerator_config``'s keyring entry.
 
 No keyring backend (e.g. a Linux remote session without a Secret Service) is
 not an error: the login simply is not remembered. Every function here
