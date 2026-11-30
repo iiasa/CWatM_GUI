@@ -697,6 +697,12 @@ class AcceleratorLoginDialog(_AccountDialogBase):
             self.accept()
 
 
+# the opt-in's description (Microsoft Store policy 10.5.2: how the information is shared, with
+# what types of parties, and that the user can withdraw it)
+LEADERBOARD_CONSENT = ("Other CWatM GUI users who open Info ▸ Leaderboard will see your name, "
+                       "country, points and highest badge. You can switch this off at any time: "
+                       "untick it and click Save changes.")
+
 # said wherever the CWatM history can be reset: the two parts of "delete my account"
 ACCELERATOR_ACCOUNT_NOTE = ("To delete your Accelerator account itself, contact Accelerator "
                             "support (accelerator.iiasa.ac.at).")
@@ -764,6 +770,7 @@ class AcceleratorAccountWindow(_AccountDialogBase):
 
         self.cb_leaderboard = QCheckBox(
             "Show me on the leaderboard (name, country and points only)")
+        self.cb_leaderboard.setToolTip(LEADERBOARD_CONSENT)
         body.addWidget(self.cb_leaderboard)
         form = QFormLayout()
         self.ed_display_name = QLineEdit()

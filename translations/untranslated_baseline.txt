@@ -1,12 +1,10 @@
 '{}' is already an override column.
 '{}' is already in the timeseries
 '{}' not found
-'{}' was not found in any folder of the settings file - there is nothing to open.
 (no file)
 (no settings file - press Load, or drop one here)
 +{} for every basin found, minus the kilometers of every wrong click
 <a href="privacy" style="color: {};">{}</a>
-A calculation is already running.
 A data check is still running.\n\nWait for it to finish?
 A guided, ten-level introduction to the CWatM GUI
 A login is already running.
@@ -16,13 +14,11 @@ Add '{}' to the last opened Timeseries window
 Add option
 Add to timeseries
 Added gauge {} ({} {}) - use Copy Gauge to write all gauges to the settings.
-All gauges removed
 Ask about CWatM…  (Enter to send, Shift+Enter for a new line)
 BRIEFING
 Badge: {}
 Badge: {} — CWatM Academy complete!
 Base: {}  ·  each row → a temporary .ini run in its own process
-Basemap:
 Basin skipped: -{} points. Awaiting target …
 Basin2 map build failed: {}
 Batch Run
@@ -38,28 +34,18 @@ CWatM is currently running with {}.\n\nClosing this tab will stop that run. Stop
 CWatM success: {}  last discharge: {}
 CWatM world map
 CWatM's check output appears here
-Calculate mean
-Calculate percentile
-Calculates the mean of the given netcdf
 Cheat - you can use all animals
 Check Data works only with a MaskMap map file, not with coordinates.\n\nChange MaskMap to a mask raster and try again.
 Check Results Table
 Check settingsfile: {} missing file(s), {} unresolved placeholder(s), {} settings problem(s){}{} - see the output box
 Choose a browser (Edge / Chrome) - Google's sign-in page opens in it; sign in there
 Choose a level
-Choose another name - the original file is kept.
 Chord Analysis
 Clear journal
 Cleared Check settingsfile marks and bookmarks
 Click a location first to create a gauge.
-Click a point on the map first, then press Flow duration.
-Click a point on the map first, then press Flow regime.
 Click a variable to insert it at the cursor in the settings editor.\nRight-click it to pick the output type instead.\n✓ = already written by this settings file (click again to take it out);  [index] = an array variable, you are asked which one.
 Click on the map to pick a point.
-Click on the map to see coordinates and values
-Click one or more points on the map first, then press a Timeserie button.
-Colour scale and Basemap for this map
-Colour scale:
 Compare Tab colouring cleared
 Compare Tab needs a second tab to compare with
 Compare Tab: identical to {}
@@ -74,31 +60,21 @@ Continue
 Continue to Level 2
 Copy
 Could not add the sector:\n{}: {}
-Could not build the flow duration curve:\n{}
-Could not build the flow regime curve:\n{}
 Could not build the map.
 Could not build the timeseries:\n{}: {}
 Could not build this scenario:\n{}
-Could not compare:\n{}
 Could not display the map.
 Could not load the list of river basins.
-Could not load the settings:\n{}
 Could not load the upstream-area map.
 Could not load:\n{}
 Could not open the comparison:\n{}
 Could not open the file:\n{}
 Could not open:\n{}
-Could not re-read the original file:\n{}
 Could not read the file:\n{}
 Could not read the log:\n{}
-Could not read the point's series:\n{}
-Could not read the shapefile:\n{}
-Could not read the time series:\n{}
-Could not read/parse the file:\n{}
 Could not read:\n{}
 Could not reload:\n{}
 Could not save - the file is open in Excel (or read-only).\nClose it there and try again.
-Could not save the GeoTIFF:\n{}: {}
 Could not save the file:\n{}
 Could not start the run:\n{}
 Could not write the batch file:\n{}\n\n{}
@@ -109,7 +85,6 @@ Delete all recorded runs?
 Delete runs
 Discard your edits and load another Excel file?
 Discard your edits and reload the workbook from disk?
-Display timeserie
 Displayed period: {} – {}{}
 Double-click a result to open it: .nc → map, .csv → timeseries, WaterCycle .csv → sunburst.
 Edited - gray lines are virtual padding (never saved). Save or reload to diff again.
@@ -133,17 +108,11 @@ Flow regime (diagram of one year) of the displayed period for the given timeseri
 From now on you see the shape of a river basin, not its name - one of the {} biggest on Earth. Find it on the map and click anywhere inside it: +{} for a hit, a miss costs the distance to the basin (at most 1000, then 500, then 250).
 Highscore: –
 Import scenarios
-Input files ({})   ·   double-click a file to open it
 It can also be used to check against an existing output\noutput must be a discharge... netcdf file\n
 Lets you select every animal for the live discharge plot without buying it in the Shop - for this session only: it is off again the next time CWatM GUI starts. Works without a login.
 Level 2
 Level {}: {}
 Load a settings file first - it is the base for the batch scenarios.
-Load another NetCDF file (from the folder of this one) and show it here
-Load into editor
-Load netcdf
-Loaded GeoJSON: {}
-Loaded shapefile: {}
 Loading {} …
 Log in to continue
 Log out of NotebookLM?\n\nThe stored Google session is removed from this computer; you will need to sign in again to ask questions.
@@ -158,7 +127,6 @@ Mean Weekly Fluxes
 Mean weekly fluxes (mm/week) over the year of a daily WaterCycle csv
 Monthly timeseries of '{}'
 Neither this run's settings file nor its snapshot exists any more.
-NetCDF metadata
 New here
 New highscore
 New mask created at {} - use Copy Mask to save it.
@@ -173,8 +141,6 @@ No result .csv was found in two or more scenario output folders yet.\n\nRun the 
 No result columns found in the file.
 No settings file information available
 No settings file is currently open in the main editor, and the example settings file could not be loaded - MaskMap/Gauges could not be written.
-No settings file is loaded - use 'Restore settingsfile' to write the stored settings to a new file instead.
-No settings file is loaded to compare against.
 No settings file is loaded.\nLoad one first.
 No settings file loaded
 None of the result files could be read.
@@ -183,24 +149,19 @@ NotebookLM login
 NotebookLM notebook
 Nothing to check - load a settings file first
 Nothing to save yet.
-OSM transparency:
 Observed ({}) loaded, but no overlapping dates with this series.
 One key per line — <key>: <values>\nvalues = a list (3.5, 4.0, 4.5) or a range min:max:step (3.5:4.5:0.5).\nSeveral keys make the full grid (every combination).
 One of the marked runs has no settings file recorded.
 Open a Timeseries of a sector first
-Open input file
 Panels
 Parallel runs:
 Parameter sweep
 PathOut does not exist yet.\n\nRun the model (or use Tools ▸ Create PathOut Folder) first, then reopen the Output Explorer.
-Pick a different file for B.
 Pick the outlet of your catchment
-Plot the selected points quickly using the map's timesteps but has gaps
 Points: 0
 Put the cursor on a 'key = value' line in the settings editor, then press Add key column.
 Remove {} run(s) from the journal?\n\nThe output folders and settings files are NOT touched - only the journal entries and their settings snapshots.
 Removed gauge {} ({} {}) - use Copy Gauge to update the settings.
-Replace the content of\n\n{}\n\nwith the settings stored in this NetCDF?\n\nNothing is written to disk - the editor is left with unsaved changes (Ctrl+Z takes it back).
 Replace with:
 Replaced {} occurrence(s)
 Replaced {} occurrence(s) in the selection
@@ -209,22 +170,15 @@ Right-click on a sector (e.g. Rain) to add it
 Right-click on a sector (e.g. Rain) to see its timeseries
 Run this settings file again in a Windowed Run window?\n\n{}{}
 Save CSV
-Save as
 Save failed - {} kept open
 Save the table and all sunbursts as a self-contained HTML file (opens in any browser)
 Save the values of this plot as a CSV file (for the selected station and period)
-Saved to {}, but could not load it:\n{}
-Saved {}
-Saved {}\nbut it could not be displayed:\n{}
 Saving failed:\n{}
 Scrolling {} {}
 Select a discharge NetCDF file first.
-Select a percentile and it calculates this percentile from the given netcdf
 Settings file: {} - Starting run
 Show settings
 Show the water balance of a WaterCycle_areasum_monthtot.csv as a chord diagram
-Shown: {}
-Speed:
 Spin Date:
 Start Over
 Start walkthrough
@@ -236,14 +190,9 @@ That is too many cells to bold in one go.\nMark a smaller block and try again.
 That is {} cells - too much for one copy.\nSelect the cells you need and copy those instead.
 The CWatM account is not available in this version.
 The [Options] section does not contain any True/False settings.
-The calculation failed:\n{}
-The current file was not saved - restore cancelled.
-The file is no longer there:\n{}
 The file needs a header row (Scenario, PathOut, <keys>…) and at least one scenario.
 The file was not saved - batch file not created
-The files have not been located yet - press 'Re-check files' first.
 The header must contain a 'Scenario' and a 'PathOut' column.\n\nFound: {}
-The main settings window was not found.
 The settings file has unsaved changes.\n\nCWatM reads the file from disk, so the check would use the saved version, not what you see.\n\nSave it first and then check?
 The settings file has unsaved changes.\n\nThe batch file will run CWatM on the saved version on disk, not what you see.\n\nSave it first and then create the batch file?
 The two files are identical.
@@ -251,32 +200,22 @@ The world map could not be built: {}
 The world map could not be opened:\n{}
 The {} {} badge
 These locations could not be loaded (see gui.log).
-This NetCDF file has no input-file list (no 'version_inputfiles' attribute).
-This NetCDF file has no stored settings file (no 'version_settingsfile' attribute).
 This creates {} scenarios. Continue?
-This file has no time dimension to plot.
 This scenario has no output folder (yet):\n{}
 This settings file already defines every option the GUI knows about.
 This settings file has no [OPTIONS] section to add it to.
 This tab has no settings file yet - save it first.
-Timeserie
 Try the outlet of a different river basin - costs {} points while this one is not found yet
 Unsaved changes
 Windowed Run
 Windowed Run CWatM - {}
 With this window you can check the data of the settings file<br>It will run CWatM but only analyse the data in the settings file<br><br><b style='color:#c0392b;'>Works only if you use a MaskMap map, not coordinates!</b>
-Written to\n{}
 You see the shape of a river basin (right, north up, with its rivers) - about {} km², one of the {} biggest - but not its name. Click anywhere inside that basin on the map: a hit earns {} points, a miss costs the distance to the basin in kilometers (at most 1000, then 500, then 250).
 Your best: 0
-checking the recorded files …
 checking… {}:{} elapsed  (the window stays usable)
 elapsed 0:00
-loading %v/%m
 no check run yet
 no results  ·  {} s
-no settings file stored in this NetCDF - cannot check where these files live
-the file check failed - see gui.log
-version_settingsfile  ·  {} lines  ·  read-only
 {}\nnot installed
 {} copied: {}
 {} difference block(s): {} changed line(s) left, {} right (gray = alignment padding). Use Next/Previous Diff.
@@ -303,13 +242,9 @@ version_settingsfile  ·  {} lines  ·  read-only
 🌊 Full Waterbalance: {}
 🌊 Mean Weekly Fluxes: {}
 📁 Output Explorer
-📄 Input files: {}
-📄 Stored settingsfile: {}
 📈 Timeseries: {}
 📒 Journal of Runs
 🔒  Your everyday browser windows, cookies and passwords are not touched. Your password goes only to Google.
 🗂 Batch Run
-🗂 Restore settingsfile: {}
-🗺 NetCDF: {}
 🗺️ {} — Basin ({})
 🤖 CWatM AI

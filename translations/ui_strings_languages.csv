@@ -1696,3 +1696,355 @@ Fermer la GUI les arrête. Fermer quand même ?","{count} ventana(s) de ejecuci�
 Cerrar la GUI las detiene. ¿Cerrar de todos modos?"
 851,{name} output already present,Ausgabe {name} bereits vorhanden,Output {name} già presente,A(z) {name} kimenet már létezik,Ieșirea {name} există deja,Izlaz {name} već postoji,Izlaz {name} već postoji,Výstup {name} už existuje,Изходът {name} вече съществува,Výstup {name} již existuje,Вивід {name} уже є,Sortie {name} déjà présente,Salida {name} ya presente
 852,{name} was not found in the documentation folder.,{name} wurde im Dokumentationsordner nicht gefunden.,{name} non è stato trovato nella cartella della documentazione.,A(z) {name} nem található a dokumentációs mappában.,{name} nu a fost găsit în folderul de documentație.,{name} nije pronađen u folderu dokumentacije.,{name} nije pronađen u mapi dokumentacije.,{name} sa v priečinku dokumentácie nenašiel.,{name} не е намерен в папката с документацията.,{name} nebyl nalezen ve složce dokumentace.,{name} не знайдено в теці документації.,{name} est introuvable dans le dossier de la documentation.,No se encontró {name} en la carpeta de documentación.
+853,"Other CWatM GUI users who open Info ▸ Leaderboard will see your name, country, points and highest badge. You can switch this off at any time: untick it and click Save changes.","Andere CWatM-GUI-Benutzer, die Info ▸ Rangliste öffnen, sehen Ihren Namen, Ihr Land, Ihre Punkte und Ihr höchstes Abzeichen. Sie können das jederzeit ausschalten: Häkchen entfernen und auf „Änderungen speichern“ klicken.","Gli altri utenti di CWatM GUI che aprono Info ▸ Classifica vedranno il tuo nome, paese, punti e distintivo più alto. Puoi disattivarlo in qualsiasi momento: deseleziona e fai clic su Salva modifiche.","A többi CWatM GUI-felhasználó, aki megnyitja az Info ▸ Ranglista ablakot, látni fogja az Ön nevét, országát, pontjait és legmagasabb jelvényét. Ezt bármikor kikapcsolhatja: törölje a jelölést, és kattintson a Módosítások mentése gombra.","Ceilalți utilizatori CWatM GUI care deschid Info ▸ Clasament vor vedea numele, țara, punctele și cea mai înaltă insignă ale dvs. Puteți dezactiva oricând: debifați și faceți clic pe Salvare modificări.","Drugi korisnici CWatM GUI koji otvore Info ▸ Rang-lista videće vaše ime, zemlju, bodove i najvišu značku. Ovo možete isključiti u bilo kom trenutku: uklonite oznaku i kliknite na Sačuvaj izmene.","Drugi korisnici CWatM GUI koji otvore Info ▸ Ljestvica vidjet će vaše ime, zemlju, bodove i najvišu značku. Ovo možete isključiti bilo kada: uklonite oznaku i kliknite na Spremi promjene.","Ostatní používatelia CWatM GUI, ktorí otvoria Info ▸ Rebríček, uvidia vaše meno, krajinu, body a najvyšší odznak. Môžete to kedykoľvek vypnúť: zrušte začiarknutie a kliknite na Uložiť zmeny.","Другите потребители на CWatM GUI, които отворят Info ▸ Класиране, ще виждат името, държавата, точките и най-високата ви значка. Можете да го изключите по всяко време: премахнете отметката и натиснете Запис на промените.","Ostatní uživatelé CWatM GUI, kteří otevřou Info ▸ Žebříček, uvidí vaše jméno, zemi, body a nejvyšší odznak. Můžete to kdykoli vypnout: zrušte zaškrtnutí a klikněte na Uložit změny.","Інші користувачі CWatM GUI, які відкриють Info ▸ Рейтинг, бачитимуть ваше ім'я, країну, бали та найвищий значок. Ви можете вимкнути це будь-коли: зніміть позначку й натисніть Зберегти зміни.","Les autres utilisateurs de CWatM GUI qui ouvrent Info ▸ Classement verront votre nom, votre pays, vos points et votre plus haut badge. Vous pouvez le désactiver à tout moment : décochez et cliquez sur Enregistrer les modifications.","Los demás usuarios de CWatM GUI que abran Info ▸ Clasificación verán su nombre, país, puntos e insignia más alta. Puede desactivarlo en cualquier momento: desmárquelo y haga clic en Guardar cambios."
+854,'{name}' was not found in any folder of the settings file - there is nothing to open.,„{name}“ wurde in keinem Ordner der Einstellungsdatei gefunden - es gibt nichts zu öffnen.,'{name}' non è stato trovato in nessuna cartella del file delle impostazioni - non c'è nulla da aprire.,A(z) „{name}” nem található a beállításfájl egyik mappájában sem - nincs mit megnyitni.,„{name}” nu a fost găsit în niciun folder al fișierului de setări - nu există nimic de deschis.,„{name}“ nije pronađen ni u jednom folderu fajla podešavanja - nema šta da se otvori.,„{name}“ nije pronađen ni u jednoj mapi datoteke postavki - nema se što otvoriti.,„{name}“ sa nenašiel v žiadnom priečinku súboru nastavení - nie je čo otvoriť.,„{name}“ не е намерен в нито една папка на файла с настройки - няма какво да се отвори.,„{name}“ nebyl nalezen v žádné složce souboru nastavení - není co otevřít.,«{name}» не знайдено в жодній теці файлу налаштувань - нічого відкривати.,« {name} » est introuvable dans tous les dossiers du fichier de paramètres - il n'y a rien à ouvrir.,No se encontró «{name}» en ninguna carpeta del archivo de ajustes: no hay nada que abrir.
+855,A calculation is already running.,Es läuft bereits eine Berechnung.,Un calcolo è già in corso.,Már fut egy számítás.,O calculare rulează deja.,Proračun je već u toku.,Izračun je već u tijeku.,Výpočet už beží.,Вече се изпълнява изчисление.,Výpočet již běží.,Обчислення вже виконується.,Un calcul est déjà en cours.,Ya se está ejecutando un cálculo.
+856,All gauges removed,Alle Pegel entfernt,Tutte le stazioni rimosse,Az összes mérőállomás eltávolítva,Toate stațiile au fost eliminate,Sve stanice su uklonjene,Sve postaje su uklonjene,Všetky stanice odstránené,Всички станции са премахнати,Všechny stanice odstraněny,Усі станції видалено,Toutes les stations supprimées,Todas las estaciones eliminadas
+857,Basemap,Grundkarte,Mappa di base,Alaptérkép,Hartă de bază,Podloga,Podloga,Podkladová mapa,Основна карта,Podkladová mapa,Основа карти,Fond de carte,Mapa base
+858,Calculate mean,Mittelwert berechnen,Calcola la media,Átlag számítása,Calculează media,Izračunaj srednju vrednost,Izračunaj srednju vrijednost,Vypočítať priemer,Изчисляване на средната стойност,Vypočítat průměr,Обчислити середнє,Calculer la moyenne,Calcular la media
+859,Calculate percentile,Perzentil berechnen,Calcola il percentile,Percentilis számítása,Calculează percentila,Izračunaj percentil,Izračunaj percentil,Vypočítať percentil,Изчисляване на персентил,Vypočítat percentil,Обчислити перцентиль,Calculer le percentile,Calcular el percentil
+860,Calculates the mean of the given netcdf,Berechnet den Mittelwert der angegebenen NetCDF-Datei,Calcola la media del NetCDF indicato,Kiszámítja a megadott NetCDF átlagát,Calculează media NetCDF-ului dat,Izračunava srednju vrednost zadatog NetCDF-a,Izračunava srednju vrijednost zadanog NetCDF-a,Vypočíta priemer zadaného NetCDF,Изчислява средната стойност на дадения NetCDF,Vypočítá průměr zadaného NetCDF,Обчислює середнє заданого NetCDF,Calcule la moyenne du NetCDF donné,Calcula la media del NetCDF dado
+861,Choose another name - the original file is kept.,Wählen Sie einen anderen Namen - die Originaldatei bleibt erhalten.,Scegli un altro nome - il file originale viene conservato.,Válasszon másik nevet - az eredeti fájl megmarad.,Alegeți alt nume - fișierul original este păstrat.,Izaberite drugo ime - originalni fajl se čuva.,Odaberite drugo ime - izvorna datoteka se čuva.,Vyberte iný názov - pôvodný súbor zostane zachovaný.,Изберете друго име - оригиналният файл се запазва.,Zvolte jiný název - původní soubor zůstane zachován.,Виберіть іншу назву - оригінальний файл зберігається.,Choisissez un autre nom - le fichier d'origine est conservé.,Elija otro nombre: el archivo original se conserva.
+862,"Click a point on the map first, then press Flow duration.",Klicken Sie zuerst auf einen Punkt der Karte und dann auf Dauerlinie.,"Fai prima clic su un punto della mappa, poi premi Curva di durata.","Előbb kattintson egy pontra a térképen, majd nyomja meg a Tartóssági görbe gombot.","Faceți mai întâi clic pe un punct de pe hartă, apoi apăsați Curba de durată.","Prvo kliknite na tačku na mapi, zatim pritisnite Kriva trajanja.","Prvo kliknite na točku na karti, zatim pritisnite Krivulja trajanja.",Najprv kliknite na bod na mape a potom stlačte Krivka trvania.,"Първо щракнете върху точка на картата, после натиснете Крива на продължителността.",Nejprve klikněte na bod na mapě a poté stiskněte Čáru překročení.,"Спершу клацніть точку на карті, потім натисніть Крива тривалості.","Cliquez d'abord sur un point de la carte, puis appuyez sur Courbe des débits classés.",Haga clic primero en un punto del mapa y luego pulse Curva de duración.
+863,"Click a point on the map first, then press Flow regime.",Klicken Sie zuerst auf einen Punkt der Karte und dann auf Abflussregime.,"Fai prima clic su un punto della mappa, poi premi Regime di portata.","Előbb kattintson egy pontra a térképen, majd nyomja meg a Vízjárás gombot.","Faceți mai întâi clic pe un punct de pe hartă, apoi apăsați Regim de debit.","Prvo kliknite na tačku na mapi, zatim pritisnite Režim protoka.","Prvo kliknite na točku na karti, zatim pritisnite Režim protoka.",Najprv kliknite na bod na mape a potom stlačte Režim prietoku.,"Първо щракнете върху точка на картата, после натиснете Режим на оттока.",Nejprve klikněte na bod na mapě a poté stiskněte Průtokový režim.,"Спершу клацніть точку на карті, потім натисніть Режим стоку.","Cliquez d'abord sur un point de la carte, puis appuyez sur Régime des débits.",Haga clic primero en un punto del mapa y luego pulse Régimen de caudal.
+864,Click on the map to see coordinates and values,"Klicken Sie auf die Karte, um Koordinaten und Werte zu sehen",Fai clic sulla mappa per vedere coordinate e valori,Kattintson a térképre a koordináták és értékek megtekintéséhez,Faceți clic pe hartă pentru a vedea coordonatele și valorile,Kliknite na mapu da vidite koordinate i vrednosti,Kliknite na kartu da vidite koordinate i vrijednosti,Kliknutím na mapu zobrazíte súradnice a hodnoty,"Щракнете върху картата, за да видите координати и стойности",Kliknutím na mapu zobrazíte souřadnice a hodnoty,"Клацніть на карті, щоб побачити координати та значення",Cliquez sur la carte pour voir les coordonnées et les valeurs,Haga clic en el mapa para ver coordenadas y valores
+865,"Click one or more points on the map first, then press a Timeserie button.",Klicken Sie zuerst auf einen oder mehrere Punkte der Karte und dann auf eine Zeitreihen-Schaltfläche.,"Fai prima clic su uno o più punti della mappa, poi premi un pulsante Serie temporale.","Előbb kattintson egy vagy több pontra a térképen, majd nyomja meg valamelyik Idősor gombot.","Faceți mai întâi clic pe unul sau mai multe puncte de pe hartă, apoi apăsați un buton Serie temporală.","Prvo kliknite na jednu ili više tačaka na mapi, zatim pritisnite dugme Vremenska serija.","Prvo kliknite na jednu ili više točaka na karti, zatim pritisnite gumb Vremenski niz.",Najprv kliknite na jeden alebo viac bodov na mape a potom stlačte tlačidlo Časový rad.,"Първо щракнете върху една или повече точки на картата, после натиснете бутон Времеви ред.",Nejprve klikněte na jeden nebo více bodů na mapě a poté stiskněte tlačítko Časová řada.,"Спершу клацніть одну чи кілька точок на карті, потім натисніть кнопку Часовий ряд.","Cliquez d'abord sur un ou plusieurs points de la carte, puis appuyez sur un bouton Série temporelle.",Haga clic primero en uno o más puntos del mapa y luego pulse un botón Serie temporal.
+866,Colour scale and Basemap for this map,Farbskala und Grundkarte für diese Karte,Scala di colori e mappa di base per questa mappa,Színskála és alaptérkép ehhez a térképhez,Scara de culori și harta de bază pentru această hartă,Skala boja i podloga za ovu mapu,Ljestvica boja i podloga za ovu kartu,Farebná škála a podkladová mapa pre túto mapu,Цветова скала и основна карта за тази карта,Barevná škála a podkladová mapa pro tuto mapu,Шкала кольорів і основа для цієї карти,Échelle de couleurs et fond de carte pour cette carte,Escala de colores y mapa base de este mapa
+867,Colour scale,Farbskala,Scala di colori,Színskála,Scara de culori,Skala boja,Ljestvica boja,Farebná škála,Цветова скала,Barevná škála,Шкала кольорів,Échelle de couleurs,Escala de colores
+868,"Could not build the flow duration curve:
+{error}","Die Dauerlinie konnte nicht erstellt werden:
+{error}","Impossibile creare la curva di durata:
+{error}","A tartóssági görbe nem készíthető el:
+{error}","Curba de durată nu a putut fi construită:
+{error}","Nije moguće napraviti krivu trajanja:
+{error}","Nije moguće izraditi krivulju trajanja:
+{error}","Krivku trvania sa nepodarilo vytvoriť:
+{error}","Кривата на продължителността не можа да се построи:
+{error}","Čáru překročení se nepodařilo vytvořit:
+{error}","Не вдалося побудувати криву тривалості:
+{error}","Impossible de construire la courbe des débits classés :
+{error}","No se pudo construir la curva de duración:
+{error}"
+869,"Could not build the flow regime curve:
+{error}","Die Abflussregime-Kurve konnte nicht erstellt werden:
+{error}","Impossibile creare la curva del regime di portata:
+{error}","A vízjárási görbe nem készíthető el:
+{error}","Curba regimului de debit nu a putut fi construită:
+{error}","Nije moguće napraviti krivu režima protoka:
+{error}","Nije moguće izraditi krivulju režima protoka:
+{error}","Krivku režimu prietoku sa nepodarilo vytvoriť:
+{error}","Кривата на режима на оттока не можа да се построи:
+{error}","Křivku průtokového režimu se nepodařilo vytvořit:
+{error}","Не вдалося побудувати криву режиму стоку:
+{error}","Impossible de construire la courbe du régime des débits :
+{error}","No se pudo construir la curva del régimen de caudal:
+{error}"
+870,"Could not compare:
+{error}","Vergleich nicht möglich:
+{error}","Impossibile confrontare:
+{error}","Az összehasonlítás nem sikerült:
+{error}","Compararea nu a reușit:
+{error}","Poređenje nije uspelo:
+{error}","Usporedba nije uspjela:
+{error}","Porovnanie sa nepodarilo:
+{error}","Сравняването не успя:
+{error}","Porovnání se nepodařilo:
+{error}","Не вдалося порівняти:
+{error}","Comparaison impossible :
+{error}","No se pudo comparar:
+{error}"
+871,"Could not load the settings:
+{error}","Die Einstellungen konnten nicht geladen werden:
+{error}","Impossibile caricare le impostazioni:
+{error}","A beállítások nem tölthetők be:
+{error}","Setările nu au putut fi încărcate:
+{error}","Podešavanja nije moguće učitati:
+{error}","Postavke nije moguće učitati:
+{error}","Nastavenia sa nepodarilo načítať:
+{error}","Настройките не можаха да се заредят:
+{error}","Nastavení se nepodařilo načíst:
+{error}","Не вдалося завантажити налаштування:
+{error}","Impossible de charger les paramètres :
+{error}","No se pudieron cargar los ajustes:
+{error}"
+872,"Could not re-read the original file:
+{error}","Die Originaldatei konnte nicht erneut gelesen werden:
+{error}","Impossibile rileggere il file originale:
+{error}","Az eredeti fájl nem olvasható újra:
+{error}","Fișierul original nu a putut fi recitit:
+{error}","Originalni fajl nije moguće ponovo pročitati:
+{error}","Izvornu datoteku nije moguće ponovo pročitati:
+{error}","Pôvodný súbor sa nepodarilo znova prečítať:
+{error}","Оригиналният файл не можа да се прочете отново:
+{error}","Původní soubor se nepodařilo znovu přečíst:
+{error}","Не вдалося повторно прочитати оригінальний файл:
+{error}","Impossible de relire le fichier d'origine :
+{error}","No se pudo volver a leer el archivo original:
+{error}"
+873,"Could not read the point's series:
+{error}","Die Reihe des Punktes konnte nicht gelesen werden:
+{error}","Impossibile leggere la serie del punto:
+{error}","A pont idősora nem olvasható:
+{error}","Seria punctului nu a putut fi citită:
+{error}","Seriju tačke nije moguće pročitati:
+{error}","Niz točke nije moguće pročitati:
+{error}","Rad bodu sa nepodarilo prečítať:
+{error}","Редът на точката не можа да се прочете:
+{error}","Řadu bodu se nepodařilo přečíst:
+{error}","Не вдалося прочитати ряд точки:
+{error}","Impossible de lire la série du point :
+{error}","No se pudo leer la serie del punto:
+{error}"
+874,"Could not read the shapefile:
+{error}","Das Shapefile konnte nicht gelesen werden:
+{error}","Impossibile leggere lo shapefile:
+{error}","A shapefile nem olvasható:
+{error}","Fișierul shapefile nu a putut fi citit:
+{error}","Shapefile nije moguće pročitati:
+{error}","Shapefile nije moguće pročitati:
+{error}","Shapefile sa nepodarilo prečítať:
+{error}","Shapefile не можа да се прочете:
+{error}","Shapefile se nepodařilo přečíst:
+{error}","Не вдалося прочитати shapefile:
+{error}","Impossible de lire le shapefile :
+{error}","No se pudo leer el shapefile:
+{error}"
+875,"Could not read the time series:
+{error}","Die Zeitreihe konnte nicht gelesen werden:
+{error}","Impossibile leggere la serie temporale:
+{error}","Az idősor nem olvasható:
+{error}","Seria temporală nu a putut fi citită:
+{error}","Vremensku seriju nije moguće pročitati:
+{error}","Vremenski niz nije moguće pročitati:
+{error}","Časový rad sa nepodarilo prečítať:
+{error}","Времевият ред не можа да се прочете:
+{error}","Časovou řadu se nepodařilo přečíst:
+{error}","Не вдалося прочитати часовий ряд:
+{error}","Impossible de lire la série temporelle :
+{error}","No se pudo leer la serie temporal:
+{error}"
+876,"Could not read/parse the file:
+{error}","Die Datei konnte nicht gelesen/eingelesen werden:
+{error}","Impossibile leggere/analizzare il file:
+{error}","A fájl nem olvasható/dolgozható fel:
+{error}","Fișierul nu a putut fi citit/analizat:
+{error}","Fajl nije moguće pročitati/analizirati:
+{error}","Datoteku nije moguće pročitati/analizirati:
+{error}","Súbor sa nepodarilo prečítať/spracovať:
+{error}","Файлът не можа да се прочете/анализира:
+{error}","Soubor se nepodařilo přečíst/zpracovat:
+{error}","Не вдалося прочитати/проаналізувати файл:
+{error}","Impossible de lire/analyser le fichier :
+{error}","No se pudo leer/analizar el archivo:
+{error}"
+877,"Could not save the GeoTIFF:
+{path}: {error}","Das GeoTIFF konnte nicht gespeichert werden:
+{path}: {error}","Impossibile salvare il GeoTIFF:
+{path}: {error}","A GeoTIFF nem menthető:
+{path}: {error}","GeoTIFF-ul nu a putut fi salvat:
+{path}: {error}","GeoTIFF nije moguće sačuvati:
+{path}: {error}","GeoTIFF nije moguće spremiti:
+{path}: {error}","GeoTIFF sa nepodarilo uložiť:
+{path}: {error}","GeoTIFF не можа да се запази:
+{path}: {error}","GeoTIFF se nepodařilo uložit:
+{path}: {error}","Не вдалося зберегти GeoTIFF:
+{path}: {error}","Impossible d'enregistrer le GeoTIFF :
+{path}: {error}","No se pudo guardar el GeoTIFF:
+{path}: {error}"
+878,Display timeserie,Zeitreihe anzeigen,Mostra serie temporale,Idősor megjelenítése,Afișează seria temporală,Prikaži vremensku seriju,Prikaži vremenski niz,Zobraziť časový rad,Показване на времеви ред,Zobrazit časovou řadu,Показати часовий ряд,Afficher la série temporelle,Mostrar serie temporal
+879,Input files ({count})   ·   double-click a file to open it,Eingabedateien ({count})   ·   Doppelklick auf eine Datei öffnet sie,File di input ({count})   ·   doppio clic su un file per aprirlo,Bemeneti fájlok ({count})   ·   dupla kattintással megnyitható egy fájl,Fișiere de intrare ({count})   ·   dublu clic pe un fișier pentru a-l deschide,Ulazni fajlovi ({count})   ·   dvaput kliknite na fajl da ga otvorite,Ulazne datoteke ({count})   ·   dvaput kliknite na datoteku da je otvorite,Vstupné súbory ({count})   ·   dvojitým kliknutím súbor otvoríte,Входни файлове ({count})   ·   двойно щракване върху файл го отваря,Vstupní soubory ({count})   ·   dvojklikem soubor otevřete,Вхідні файли ({count})   ·   подвійне клацання відкриває файл,Fichiers d'entrée ({count})   ·   double-cliquez sur un fichier pour l'ouvrir,Archivos de entrada ({count})   ·   haga doble clic en un archivo para abrirlo
+880,Load another NetCDF file (from the folder of this one) and show it here,Eine andere NetCDF-Datei (aus dem Ordner dieser Datei) laden und hier anzeigen,Carica un altro file NetCDF (dalla cartella di questo) e mostralo qui,Másik NetCDF-fájl betöltése (ennek a mappájából) és megjelenítése itt,Încarcă un alt fișier NetCDF (din folderul acestuia) și îl afișează aici,Učitajte drugi NetCDF fajl (iz foldera ovog) i prikažite ga ovde,Učitajte drugu NetCDF datoteku (iz mape ove) i prikažite je ovdje,Načíta iný súbor NetCDF (z priečinka tohto) a zobrazí ho tu,Зареждане на друг NetCDF файл (от папката на този) и показването му тук,Načte jiný soubor NetCDF (ze složky tohoto) a zobrazí jej zde,Завантажити інший файл NetCDF (з теки цього) і показати його тут,Charge un autre fichier NetCDF (du dossier de celui-ci) et l'affiche ici,Carga otro archivo NetCDF (de la carpeta de este) y lo muestra aquí
+881,Load into editor,In den Editor laden,Carica nell'editor,Betöltés a szerkesztőbe,Încarcă în editor,Učitaj u uređivač,Učitaj u uređivač,Načítať do editora,Зареждане в редактора,Načíst do editoru,Завантажити в редактор,Charger dans l'éditeur,Cargar en el editor
+882,Load netcdf,NetCDF laden,Carica NetCDF,NetCDF betöltése,Încarcă NetCDF,Učitaj NetCDF,Učitaj NetCDF,Načítať NetCDF,Зареждане на NetCDF,Načíst NetCDF,Завантажити NetCDF,Charger un NetCDF,Cargar NetCDF
+883,Loaded GeoJSON: {name},GeoJSON geladen: {name},GeoJSON caricato: {name},GeoJSON betöltve: {name},GeoJSON încărcat: {name},GeoJSON učitan: {name},GeoJSON učitan: {name},GeoJSON načítaný: {name},GeoJSON е зареден: {name},GeoJSON načten: {name},GeoJSON завантажено: {name},GeoJSON chargé : {name},GeoJSON cargado: {name}
+884,Loaded shapefile: {name},Shapefile geladen: {name},Shapefile caricato: {name},Shapefile betöltve: {name},Shapefile încărcat: {name},Shapefile učitan: {name},Shapefile učitan: {name},Shapefile načítaný: {name},Shapefile е зареден: {name},Shapefile načten: {name},Shapefile завантажено: {name},Shapefile chargé : {name},Shapefile cargado: {name}
+885,NetCDF metadata,NetCDF-Metadaten,Metadati NetCDF,NetCDF metaadatok,Metadate NetCDF,NetCDF metapodaci,NetCDF metapodaci,Metadáta NetCDF,Метаданни на NetCDF,Metadata NetCDF,Метадані NetCDF,Métadonnées NetCDF,Metadatos NetCDF
+886,No settings file is loaded - use 'Restore settingsfile' to write the stored settings to a new file instead.,"Es ist keine Einstellungsdatei geladen - verwenden Sie stattdessen „Einstellungsdatei wiederherstellen“, um die gespeicherten Einstellungen in eine neue Datei zu schreiben.",Nessun file delle impostazioni caricato - usa invece 'Ripristina file impostazioni' per scrivere le impostazioni salvate in un nuovo file.,"Nincs betöltött beállításfájl - használja inkább a „Beállításfájl visszaállítása” funkciót, hogy a tárolt beállításokat új fájlba írja.",Niciun fișier de setări încărcat - folosiți în schimb „Restaurare fișier de setări” pentru a scrie setările stocate într-un fișier nou.,Nijedan fajl podešavanja nije učitan - umesto toga koristite „Vrati fajl podešavanja“ da upišete sačuvana podešavanja u novi fajl.,Nijedna datoteka postavki nije učitana - umjesto toga koristite „Vrati datoteku postavki“ da upišete spremljene postavke u novu datoteku.,Nie je načítaný žiadny súbor nastavení - použite namiesto toho „Obnoviť súbor nastavení“ a zapíšte uložené nastavenia do nového súboru.,"Няма зареден файл с настройки - използвайте вместо това „Възстановяване на файл с настройки“, за да запишете съхранените настройки в нов файл.",Není načten žádný soubor nastavení - použijte místo toho „Obnovit soubor nastavení“ a zapište uložená nastavení do nového souboru.,"Файл налаштувань не завантажено - натомість скористайтеся «Відновити файл налаштувань», щоб записати збережені налаштування в новий файл.",Aucun fichier de paramètres n'est chargé - utilisez plutôt « Restaurer le fichier de paramètres » pour écrire les paramètres enregistrés dans un nouveau fichier.,No hay ningún archivo de ajustes cargado: use en su lugar «Restaurar archivo de ajustes» para escribir los ajustes guardados en un archivo nuevo.
+887,No settings file is loaded to compare against.,Es ist keine Einstellungsdatei zum Vergleichen geladen.,Nessun file delle impostazioni caricato con cui confrontare.,Nincs betöltött beállításfájl az összehasonlításhoz.,Niciun fișier de setări încărcat cu care să se compare.,Nijedan fajl podešavanja nije učitan za poređenje.,Nijedna datoteka postavki nije učitana za usporedbu.,Nie je načítaný žiadny súbor nastavení na porovnanie.,Няма зареден файл с настройки за сравнение.,Není načten žádný soubor nastavení k porovnání.,Немає завантаженого файлу налаштувань для порівняння.,Aucun fichier de paramètres n'est chargé pour la comparaison.,No hay ningún archivo de ajustes cargado con el que comparar.
+888,OSM transparency,OSM-Transparenz,Trasparenza OSM,OSM átlátszóság,Transparență OSM,OSM providnost,OSM prozirnost,Priehľadnosť OSM,Прозрачност на OSM,Průhlednost OSM,Прозорість OSM,Transparence OSM,Transparencia OSM
+889,Open input file,Eingabedatei öffnen,Apri file di input,Bemeneti fájl megnyitása,Deschide fișierul de intrare,Otvori ulazni fajl,Otvori ulaznu datoteku,Otvoriť vstupný súbor,Отваряне на входния файл,Otevřít vstupní soubor,Відкрити вхідний файл,Ouvrir le fichier d'entrée,Abrir archivo de entrada
+890,Pick a different file for B.,Wählen Sie eine andere Datei für B.,Scegli un file diverso per B.,Válasszon másik fájlt B-nek.,Alegeți un alt fișier pentru B.,Izaberite drugi fajl za B.,Odaberite drugu datoteku za B.,Vyberte pre B iný súbor.,Изберете друг файл за B.,Vyberte pro B jiný soubor.,Виберіть інший файл для B.,Choisissez un autre fichier pour B.,Elija otro archivo para B.
+891,Plot the selected points quickly using the map's timesteps but has gaps,"Die gewählten Punkte schnell mit den Zeitschritten der Karte darstellen, aber mit Lücken","Traccia rapidamente i punti selezionati usando i passi temporali della mappa, ma con lacune","A kijelölt pontok gyors ábrázolása a térkép időlépéseivel, de hézagokkal","Reprezintă rapid punctele selectate folosind pașii de timp ai hărții, dar cu goluri","Brzo iscrtava izabrane tačke koristeći vremenske korake mape, ali ima praznina","Brzo iscrtava odabrane točke koristeći vremenske korake karte, ali ima praznina","Rýchlo vykreslí vybrané body pomocou časových krokov mapy, ale má medzery","Бързо чертае избраните точки по времевите стъпки на картата, но има пропуски","Rychle vykreslí vybrané body pomocí časových kroků mapy, ale má mezery","Швидко будує вибрані точки за часовими кроками карти, але має прогалини","Trace rapidement les points sélectionnés avec les pas de temps de la carte, mais avec des lacunes","Traza rápidamente los puntos seleccionados con los pasos de tiempo del mapa, pero con huecos"
+892,"Replace the content of
+
+{path}
+
+with the settings stored in this NetCDF?
+
+Nothing is written to disk - the editor is left with unsaved changes (Ctrl+Z takes it back).","Den Inhalt von
+
+{path}
+
+durch die in dieser NetCDF gespeicherten Einstellungen ersetzen?
+
+Es wird nichts auf die Festplatte geschrieben - der Editor behält nicht gespeicherte Änderungen (Strg+Z macht es rückgängig).","Sostituire il contenuto di
+
+{path}
+
+con le impostazioni memorizzate in questo NetCDF?
+
+Nulla viene scritto su disco - l'editor resta con modifiche non salvate (Ctrl+Z le annulla).","Lecseréli a(z)
+
+{path}
+
+tartalmát az ebben a NetCDF-ben tárolt beállításokra?
+
+Semmi nem íródik lemezre - a szerkesztőben nem mentett módosítások maradnak (Ctrl+Z visszavonja).","Înlocuiți conținutul fișierului
+
+{path}
+
+cu setările stocate în acest NetCDF?
+
+Nimic nu se scrie pe disc - editorul rămâne cu modificări nesalvate (Ctrl+Z le anulează).","Zameniti sadržaj fajla
+
+{path}
+
+podešavanjima sačuvanim u ovom NetCDF-u?
+
+Niš se ne upisuje na disk - uređivač ostaje sa nesačuvanim izmenama (Ctrl+Z ih poništava).","Zamijeniti sadržaj datoteke
+
+{path}
+
+postavkama spremljenima u ovom NetCDF-u?
+
+Niš se ne upisuje na disk - uređivač ostaje s nespremljenim promjenama (Ctrl+Z ih poništava).","Nahradiť obsah súboru
+
+{path}
+
+nastaveniami uloženými v tomto NetCDF?
+
+Nič sa nezapíše na disk - editor ostane s neuloženými zmenami (Ctrl+Z ich vráti).","Да се замени ли съдържанието на
+
+{path}
+
+с настройките, съхранени в този NetCDF?
+
+Нищо не се записва на диска - редакторът остава с незапазени промени (Ctrl+Z ги връща).","Nahradit obsah souboru
+
+{path}
+
+nastaveními uloženými v tomto NetCDF?
+
+Nic se nezapíše na disk - editor zůstane s neuloženými změnami (Ctrl+Z je vrátí).","Замінити вміст
+
+{path}
+
+налаштуваннями, збереженими в цьому NetCDF?
+
+На диск нічого не записується - редактор залишається з незбереженими змінами (Ctrl+Z скасовує).","Remplacer le contenu de
+
+{path}
+
+par les paramètres enregistrés dans ce NetCDF ?
+
+Rien n'est écrit sur le disque - l'éditeur garde des modifications non enregistrées (Ctrl+Z les annule).","¿Reemplazar el contenido de
+
+{path}
+
+con los ajustes guardados en este NetCDF?
+
+No se escribe nada en el disco: el editor queda con cambios sin guardar (Ctrl+Z los deshace)."
+893,Save as,Speichern unter,Salva con nome,Mentés másként,Salvare ca,Sačuvaj kao,Spremi kao,Uložiť ako,Запиши като,Uložit jako,Зберегти як,Enregistrer sous,Guardar como
+894,"Saved to {path}, but could not load it:
+{error}","Gespeichert unter {path}, konnte aber nicht geladen werden:
+{error}","Salvato in {path}, ma impossibile caricarlo:
+{error}","Mentve ide: {path}, de nem tölthető be:
+{error}","Salvat în {path}, dar nu a putut fi încărcat:
+{error}","Sačuvano u {path}, ali nije moguće učitati:
+{error}","Spremljeno u {path}, ali nije moguće učitati:
+{error}","Uložené do {path}, ale nepodarilo sa ho načítať:
+{error}","Запазено в {path}, но не можа да се зареди:
+{error}","Uloženo do {path}, ale nepodařilo se jej načíst:
+{error}","Збережено в {path}, але не вдалося завантажити:
+{error}","Enregistré dans {path}, mais impossible de le charger :
+{error}","Guardado en {path}, pero no se pudo cargar:
+{error}"
+895,Saved {name},{name} gespeichert,{name} salvato,{name} mentve,{name} salvat,{name} sačuvano,{name} spremljeno,{name} uložené,{name} е запазен,{name} uloženo,{name} збережено,{name} enregistré,{name} guardado
+896,"Saved {name}
+but it could not be displayed:
+{error}","{name} gespeichert,
+konnte aber nicht angezeigt werden:
+{error}","{name} salvato,
+ma non è stato possibile mostrarlo:
+{error}","{name} mentve,
+de nem jeleníthető meg:
+{error}","{name} salvat,
+dar nu a putut fi afișat:
+{error}","{name} sačuvano,
+ali nije moguće prikazati:
+{error}","{name} spremljeno,
+ali nije moguće prikazati:
+{error}","{name} uložené,
+ale nepodarilo sa ho zobraziť:
+{error}","{name} е запазен,
+но не можа да се покаже:
+{error}","{name} uloženo,
+ale nepodařilo se jej zobrazit:
+{error}","{name} збережено,
+але не вдалося показати:
+{error}","{name} enregistré,
+mais impossible de l'afficher :
+{error}","{name} guardado,
+pero no se pudo mostrar:
+{error}"
+897,Select a percentile and it calculates this percentile from the given netcdf,Wählen Sie ein Perzentil; es wird aus der angegebenen NetCDF-Datei berechnet,Seleziona un percentile e lo calcola dal NetCDF indicato,"Válasszon percentilist, és kiszámítja a megadott NetCDF-ből",Selectați o percentilă și o calculează din NetCDF-ul dat,Izaberite percentil i izračunaće ga iz zadatog NetCDF-a,Odaberite percentil i izračunat će ga iz zadanog NetCDF-a,Vyberte percentil a vypočíta sa zo zadaného NetCDF,Изберете персентил и той се изчислява от дадения NetCDF,Vyberte percentil a vypočítá se ze zadaného NetCDF,"Виберіть перцентиль, і він обчислюється із заданого NetCDF",Choisissez un percentile et il est calculé à partir du NetCDF donné,Seleccione un percentil y lo calcula a partir del NetCDF dado
+898,Shown: {name},Angezeigt: {name},Mostrato: {name},Megjelenítve: {name},Afișat: {name},Prikazano: {name},Prikazano: {name},Zobrazené: {name},Показано: {name},Zobrazeno: {name},Показано: {name},Affiché : {name},Mostrado: {name}
+899,Speed,Geschwindigkeit,Velocità,Sebesség,Viteză,Brzina,Brzina,Rýchlosť,Скорост,Rychlost,Швидкість,Vitesse,Velocidad
+900,"The calculation failed:
+{error}","Die Berechnung ist fehlgeschlagen:
+{error}","Il calcolo non è riuscito:
+{error}","A számítás sikertelen volt:
+{error}","Calculul a eșuat:
+{error}","Proračun nije uspeo:
+{error}","Izračun nije uspio:
+{error}","Výpočet zlyhal:
+{error}","Изчислението не успя:
+{error}","Výpočet selhal:
+{error}","Обчислення не вдалося:
+{error}","Le calcul a échoué :
+{error}","El cálculo falló:
+{error}"
+901,The current file was not saved - restore cancelled.,Die aktuelle Datei wurde nicht gespeichert - Wiederherstellung abgebrochen.,Il file corrente non è stato salvato - ripristino annullato.,Az aktuális fájl nem lett mentve - a visszaállítás megszakítva.,Fișierul curent nu a fost salvat - restaurarea a fost anulată.,Trenutni fajl nije sačuvan - vraćanje je otkazano.,Trenutna datoteka nije spremljena - vraćanje je otkazano.,Aktuálny súbor nebol uložený - obnovenie zrušené.,Текущият файл не е запазен - възстановяването е отказано.,Aktuální soubor nebyl uložen - obnovení zrušeno.,Поточний файл не збережено - відновлення скасовано.,Le fichier actuel n'a pas été enregistré - restauration annulée.,El archivo actual no se guardó - restauración cancelada.
+902,"The file is no longer there:
+{path}","Die Datei ist nicht mehr vorhanden:
+{path}","Il file non è più presente:
+{path}","A fájl már nincs ott:
+{path}","Fișierul nu mai există:
+{path}","Fajl više ne postoji:
+{path}","Datoteka više ne postoji:
+{path}","Súbor tam už nie je:
+{path}","Файлът вече не съществува:
+{path}","Soubor tam již není:
+{path}","Файла більше немає:
+{path}","Le fichier n'existe plus :
+{path}","El archivo ya no está:
+{path}"
+903,The files have not been located yet - press 'Re-check files' first.,Die Dateien wurden noch nicht gesucht - drücken Sie zuerst „Dateien erneut prüfen“.,I file non sono ancora stati localizzati - premi prima 'Ricontrolla file'.,A fájlok helyét még nem keresték meg - előbb nyomja meg az „Fájlok újraellenőrzése” gombot.,Fișierele nu au fost încă localizate - apăsați mai întâi „Reverificare fișiere”.,Fajlovi još nisu pronađeni - prvo pritisnite „Ponovo proveri fajlove“.,Datoteke još nisu pronađene - prvo pritisnite „Ponovo provjeri datoteke“.,Súbory sa ešte nenašli - najprv stlačte „Znova skontrolovať súbory“.,Файловете още не са открити - първо натиснете „Повторна проверка на файловете“.,Soubory ještě nebyly nalezeny - nejprve stiskněte „Znovu zkontrolovat soubory“.,Файли ще не знайдено - спершу натисніть «Перевірити файли знову».,Les fichiers n'ont pas encore été localisés - appuyez d'abord sur « Revérifier les fichiers ».,Los archivos aún no se han localizado: pulse primero «Volver a comprobar archivos».
+904,The main settings window was not found.,Das Hauptfenster der Einstellungen wurde nicht gefunden.,La finestra principale delle impostazioni non è stata trovata.,A fő beállítási ablak nem található.,Fereastra principală a setărilor nu a fost găsită.,Glavni prozor podešavanja nije pronađen.,Glavni prozor postavki nije pronađen.,Hlavné okno nastavení sa nenašlo.,Главният прозорец с настройки не е намерен.,Hlavní okno nastavení nebylo nalezeno.,Головне вікно налаштувань не знайдено.,La fenêtre principale des paramètres est introuvable.,No se encontró la ventana principal de ajustes.
+905,This NetCDF file has no input-file list (no 'version_inputfiles' attribute).,Diese NetCDF-Datei hat keine Eingabedateiliste (kein Attribut „version_inputfiles“).,Questo file NetCDF non ha un elenco dei file di input (nessun attributo 'version_inputfiles').,Ennek a NetCDF-fájlnak nincs bemeneti fájllistája (nincs „version_inputfiles” attribútum).,Acest fișier NetCDF nu are listă de fișiere de intrare (niciun atribut „version_inputfiles”).,Ovaj NetCDF fajl nema listu ulaznih fajlova (nema atributa „version_inputfiles“).,Ova NetCDF datoteka nema popis ulaznih datoteka (nema atributa „version_inputfiles“).,Tento súbor NetCDF nemá zoznam vstupných súborov (chýba atribút „version_inputfiles“).,Този NetCDF файл няма списък с входни файлове (няма атрибут „version_inputfiles“).,Tento soubor NetCDF nemá seznam vstupních souborů (chybí atribut „version_inputfiles“).,Цей файл NetCDF не має списку вхідних файлів (немає атрибута «version_inputfiles»).,Ce fichier NetCDF n'a pas de liste de fichiers d'entrée (pas d'attribut « version_inputfiles »).,Este archivo NetCDF no tiene lista de archivos de entrada (sin atributo «version_inputfiles»).
+906,This NetCDF file has no stored settings file (no 'version_settingsfile' attribute).,Diese NetCDF-Datei enthält keine gespeicherte Einstellungsdatei (kein Attribut „version_settingsfile“).,Questo file NetCDF non contiene un file delle impostazioni memorizzato (nessun attributo 'version_settingsfile').,Ez a NetCDF-fájl nem tartalmaz tárolt beállításfájlt (nincs „version_settingsfile” attribútum).,Acest fișier NetCDF nu conține un fișier de setări stocat (niciun atribut „version_settingsfile”).,Ovaj NetCDF fajl nema sačuvan fajl podešavanja (nema atributa „version_settingsfile“).,Ova NetCDF datoteka nema spremljenu datoteku postavki (nema atributa „version_settingsfile“).,Tento súbor NetCDF neobsahuje uložený súbor nastavení (chýba atribút „version_settingsfile“).,Този NetCDF файл няма съхранен файл с настройки (няма атрибут „version_settingsfile“).,Tento soubor NetCDF neobsahuje uložený soubor nastavení (chybí atribut „version_settingsfile“).,Цей файл NetCDF не містить збереженого файлу налаштувань (немає атрибута «version_settingsfile»).,Ce fichier NetCDF ne contient pas de fichier de paramètres enregistré (pas d'attribut « version_settingsfile »).,Este archivo NetCDF no tiene archivo de ajustes guardado (sin atributo «version_settingsfile»).
+907,This file has no time dimension to plot.,Diese Datei hat keine Zeitdimension zum Darstellen.,Questo file non ha una dimensione temporale da tracciare.,Ennek a fájlnak nincs ábrázolható idődimenziója.,Acest fișier nu are o dimensiune temporală de reprezentat.,Ovaj fajl nema vremensku dimenziju za iscrtavanje.,Ova datoteka nema vremensku dimenziju za iscrtavanje.,Tento súbor nemá časový rozmer na vykreslenie.,Този файл няма времево измерение за чертане.,Tento soubor nemá časový rozměr k vykreslení.,Цей файл не має часового виміру для побудови.,Ce fichier n'a pas de dimension temporelle à tracer.,Este archivo no tiene dimensión temporal que representar.
+908,Timeserie,Zeitreihe,Serie temporale,Idősor,Serie temporală,Vremenska serija,Vremenski niz,Časový rad,Времеви ред,Časová řada,Часовий ряд,Série temporelle,Serie temporal
+909,"Written to
+{path}","Geschrieben nach
+{path}","Scritto in
+{path}","Kiírva ide:
+{path}","Scris în
+{path}","Upisano u
+{path}","Upisano u
+{path}","Zapísané do
+{path}","Записано в
+{path}","Zapsáno do
+{path}","Записано в
+{path}","Écrit dans
+{path}","Escrito en
+{path}"
+910,checking the recorded files …,die gespeicherten Dateien werden geprüft …,controllo dei file registrati …,a rögzített fájlok ellenőrzése …,se verifică fișierele înregistrate …,proveravaju se zabeleženi fajlovi …,provjeravaju se zabilježene datoteke …,kontrolujú sa zaznamenané súbory …,проверка на записаните файлове …,kontrolují se zaznamenané soubory …,перевірка записаних файлів …,vérification des fichiers enregistrés …,comprobando los archivos registrados …
+911,no settings file stored in this NetCDF - cannot check where these files live,"In dieser NetCDF-Datei ist keine Einstellungsdatei gespeichert - es kann nicht geprüft werden, wo diese Dateien liegen",nessun file delle impostazioni memorizzato in questo NetCDF - impossibile verificare dove si trovano questi file,"ebben a NetCDF-ben nincs tárolt beállításfájl - nem ellenőrizhető, hol vannak ezek a fájlok",niciun fișier de setări stocat în acest NetCDF - nu se poate verifica unde se află aceste fișiere,u ovom NetCDF-u nije sačuvan fajl podešavanja - nije moguće proveriti gde se ovi fajlovi nalaze,u ovom NetCDF-u nije spremljena datoteka postavki - nije moguće provjeriti gdje se ove datoteke nalaze,"v tomto NetCDF nie je uložený súbor nastavení - nie je možné skontrolovať, kde sa tieto súbory nachádzajú",в този NetCDF няма съхранен файл с настройки - не може да се провери къде се намират тези файлове,"v tomto NetCDF není uložen soubor nastavení - nelze zkontrolovat, kde se tyto soubory nacházejí","у цьому NetCDF немає збереженого файлу налаштувань - неможливо перевірити, де ці файли розташовані",aucun fichier de paramètres n'est enregistré dans ce NetCDF - impossible de vérifier où se trouvent ces fichiers,no hay archivo de ajustes guardado en este NetCDF: no se puede comprobar dónde están estos archivos
+912,the file check failed - see gui.log,die Dateiprüfung ist fehlgeschlagen - siehe gui.log,il controllo dei file non è riuscito - vedi gui.log,a fájlellenőrzés sikertelen - lásd a gui.log fájlt,verificarea fișierelor a eșuat - vezi gui.log,provera fajlova nije uspela - pogledajte gui.log,provjera datoteka nije uspjela - pogledajte gui.log,kontrola súborov zlyhala - pozrite gui.log,проверката на файловете не успя - вижте gui.log,kontrola souborů selhala - viz gui.log,перевірка файлів не вдалася - див. gui.log,la vérification des fichiers a échoué - voir gui.log,la comprobación de archivos falló: vea gui.log
+913,version_settingsfile  ·  {count} lines  ·  read-only,version_settingsfile  ·  {count} Zeilen  ·  schreibgeschützt,version_settingsfile  ·  {count} righe  ·  sola lettura,version_settingsfile  ·  {count} sor  ·  csak olvasható,version_settingsfile  ·  {count} linii  ·  doar citire,version_settingsfile  ·  {count} redova  ·  samo za čitanje,version_settingsfile  ·  {count} redaka  ·  samo za čitanje,version_settingsfile  ·  {count} riadkov  ·  iba na čítanie,version_settingsfile  ·  {count} реда  ·  само за четене,version_settingsfile  ·  {count} řádků  ·  jen pro čtení,version_settingsfile  ·  {count} рядків  ·  лише для читання,version_settingsfile  ·  {count} lignes  ·  lecture seule,version_settingsfile  ·  {count} líneas  ·  solo lectura
+914,📄 Input files: {name},📄 Eingabedateien: {name},📄 File di input: {name},📄 Bemeneti fájlok: {name},📄 Fișiere de intrare: {name},📄 Ulazni fajlovi: {name},📄 Ulazne datoteke: {name},📄 Vstupné súbory: {name},📄 Входни файлове: {name},📄 Vstupní soubory: {name},📄 Вхідні файли: {name},📄 Fichiers d'entrée : {name},📄 Archivos de entrada: {name}
+915,📄 Stored settingsfile: {name},📄 Gespeicherte Einstellungsdatei: {name},📄 File delle impostazioni memorizzato: {name},📄 Tárolt beállításfájl: {name},📄 Fișier de setări stocat: {name},📄 Sačuvani fajl podešavanja: {name},📄 Spremljena datoteka postavki: {name},📄 Uložený súbor nastavení: {name},📄 Съхранен файл с настройки: {name},📄 Uložený soubor nastavení: {name},📄 Збережений файл налаштувань: {name},📄 Fichier de paramètres enregistré : {name},📄 Archivo de ajustes guardado: {name}
+916,🗂 Restore settingsfile: {name},🗂 Einstellungsdatei wiederherstellen: {name},🗂 Ripristina file impostazioni: {name},🗂 Beállításfájl visszaállítása: {name},🗂 Restaurare fișier de setări: {name},🗂 Vrati fajl podešavanja: {name},🗂 Vrati datoteku postavki: {name},🗂 Obnoviť súbor nastavení: {name},🗂 Възстановяване на файл с настройки: {name},🗂 Obnovit soubor nastavení: {name},🗂 Відновити файл налаштувань: {name},🗂 Restaurer le fichier de paramètres : {name},🗂 Restaurar archivo de ajustes: {name}
+917,🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name}
+918,loading %v/%m,Laden %v/%m,caricamento %v/%m,betöltés %v/%m,se încarcă %v/%m,učitavanje %v/%m,učitavanje %v/%m,načítanie %v/%m,зареждане %v/%m,načítání %v/%m,завантаження %v/%m,chargement %v/%m,cargando %v/%m

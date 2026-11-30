@@ -189,3 +189,13 @@ def test_notice_describes_the_run_locations(notice):
                    "Only runs that earn a point", "Your own location is **not** stored",
                    "without your account number, name or email"):
         assert phrase in notice, phrase
+
+
+def test_the_leaderboard_opt_in_says_who_sees_what_and_how_to_withdraw(notice):
+    """Microsoft Store policy 10.5.2: describe how the information is shared, with what
+    types of parties, and offer a way to rescind - in the UI, not only in the policy."""
+    from src.gui.widgets.account_dialogs import LEADERBOARD_CONSENT
+    for phrase in ("Other CWatM GUI users", "name, country, points and highest badge",
+                   "switch this off at any time"):
+        assert phrase in LEADERBOARD_CONSENT
+    assert "leaderboard" in notice and "only if you opt in" in notice
