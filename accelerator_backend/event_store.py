@@ -61,3 +61,28 @@ class EventStore:
     def write_badge(self, uid, badge, recorded_at):
         return self._create(self._badge_dir(uid), f"{badge['code']}.json",
                             {**badge, "recorded_at": recorded_at})
+
+    # ---- profile (the one mutable file per user: leaderboard opt-in + display name) -----
+    def _profile_path(self, uid):
+        return os.path.join(self._dir(f"ledger/{self._uid(uid)}"), "profile.json")
+
+    def read_profile(self, uid):
+        try:
+            with open(self._profile_path(uid), encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (FileNotFoundError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def write_profile(self, uid, profile):
+        """Replace the profile atomically (write a temp file, then rename over it)."""
+        path = self._profile_path(uid)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(profile, fh, sort_keys=True)
+        os.replace(tmp, path)
+
+    def user_ids(self):
+        """Every user that has a folder in the ledger."""
+        return sorted(int(n) for n in self._list(self._dir("ledger")) if n.isdigit())

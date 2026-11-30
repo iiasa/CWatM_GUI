@@ -1142,7 +1142,7 @@ class LeaderboardWindow(_AccountDialogBase):
     """Info ▸ Leaderboard: the users who opted in, ranked by points, with their
     highest badge; the viewer's own row highlighted."""
 
-    COLUMNS = ["#", "User", "Country", "Highest badge", "Points"]
+    COLUMNS = ["#", "User", "Highest badge", "Points"]
     ICON = 32                # px - the badge medal in the table
 
     def __init__(self, mw):
@@ -1155,7 +1155,7 @@ class LeaderboardWindow(_AccountDialogBase):
         outer.addWidget(self._note(
             "Points for full CWatM runs - one per distinct model setup. Only users "
             "who switched on 'Show me on the leaderboard' in their account window "
-            "are listed."))
+            "are listed, under the name they chose."))
         self.lbl_me = self._note("")
         outer.addWidget(self.lbl_me)
 
@@ -1166,7 +1166,6 @@ class LeaderboardWindow(_AccountDialogBase):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setIconSize(QSize(self.ICON, self.ICON))
         self.table.verticalHeader().setDefaultSectionSize(self.ICON + 6)
-        self._badge_codes = {}                 # badge name -> code (image file name)
         hdr = self.table.horizontalHeader()
         hdr.setSectionResizeMode(QHeaderView.ResizeToContents)
         hdr.setSectionResizeMode(1, QHeaderView.Stretch)
@@ -1185,53 +1184,37 @@ class LeaderboardWindow(_AccountDialogBase):
         self._fit(560, 520)
         self._refresh()
 
-    def _my_name(self):
-        status = self.mw.account_status() or {}
-        return ((status.get("profile") or {}).get("username") or "").lower()
-
     def _refresh(self):
-        # the leaderboard names each user's top badge; its image is filed under the
-        # badge's code, so the ladder (name -> code) is fetched once first
-        if self._badge_codes:
-            self._run("get_leaderboard", 100)
-        else:
-            self._run("get_badges")
+        self._run("get_leaderboard", 100)
 
     def handle_result(self, op, result):
-        if op == "get_badges":
-            self._badge_codes = {b.get("name"): b.get("code") for b in result or []}
-            self._run("get_leaderboard", 100)
-        elif op == "get_leaderboard":
+        if op == "get_leaderboard":
             self._fill(result or [])
 
-    def _badge_item(self, name):
+    def _badge_item(self, name, code):
         from src.gui.utils.badge_images import badge_pixmap
         if not name:
             return QTableWidgetItem("")
-        pix = badge_pixmap(self._badge_codes.get(name), self.ICON,
-                           dpr=self.devicePixelRatioF())
+        pix = badge_pixmap(code, self.ICON, dpr=self.devicePixelRatioF())
         if pix is None:
             return QTableWidgetItem(f"🏅 {name}")
-        item = QTableWidgetItem(QIcon(pix), name)
-        return item
+        return QTableWidgetItem(QIcon(pix), name)
 
     def _fill(self, rows):
-        me = self._my_name()
         self.table.setRowCount(len(rows))
         mine = None
         bold = QFont()
         bold.setBold(True)
         for r, entry in enumerate(rows):
             values = [entry.get("rank", ""), entry.get("username", ""),
-                      entry.get("country") or "", entry.get("top_badge"),
-                      entry.get("total_points", 0)]
-            is_me = bool(me) and (entry.get("username") or "").lower() == me
+                      entry.get("top_badge"), entry.get("total_points", 0)]
+            is_me = bool(entry.get("is_me"))
             if is_me:
                 mine = entry
             for c, value in enumerate(values):
-                item = (self._badge_item(value) if c == 3
+                item = (self._badge_item(value, entry.get("top_badge_code")) if c == 2
                         else QTableWidgetItem(str(value)))
-                if c in (0, 4):
+                if c in (0, 3):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 if is_me:
                     item.setFont(bold)
@@ -1319,24 +1302,67 @@ class AcceleratorLoginDialog(_AccountDialogBase):
 
 
 class AcceleratorAccountWindow(_AccountDialogBase):
-    """The logged-in Accelerator user. Points and badges come with the ledger."""
+    """The logged-in Accelerator user: points, the river badges, the next badge and the
+    leaderboard opt-in (the display name is the only thing others ever see)."""
+
+    BADGE_SIZE = 88          # px - the medal images
+    BADGES_PER_ROW = 5
 
     def __init__(self, mw):
         super().__init__(mw, "CWatM account")
-        status = mw.account_status() or {}
-        profile = status.get("profile") or {}
         outer = QVBoxLayout(self)
         outer.setContentsMargins(16, 14, 16, 12)
-        head = QLabel("CWatM account")
-        head.setObjectName("accHead")
-        outer.addWidget(head)
-        outer.addWidget(QLabel(f"Logged in as {profile.get('username', '')}"))
-        if status.get("email"):
-            outer.addWidget(self._note(status["email"]))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        content = QWidget()
+        body = QVBoxLayout(content)
+        body.setContentsMargins(0, 0, 8, 0)
+        scroll.setWidget(content)
+        outer.addWidget(scroll, 1)
+
+        self.lbl_name = QLabel("")
+        self.lbl_name.setObjectName("accHead")
+        self.lbl_email = self._note("")
+        body.addWidget(self.lbl_name)
+        body.addWidget(self.lbl_email)
+        self.lbl_points = QLabel("")
+        body.addWidget(self.lbl_points)
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(True)
+        body.addWidget(self.progress)
+        self.lbl_badges = QLabel("")
+        self.lbl_badges.setObjectName("accBadges")
+        self.lbl_badges.setWordWrap(True)
+        body.addWidget(self.lbl_badges)
+        self.badge_host = QWidget()
+        self.badge_grid = QGridLayout(self.badge_host)
+        self.badge_grid.setContentsMargins(0, 0, 0, 0)
+        self.badge_grid.setHorizontalSpacing(10)
+        self.badge_grid.setVerticalSpacing(8)
+        self.badge_grid.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        body.addWidget(self.badge_host)
+        body.addWidget(self._note(
+            "One point for every full CWatM run with a model setup you have not "
+            "counted before."))
+        body.addWidget(self._line())
+
+        self.cb_leaderboard = QCheckBox("Show me on the leaderboard (name and points only)")
+        body.addWidget(self.cb_leaderboard)
+        form = QFormLayout()
+        self.ed_display_name = QLineEdit()
+        self.ed_display_name.setMaxLength(40)
+        self.ed_display_name.setPlaceholderText("the name the others see")
+        form.addRow("Name on the leaderboard:", self.ed_display_name)
+        body.addLayout(form)
+        save_row = QHBoxLayout()
+        save_row.addStretch(1)
+        save_row.addWidget(self._button("Save changes", self._do_save))
+        body.addLayout(save_row)
+        body.addStretch(1)
+
         outer.addWidget(self._line())
-        outer.addWidget(self._note(
-            "Points and river badges for full CWatM runs will follow with the Accelerator "
-            "ledger - they are not counted yet."))
         outer.addWidget(self.status)
         row = QHBoxLayout()
         row.addStretch(1)
@@ -1347,11 +1373,84 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         row.addWidget(close)
         outer.addLayout(row)
         self._apply_style()
-        self._fit(420, 220)
+        w, h = scaled_default_size(self, 560, 470)
+        self.resize(max(w, content.sizeHint().width() + 60), h)
+
+        self._ladder = {}
+        self._fill(mw.account_status() or {})
+        self._run("get_status")                       # refresh from the points service
+
+    def _fill(self, status):
+        self._status = status
+        profile = status.get("profile") or {}
+        points = int(status.get("earned_points") or 0)
+        self.lbl_name.setText(profile.get("username", ""))
+        self.lbl_email.setText(status.get("email", ""))
+        self.lbl_points.setText(f"Points: {points}")
+        self._ladder = {b.get("code"): b.get("points_required")
+                        for b in status.get("ladder") or [] if b.get("code")}
+        nxt = status.get("next_badge")
+        if nxt:
+            need = max(1, nxt.get("points_required", 1))
+            self.progress.setRange(0, need)
+            self.progress.setValue(min(points, need))
+            # a progress-bar text is not reached by the language filter
+            self.progress.setFormat(i18n.tr(f"{points} / {need} points to the "
+                                            f"{nxt.get('name')} badge"))
+            self.progress.setVisible(True)
+        else:
+            self.progress.setVisible(False)
+        badges = status.get("badges") or []
+        self.lbl_badges.setText(
+            "Badges" if badges
+            else "Badges: none yet - every run that earns a point brings you closer "
+                 "to the first one")
+        self._fill_badges(badges, nxt, points)
+        self.cb_leaderboard.setChecked(bool(profile.get("show_on_leaderboard")))
+        self.ed_display_name.setText(profile.get("display_name")
+                                     or profile.get("full_name") or "")
+
+    def _fill_badges(self, badges, nxt, points):
+        """The earned badges as medals, then the next one faded with its goal."""
+        while self.badge_grid.count():
+            item = self.badge_grid.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        tiles = [badge_tile(self, b.get("code"), b.get("name", ""), self.BADGE_SIZE,
+                            on_click=lambda b=b: self._enlarge(b))
+                 for b in badges]
+        if nxt:
+            need = max(0, nxt.get("points_required", 0) - points)
+            tiles.append(badge_tile(
+                self, nxt.get("code"), nxt.get("name", ""), self.BADGE_SIZE,
+                faded=True, caption=f"next - {need} more point{'s' if need != 1 else ''}"))
+        for i, tile in enumerate(tiles):
+            self.badge_grid.addWidget(tile, i // self.BADGES_PER_ROW,
+                                      i % self.BADGES_PER_ROW)
+        self.badge_host.setVisible(bool(tiles))
+
+    def _enlarge(self, badge):
+        """An earned badge was clicked: show it large, with the points it needed."""
+        points = badge.get("points_required", self._ladder.get(badge.get("code")))
+        viewer = BadgeViewer(self, badge.get("code"), badge.get("name", ""), None, points)
+        self._badge_viewer = viewer
+        viewer.show()
+        return viewer
+
+    def _do_save(self):
+        show = self.cb_leaderboard.isChecked()
+        name = self.ed_display_name.text().strip()
+        if show and not name:
+            return self._problem("Please enter the name the others should see.")
+        self._run("update_profile", show_on_leaderboard=show, display_name=name)
 
     def handle_result(self, op, result):
         if op == "logout":
             self.accept()
+        elif op in ("get_status", "update_profile") and isinstance(result, dict):
+            self._fill(result)
+            if op == "update_profile":
+                self._say("Saved.", "text_gray")
 
 
 def _open_single(mw, attr, cls):

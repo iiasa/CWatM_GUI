@@ -9,7 +9,9 @@ keep working unchanged; only the backend differs:
   CWatM points service (``accelerator_backend/``, an Accelerator interactive routine)
   with the user's access token. A sleeping service needs 1-2 minutes to wake, so the
   waits are long and an unreachable service is ``offline`` (the offline queue retries);
-- everything else (shop, leaderboard, academy, locations) answers ``not_available``
+- ``update_profile`` / ``get_leaderboard`` / ``get_badges``: the opt-in leaderboard and the
+  badge ladder from the same service;
+- everything else (shop, academy, locations) answers ``not_available``
   until its counterpart is built; the UI treats that like any other failed request.
 
 Login is the device flow in ``accelerator_auth``: the user opens the Accelerator
@@ -125,10 +127,27 @@ class AcceleratorAccountClient:
 
     def _with_points(self, status, timeout):
         me = self._call("GET", "/me", timeout=timeout)
-        for key in ("earned_points", "balance", "badges", "next_badge"):
+        for key in ("earned_points", "balance", "badges", "next_badge", "ladder"):
             if key in me:
                 status[key] = me[key]
+        if isinstance(me.get("profile"), dict):           # the leaderboard opt-in + name
+            status["profile"] = {**status["profile"], **me["profile"]}
         return status
+
+    def update_profile(self, show_on_leaderboard=None, display_name=None, **_ignored):
+        """Leaderboard opt-in + the name shown there; answers the refreshed status."""
+        self._call("POST", "/profile", {"show_on_leaderboard": show_on_leaderboard,
+                                        "display_name": display_name}, _STATUS_TIMEOUT_S)
+        return self.get_status()
+
+    def get_leaderboard(self, limit=100):
+        """The users who opted in, best first (``is_me`` marks the caller's row)."""
+        rows = self._call("GET", "/leaderboard", timeout=_STATUS_TIMEOUT_S).get("rows")
+        return rows[:limit] if isinstance(rows, list) else []
+
+    def get_badges(self):
+        """The whole river-badge ladder."""
+        return self._call("GET", "/me", timeout=_STATUS_TIMEOUT_S).get("ladder") or []
 
     def award_run(self, _uid, meta):
         """A finished full run: one point per distinct setup (the service decides)."""

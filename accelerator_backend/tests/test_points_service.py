@@ -113,6 +113,49 @@ class TestClaims:
         assert PS.clean_claim(body) == {"settings_hash": RUN, "timesteps": None}
 
 
+class TestProfileAndLeaderboard:
+    def test_status_carries_the_ladder_and_an_empty_profile(self, store):
+        st = PS.status_of(store, 7)
+        assert [b["code"] for b in st["ladder"]][:2] == ["breg", "thames"]
+        assert st["profile"] == {"show_on_leaderboard": False, "display_name": ""}
+
+    @pytest.mark.parametrize("body,ok", [
+        ({"show_on_leaderboard": True, "display_name": "Ann"}, True),
+        ({"show_on_leaderboard": False, "display_name": ""}, True),
+        ({"show_on_leaderboard": True, "display_name": "  "}, False),      # opting in needs a name
+        ({"show_on_leaderboard": "yes", "display_name": "Ann"}, False),
+        ({"display_name": "Ann"}, False)])
+    def test_clean_profile(self, body, ok):
+        assert (PS.clean_profile(body) is not None) is ok
+
+    def test_clean_profile_trims_and_limits_the_name(self):
+        got = PS.clean_profile({"show_on_leaderboard": True,
+                                "display_name": " A\x00b" + "x" * 100})
+        assert got["display_name"].startswith("Ab") and len(got["display_name"]) == PS.NAME_MAX
+
+    def _join(self, store, uid, name, runs):
+        store.write_profile(uid, {"show_on_leaderboard": True, "display_name": name})
+        for n in range(runs):
+            PS.handle_claim(store, uid, claim(uid * 100 + n), lambda: NOW)
+
+    def test_only_opted_in_users_are_ranked_best_first(self, store):
+        self._join(store, 7, "Seven", 2)
+        self._join(store, 8, "Eight", 6)
+        PS.handle_claim(store, 9, claim(1), lambda: NOW)                    # never opted in
+        store.write_profile(10, {"show_on_leaderboard": False, "display_name": "Ten"})
+        rows = PS.leaderboard_rows(PS.leaderboard_entries(store), 7)
+        assert [(r["rank"], r["username"], r["total_points"]) for r in rows] == \
+            [(1, "Eight", 6), (2, "Seven", 2)]
+        assert rows[0]["top_badge"] == "Breg" and rows[0]["top_badge_code"] == "breg"
+        assert rows[1]["top_badge"] is None
+        assert [r["is_me"] for r in rows] == [False, True]
+
+    def test_rows_never_carry_an_id(self, store):
+        self._join(store, 7, "Seven", 1)
+        assert set(PS.leaderboard_rows(PS.leaderboard_entries(store), 7)[0]) == {
+            "rank", "username", "total_points", "top_badge", "top_badge_code", "is_me"}
+
+
 class TestIdentity:
     class _Resp:
         def __init__(self, body):
@@ -267,6 +310,29 @@ class TestHttp:
 
     def test_oversized_body(self, base):
         assert self.call(base + "/claim", "tok7", raw=b"x" * (PS.MAX_BODY_BYTES + 1))[0] == 413
+
+    def test_profile_round_trip_and_leaderboard(self, base):
+        assert self.call(base + "/profile", "tok7",
+                         {"show_on_leaderboard": True, "display_name": "Sev"})[1] == \
+            {"show_on_leaderboard": True, "display_name": "Sev"}
+        self.call(base + "/claim", "tok7", claim(1))
+        assert self.call(base + "/me", "tok7")[1]["profile"]["display_name"] == "Sev"
+        code, res = self.call(base + "/leaderboard", "tok8")
+        assert code == 200 and [(r["username"], r["is_me"]) for r in res["rows"]] == [("Sev", False)]
+        assert self.call(base + "/leaderboard", "tok7")[1]["rows"][0]["is_me"] is True
+
+    def test_leaderboard_is_refreshed_after_a_new_point(self, base):
+        self.call(base + "/profile", "tok7", {"show_on_leaderboard": True, "display_name": "Sev"})
+        assert self.call(base + "/leaderboard", "tok7")[1]["rows"][0]["total_points"] == 0
+        self.call(base + "/claim", "tok7", claim(1))
+        assert self.call(base + "/leaderboard", "tok7")[1]["rows"][0]["total_points"] == 1
+
+    def test_bad_profile_and_login_needed(self, base):
+        assert self.call(base + "/profile", "tok7",
+                         {"show_on_leaderboard": True, "display_name": ""})[0] == 400
+        assert self.call(base + "/profile", body={"show_on_leaderboard": False,
+                                                  "display_name": ""})[0] == 401
+        assert self.call(base + "/leaderboard")[0] == 401
 
     def test_unknown_path(self, base):
         assert self.call(base + "/nothing", "tok7")[0] == 404

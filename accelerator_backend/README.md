@@ -25,11 +25,16 @@ API call wakes it when it sleeps).
 
 - `identity.py` - the caller is identified **only** by the token (`GET /user/me`, read-only,
   cached 5 min). Nothing identity-like in a request body is trusted.
-- `points_service.py` - `GET /health`, `GET /me` (points, badges, next badge),
-  `POST /claim` (`settings_hash`, `timesteps`). Rules: `award_run.py` + `badges.py`.
+- `points_service.py` - `GET /health`, `GET /me` (points, badges, next badge, the badge
+  ladder, the caller's profile), `POST /claim` (`settings_hash`, `timesteps`),
+  `POST /profile` (`show_on_leaderboard`, `display_name`) and `GET /leaderboard` (only users
+  who opted in, ranked by points, under the display name they chose; no ids leave the
+  service; rebuilt at most once a minute). Rules: `award_run.py` + `badges.py`.
 - `event_store.py` - one tiny immutable file per event in the routine's read-write folder
   (`ledger/<uid>/runs/<date>-<settings_hash>.json`, `ledger/<uid>/badges/<code>.json`), created
-  once, never overwritten; only filenames are ever read. Accelerator saves the folder when
+  once, never overwritten; only filenames are ever read. The one exception is
+  `ledger/<uid>/profile.json` (leaderboard opt-in + display name; the user's own choice, replaced
+  atomically). Accelerator saves the folder when
   the app stops (also after a crash) and shows it again after the next wake.
 - The service never dispatches jobs and never uses the platform's built-in service token
   (which cannot be restricted).
@@ -50,7 +55,7 @@ fingerprint (the file name). Badges follow the earned points (`badges.py`).
 service (`award_run`, `get_status`, `touch_activity`; address from
 `accelerator_config.points_service_url()`, override `CWATM_GUI_POINTS_URL`, default
 `https://cwatm-points.wkube.iiasa.ac.at` - the name must match the `TUNNEL_NAME` used when
-dispatching). Not built yet: shop, leaderboard, academy progress, feature badges, run
+dispatching). Not built yet: shop, academy progress, feature badges, run
 locations, Field Test record. The privacy notice (`documentation/CWatM_Account_Privacy.md`)
 still describes the old Supabase account and must be rewritten before release.
 

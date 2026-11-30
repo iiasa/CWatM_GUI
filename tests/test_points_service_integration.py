@@ -65,6 +65,21 @@ def test_the_status_shows_the_points_and_the_next_badge(client):
     assert status["profile"]["username"] == "Test User"
 
 
+def test_leaderboard_opt_in_and_ranking(client):
+    assert client.get_leaderboard() == []                      # nobody opted in
+    client.award_run("u", {"settings_hash": H, "timesteps": 365})
+    status = client.update_profile(True, "Tester")
+    assert status["profile"]["show_on_leaderboard"] is True
+    assert status["profile"]["display_name"] == "Tester"
+    assert status["profile"]["username"] == "Test User"        # identity untouched
+    assert status["ladder"][0]["code"] == "breg" and client.get_badges() == status["ladder"]
+    rows = client.get_leaderboard()
+    assert [(r["rank"], r["username"], r["total_points"], r["is_me"]) for r in rows] == \
+        [(1, "Tester", 1, True)]
+    client.update_profile(False, "")
+    assert client.get_leaderboard() == []
+
+
 @pytest.mark.qt          # imports account_ui
 def test_every_refusal_is_a_status_the_gui_knows(client):
     from src.gui.components.account_ui import _AWARD_FINAL

@@ -705,38 +705,30 @@ def test_same_settings_message():
 
 
 class TestLeaderboard:
-    LADDER = [{"code": "breg", "name": "Breg", "points_required": 1},
-              # a badge with no image in assets/badges (keeps the emoji fallback tested)
-              {"code": "volga", "name": "Volga", "points_required": 200}]
-    ROWS = [{"rank": 1, "username": "Anna", "country": "AT", "total_points": 12,
-             "top_badge": "Volga"},
-            {"rank": 2, "username": "Blabla", "country": "Austria", "total_points": 2,
-             "top_badge": "Breg"},
-            {"rank": 3, "username": "newbie", "country": None, "total_points": 0,
-             "top_badge": None}]
+    ROWS = [{"rank": 1, "username": "Anna", "total_points": 12, "top_badge": "Volga",
+             "top_badge_code": "volga", "is_me": False},      # no image -> emoji fallback
+            {"rank": 2, "username": "Blabla", "total_points": 6, "top_badge": "Breg",
+             "top_badge_code": "breg", "is_me": True},
+            {"rank": 3, "username": "newbie", "total_points": 0, "top_badge": None,
+             "top_badge_code": None, "is_me": False}]
 
     def test_filled_and_own_row_highlighted(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import LeaderboardWindow
         w = LeaderboardWindow(mw_logged_in)
-        # the badge ladder first (name -> code for the images), then the list
-        assert mw_logged_in.worker.sent == [("get_badges", (), {})]
-        mw_logged_in.worker.succeeded.emit("get_badges", self.LADDER)
-        assert mw_logged_in.worker.sent[-1] == ("get_leaderboard", (100,), {})
+        assert mw_logged_in.worker.sent == [("get_leaderboard", (100,), {})]
         mw_logged_in.worker.succeeded.emit("get_leaderboard", self.ROWS)
         t = w.table
         assert t.rowCount() == 3
-        assert [t.item(1, c).text() for c in range(5)] == \
-            ["2", "Blabla", "Austria", "Breg", "2"]
-        assert not t.item(1, 3).icon().isNull()            # the medal image
-        assert t.item(0, 3).text() == "🏅 Volga"           # no image -> emoji
+        assert [t.item(1, c).text() for c in range(4)] == ["2", "Blabla", "Breg", "6"]
+        assert not t.item(1, 2).icon().isNull()            # the medal image
+        assert t.item(0, 2).text() == "🏅 Volga"           # no image -> emoji
         assert t.item(1, 1).font().bold() and not t.item(0, 1).font().bold()
-        assert t.item(2, 3).text() == ""                   # no badge yet
+        assert t.item(2, 2).text() == ""                   # no badge yet
         assert "number 2" in w.lbl_me.text()
 
     def test_not_listed_says_how_to_take_part(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import LeaderboardWindow
         w = LeaderboardWindow(mw_logged_in)
-        mw_logged_in.worker.succeeded.emit("get_badges", self.LADDER)
         mw_logged_in.worker.succeeded.emit("get_leaderboard", self.ROWS[:1])
         assert "not listed" in w.lbl_me.text()
 
@@ -1209,11 +1201,54 @@ class TestAcceleratorDialogs:
         assert isinstance(login, AD.AcceleratorLoginDialog)
         assert isinstance(account, AD.AcceleratorAccountWindow)
 
+    ACCOUNT = {"profile": {"username": "Mo", "full_name": "Mo Smith",
+                           "show_on_leaderboard": False, "display_name": ""},
+               "email": "m@example.org", "earned_points": 6, "balance": 6,
+               "badges": [{"code": "breg", "name": "Breg", "points_required": 5}],
+               "next_badge": {"code": "thames", "name": "Thames", "points_required": 15},
+               "ladder": [{"code": "breg", "name": "Breg", "points_required": 5}]}
+
+    def test_account_window_shows_points_badges_and_progress(self, mw_logged_in):
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
+        d = AcceleratorAccountWindow(mw_logged_in)
+        assert mw_logged_in.worker.sent == [("get_status", (), {})]
+        mw_logged_in.worker.succeeded.emit("get_status", self.ACCOUNT)
+        assert d.lbl_points.text() == "Points: 6" and d.lbl_name.text() == "Mo"
+        assert d.progress.maximum() == 15 and d.progress.value() == 6
+        assert "6 / 15 points to the Thames badge" in d.progress.format()
+        assert d.badge_grid.count() == 2                  # Breg earned + Thames faded
+        assert d.ed_display_name.text() == "Mo Smith"     # offered, not yet shared
+
+    def test_top_badge_hides_the_progress_bar(self, mw_logged_in):
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
+        d = AcceleratorAccountWindow(mw_logged_in)
+        d.show()
+        mw_logged_in.worker.succeeded.emit("get_status", {**self.ACCOUNT, "next_badge": None})
+        assert not d.progress.isVisible()
+
+    def test_leaderboard_opt_in_needs_a_name_then_sends_both(self, mw_logged_in):
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
+        d = AcceleratorAccountWindow(mw_logged_in)
+        mw_logged_in.worker.succeeded.emit("get_status", self.ACCOUNT)
+        mw_logged_in.worker.sent.clear()
+        d.cb_leaderboard.setChecked(True)
+        d.ed_display_name.setText("  ")
+        d._do_save()
+        assert mw_logged_in.worker.sent == [] and "name" in d.status.text()
+        d.ed_display_name.setText(" Mo ")
+        d._do_save()
+        assert mw_logged_in.worker.sent == [
+            ("update_profile", (), {"show_on_leaderboard": True, "display_name": "Mo"})]
+        saved = {**self.ACCOUNT, "profile": {**self.ACCOUNT["profile"],
+                                             "show_on_leaderboard": True, "display_name": "Mo"}}
+        mw_logged_in.worker.succeeded.emit("update_profile", saved)
+        assert d.cb_leaderboard.isChecked() and d.status.text() == "Saved."
+
     def test_account_window_logs_out(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
         d = AcceleratorAccountWindow(mw_logged_in)
         d.show()
         d._run("logout")
-        assert mw_logged_in.worker.sent == [("logout", (), {})]
+        assert mw_logged_in.worker.sent[-1] == ("logout", (), {})
         mw_logged_in.worker.succeeded.emit("logout", None)
         assert not d.isVisible()

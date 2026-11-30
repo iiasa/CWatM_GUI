@@ -132,7 +132,7 @@ class TestStayLoggedIn:
 
 
 class TestNotBuiltYet:
-    @pytest.mark.parametrize("op", ["get_leaderboard", "buy", "record_feature_run",
+    @pytest.mark.parametrize("op", ["buy", "record_feature_run",
                                     "academy_complete_level", "claim_reward"])
     def test_other_operations_answer_not_available(self, fake, op):
         with pytest.raises(AccountError) as exc:
@@ -199,6 +199,31 @@ class TestPointsService:
         method, url, _body, _timeout, headers = f.calls[0]
         assert (method, url) == ("GET", "https://points.example/me")
         assert headers["x-authorization"] == "access-token"
+
+    def test_status_carries_the_ladder_and_the_profile_settings(self, service):
+        me = {**self.ME, "ladder": [{"code": "breg", "name": "Breg", "points_required": 5}],
+              "profile": {"show_on_leaderboard": True, "display_name": "Mo"}}
+        service(FakeResponse(200, me))
+        status = AAC.AcceleratorAccountClient().get_status()
+        assert status["ladder"][0]["code"] == "breg"
+        assert status["profile"]["show_on_leaderboard"] is True
+        assert status["profile"]["display_name"] == "Mo"
+        assert status["profile"]["username"] == "SMILOVIC Mikhail"      # identity kept
+
+    def test_update_profile_posts_then_answers_the_status(self, service):
+        f = service(FakeResponse(200, self.ME))
+        status = AAC.AcceleratorAccountClient().update_profile(True, "Mo", ignored=1)
+        post, get = f.calls
+        assert post[:3] == ("POST", "https://points.example/profile",
+                            {"show_on_leaderboard": True, "display_name": "Mo"})
+        assert get[1].endswith("/me") and status["earned_points"] == 7
+
+    def test_leaderboard_and_badges(self, service):
+        f = service(FakeResponse(200, {"rows": [{"rank": 1}, {"rank": 2}], "ladder": [{"code": "x"}]}))
+        client = AAC.AcceleratorAccountClient()
+        assert client.get_leaderboard(1) == [{"rank": 1}]
+        assert client.get_badges() == [{"code": "x"}]
+        assert f.calls[0][1].endswith("/leaderboard")
 
     def test_touch_activity_waits_for_a_sleeping_service(self, service):
         f = service(FakeResponse(200, self.ME))
