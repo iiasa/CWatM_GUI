@@ -54,9 +54,10 @@ def award_messages(result):
     status = (result or {}).get("status")
     if status == "awarded":
         pts = result.get("points_awarded", 1)
-        total = result.get("balance", result.get("total_points", "?"))
-        lines = [f"CWatM account: +{pts} point{'s' if pts != 1 else ''} for this run "
-                 f"(total {total})."]
+        total = result.get("total_points", result.get("earned_points", "?"))
+        plural = "s" if pts != 1 else ""
+        lines = [f"CWatM account: +{pts} point{plural} and +{pts} droplet{plural} for "
+                 f"this run (points in total: {total})."]
         for badge in result.get("new_badges") or []:
             lines.append(f"CWatM account: 🏅 new badge - {badge.get('name')}!")
         return lines
@@ -75,9 +76,9 @@ def award_messages(result):
     return []
 
 
-DECAY_RULE = ("Your points shrink while CWatM GUI is not used: -3 % after one week, "
-              "then -5 % of what is left every further week - never below 5 points. "
-              "Logging in keeps them; earned points and badges never shrink.")
+DECAY_RULE = ("Your droplets shrink while CWatM GUI is not used: -3 % after one week, "
+              "then -5 % of what is left every further week - never below 5 droplets. "
+              "Logging in keeps them; your points and badges never shrink.")
 
 
 def decay_message(result):
@@ -87,16 +88,17 @@ def decay_message(result):
     if pts <= 0:
         return ""
     weeks = int(result.get("inactive_weeks") or 0)
-    return (f"CWatM account: -{pts} point{'s' if pts != 1 else ''} - CWatM GUI was not "
+    return (f"CWatM account: -{pts} droplet{'s' if pts != 1 else ''} - CWatM GUI was not "
             f"used for {weeks} week{'s' if weeks != 1 else ''}. Log in at least once a "
-            "week to keep your points.")
+            "week to keep your droplets.")
 
 
 def account_button_text(state, status):
     """Label of the menu-bar account button (pure - tested)."""
     if state == "logged_in" and status:
         name = (status.get("profile") or {}).get("username") or "Account"
-        return f"{name} · {account_shop.balance(status)} pt"      # the actual points
+        # the points earned (ranks, badges) and the droplets to spend
+        return f"{name} · {account_shop.earned(status)} pt · 💧{account_shop.balance(status)}"
     if state == "restoring":
         return "Logging in…"
     if state == "offline":
@@ -109,11 +111,9 @@ def account_button_tooltip(state, status):
     if state == "logged_in" and status:
         badges = [b.get("name", "") for b in status.get("badges") or []]
         earned = account_shop.earned(status)
-        points = f"Points: {account_shop.balance(status)}"
-        if account_shop.balance(status) != earned:
-            points += f" (earned in total: {earned})"
         lines = [f"Logged in as {(status.get('profile') or {}).get('username', '')}",
-                 points]
+                 f"Points: {earned}",
+                 f"Droplets: {account_shop.balance(status)}"]
         lines.append("Badges: " + (", ".join(badges) if badges else "none yet"))
         nxt = status.get("next_badge")
         if nxt:
@@ -152,7 +152,7 @@ class AccountMixin:
         btn = QToolButton()
         btn.setObjectName("shopButton")
         btn.setText("Shop")
-        btn.setToolTip("Spend the points of your CWatM account - skill levels and "
+        btn.setToolTip("Spend the droplets of your CWatM account - skill levels and "
                        "animals for the live discharge plot")
         btn.setAutoRaise(True)
         btn.setCursor(Qt.PointingHandCursor)
@@ -782,8 +782,8 @@ class AccountMixin:
             pts = result.get("points_awarded", 0)
             total = result.get("balance", result.get("total_points", "?"))
             self._account_note(
-                f"CWatM Academy: +{pts} points for level {result.get('level')} "
-                f"(total {total}).")
+                f"CWatM Academy: +{pts} points and +{pts} droplets for level "
+                f"{result.get('level')} (droplets in total: {total}).")
             for badge in result.get("new_badges") or []:
                 self._account_note(f"CWatM account: 🏅 new badge - {badge.get('name')}!")
             # badges / next badge changed: refresh the button

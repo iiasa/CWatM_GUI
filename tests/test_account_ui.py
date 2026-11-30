@@ -61,7 +61,7 @@ class FakeMainWindow(QWidget):
 
 class TestButtonLabels:
     def test_logged_in(self):
-        assert account_button_text("logged_in", STATUS) == "Blabla · 1 pt"
+        assert account_button_text("logged_in", STATUS) == "Blabla · 1 pt · 💧1"
         tip = account_button_tooltip("logged_in", STATUS)
         assert "Breg" in tip and "Thames (4 more points)" in tip
 
@@ -276,7 +276,7 @@ class TestLoginState:
         h = host
         h._init_account()
         h._on_account_succeeded("login", STATUS)
-        assert h._account_button.text() == "Blabla · 1 pt"
+        assert h._account_button.text() == "Blabla · 1 pt · 💧1"
         assert h._settings.value("account/remembered", type=bool)
         h._on_account_failed("restore", "offline", "no connection")
         assert h._account_button.text() == "Account (offline)"
@@ -517,13 +517,13 @@ class TestPointDecay:
         h._on_account_succeeded("touch_activity", dict(STATUS, balance=87,
                                                        decayed_points=13,
                                                        inactive_weeks=3))
-        assert any("-13 points" in n and "3 weeks" in n for n in h.notes)
-        assert h._account_button.text() == "Blabla · 87 pt"
+        assert any("-13 droplets" in n and "3 weeks" in n for n in h.notes)
+        assert h._account_button.text() == "Blabla · 1 pt · 💧87"
 
     @pytest.mark.parametrize("result,text", [
         ({"decayed_points": 0, "inactive_weeks": 2}, ""),
         ({"decayed_points": 1, "inactive_weeks": 1},
-         "-1 point - CWatM GUI was not used for 1 week."),
+         "-1 droplet - CWatM GUI was not used for 1 week."),
         ({}, ""),
     ])
     def test_decay_message(self, result, text):
@@ -597,7 +597,7 @@ AWARDED = {"status": "awarded", "points_awarded": 1, "total_points": 5,
 class TestAwardMessages:
     def test_awarded_with_badge(self):
         lines = account_ui.award_messages(AWARDED)
-        assert lines[0] == "CWatM account: +1 point for this run (total 5)."
+        assert lines[0] == "CWatM account: +1 point and +1 droplet for this run (points in total: 5)."
         assert "Thames" in lines[1]
 
     def test_quiet_for_duplicate(self):
@@ -1110,9 +1110,9 @@ class TestAcademyProgress:
         host._on_account_succeeded("academy_complete_level", {
             "status": "awarded", "level": 2, "points_awarded": 5, "total_points": 6,
             "new_badges": [{"name": "Thames"}], "academy_completed": [1, 2]})
-        assert "CWatM Academy: +5 points for level 2 (total 6)." in host.notes
+        assert "CWatM Academy: +5 points and +5 droplets for level 2 (droplets in total: 6)." in host.notes
         assert "CWatM account: 🏅 new badge - Thames!" in host.notes
-        assert host._account_button.text() == "Blabla · 6 pt"
+        assert host._account_button.text() == "Blabla · 6 pt · 💧6"
         assert host.fake.sent[-1] == ("get_status", (), {})
         assert academy.completed_levels() == {1, 2}
 
@@ -1207,7 +1207,7 @@ class TestAcceleratorDialogs:
         d = AcceleratorAccountWindow(mw_logged_in)
         assert mw_logged_in.worker.sent == [("get_status", (), {})]
         mw_logged_in.worker.succeeded.emit("get_status", self.ACCOUNT)
-        assert d.lbl_points.text() == "Points: 6" and d.lbl_name.text() == "Mo"
+        assert d.lbl_points.text() == "Points: 6  ·  Droplets: 💧 6" and d.lbl_name.text() == "Mo"
         assert d.progress.maximum() == 15 and d.progress.value() == 6
         assert "6 / 15 points to the Thames badge" in d.progress.format()
         assert d.badge_grid.count() == 2                  # Breg earned + Thames faded
@@ -1246,7 +1246,7 @@ class TestAcceleratorDialogs:
         mw_logged_in.worker.succeeded.emit("get_status", {
             **self.ACCOUNT, "balance": 4,
             "last_decay": {"points": 2, "weeks": 3, "decayed_at": "2026-11-01T10:00:00+00:00"}})
-        assert "Points: 4" in d.lbl_points.text() and "earned in total: 6" in d.lbl_points.text()
+        assert d.lbl_points.text() == "Points: 6  ·  Droplets: 💧 4"
         assert "-3 %" in d.lbl_decay.text() and "Last decay: -2 points" in d.lbl_decay.text()
 
     def test_export_saves_the_answer_and_reset_asks_first(self, mw_logged_in, monkeypatch,
@@ -1272,7 +1272,7 @@ class TestAcceleratorDialogs:
         assert "contact Accelerator support (accelerator.iiasa.ac.at)" in asked[0]
         mw_logged_in.worker.succeeded.emit("reset_history", {**self.ACCOUNT, "earned_points": 0,
                                                               "balance": 0, "badges": []})
-        assert d.isVisible() and d.lbl_points.text() == "Points: 0"   # stays open, logged in
+        assert d.isVisible() and d.lbl_points.text() == "Points: 0  ·  Droplets: 💧 0"   # stays open, logged in
         assert "reset" in d.status.text()
 
     def test_the_accelerator_account_is_pointed_out_in_the_window(self, mw_logged_in):
@@ -1282,6 +1282,31 @@ class TestAcceleratorDialogs:
         texts = [lbl.text() for lbl in d.findChildren(__import__("PySide6.QtWidgets",
                                                                  fromlist=["QLabel"]).QLabel)]
         assert ACCELERATOR_ACCOUNT_NOTE in texts
+
+    def test_the_new_account_texts_are_in_the_translation_table(self, mw_logged_in):
+        from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton
+        from src.gui.components.account_ui import DECAY_RULE
+        from src.gui.utils import i18n
+        from src.gui.widgets.account_dialogs import (ACCELERATOR_ACCOUNT_NOTE,
+                                                     AcceleratorAccountWindow)
+        d = AcceleratorAccountWindow(mw_logged_in)
+        mw_logged_in.worker.succeeded.emit("get_status", self.ACCOUNT)
+        texts = {w.text() for k in (QLabel, QCheckBox, QPushButton) for w in d.findChildren(k)}
+        texts |= {w.toolTip() for w in d.findChildren(QCheckBox) if w.toolTip()}
+        texts |= {DECAY_RULE, ACCELERATOR_ACCOUNT_NOTE,
+                  "{name} · {points} pt · 💧{droplets}"}
+        wanted = [t for t in texts if t and any(k in t for k in (
+            "droplet", "Droplet", "leaderboard", "Reset my", "Accelerator", "runs happen",
+            "World Map", "Points are earned"))]
+        assert len(wanted) >= 6
+        for code in ("de", "fr", "uk"):
+            cat = i18n.load_catalog(code)
+            missing = [t for t in wanted if "{name}" not in t and cat.translate(t) == t]
+            assert not missing, (code, missing)
+        # the template rows: points + droplets in a label, the account button
+        de = i18n.load_catalog("de")
+        assert de.translate("Points: 6  ·  Droplets: 💧 4") == "Punkte: 6  ·  Tropfen: 💧 4"
+        assert de.translate("Blabla · 6 pt · 💧4") == "Blabla · 6 Pkt. · 💧4"
 
     def test_account_window_logs_out(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import AcceleratorAccountWindow

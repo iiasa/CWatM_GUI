@@ -400,11 +400,11 @@ class PreferencesWindow(QDialog):
             "sent; the server keeps the fingerprint and the day - no paths, no "
             "settings.")
         self.cb_account_locations = self._check(
-            lay, "Record the location of my runs anonymously (first gauge, ~100 m)",
-            "For every run that earns a badge point, the location of its first gauge (rounded to "
-            "about 100 m) is counted anonymously - stored without your name or "
-            "account, only as 'a run at this place in this month'. Saved in your "
-            "account, so it can be changed while you are logged in.")
+            lay, "Record the location of my runs anonymously (first gauge, ~50 km)",
+            "For every run that earns a badge point, the location of its first gauge "
+            "(rounded to a 0.5 degree cell, about 50 km) is counted anonymously - stored "
+            "without your name or account or a date, only as 'one more run in this area'. "
+            "Saved in your account, so it can be changed while you are logged in.")
         self.cb_account_locations.setEnabled(status is not None)
         # Session only (shop.md decision 10): never saved, off at every start. Works
         # logged out too - the gamification must never stop a serious user.

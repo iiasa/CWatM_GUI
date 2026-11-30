@@ -36,8 +36,8 @@ _LEVEL_NAMES = {code: name for name, code in S.LEVEL_CODES.items()}
 _ANIMAL_NAMES = S.ANIMAL_NAMES
 
 
-def _points(n):
-    return f"{n} point{'s' if n != 1 else ''}"
+def _droplets(n):
+    return f"{n} droplet{'s' if n != 1 else ''}"
 
 
 def _emoji(code):
@@ -71,12 +71,12 @@ def level_row_text(item, status):
         return f"Buy {need} first", False, f"Expert needs the {need} level first"
     if state == S.UNAFFORDABLE:
         missing = int(item["price"]) - S.balance(status)
-        return f"{missing} more points needed", False, ""
+        return f"{missing} more droplets needed", False, ""
     return "", True, ""
 
 
 class ShopWindow(_AccountDialogBase):
-    """Buy levels and sparkline animals with the account's points."""
+    """Buy levels and sparkline animals with the account's droplets."""
 
     def __init__(self, mw):
         super().__init__(mw, "CWatM Shop")
@@ -93,9 +93,9 @@ class ShopWindow(_AccountDialogBase):
         self.lbl_balance.setStyleSheet("font-size: 14px; font-weight: 600;")
         outer.addWidget(self.lbl_balance)
         outer.addWidget(self._note(
-            "Spend the points your full CWatM runs earned. Buying lowers your points - "
-            "your badges stay, and a new badge still needs its full points. Purchases "
-            "are final."))
+            "Spend the droplets your full CWatM runs earned (every point comes with a "
+            "droplet). Buying lowers your droplets only - your points and badges stay. "
+            "Purchases are final."))
         outer.addWidget(self._line())
 
         # everything below is rebuilt from the status on every answer
@@ -162,7 +162,7 @@ class ShopWindow(_AccountDialogBase):
     def _fill(self):
         status = self._status()
         self.lbl_balance.setText(
-            f"Your points: {S.balance(status)}  ·  earned in total: {S.earned(status)}")
+            f"Your droplets: 💧 {S.balance(status)}  ·  points earned: {S.earned(status)}")
         self._clear_body()
         if not self._items:
             self.body_lay.addWidget(self._note("The price list could not be loaded."))
@@ -175,7 +175,7 @@ class ShopWindow(_AccountDialogBase):
         if need:
             self.body_lay.addWidget(self._note(
                 f"You cannot afford anything yet - the cheapest item needs "
-                f"{_points(need)} more."))
+                f"{_droplets(need)} more."))
         self.body_lay.addStretch(1)
         self._grow_to_content()
 
@@ -198,7 +198,7 @@ class ShopWindow(_AccountDialogBase):
             name = QLabel(item["name"])
             name.setStyleSheet("font-weight: 600;")
             grid.addWidget(name, row, 0)
-            grid.addWidget(QLabel(_points(int(item["price"]))), row, 1)
+            grid.addWidget(QLabel(_droplets(int(item["price"]))), row, 1)
             if S.item_state(item, status) == S.OWNED:
                 grid.addWidget(QLabel(text), row, 2)
                 continue
@@ -223,7 +223,7 @@ class ShopWindow(_AccountDialogBase):
         self.cmb_animal = QComboBox()
         self.cmb_animal.setIconSize(QSize(32, 32))
         for item in for_sale:
-            text = f"{item['name']} - {_points(int(item['price']))}"
+            text = f"{item['name']} - {_droplets(int(item['price']))}"
             icon = _icon(item["code"])
             if icon is not None:
                 self.cmb_animal.addItem(icon, text, item["code"])
@@ -260,8 +260,8 @@ class ShopWindow(_AccountDialogBase):
         after = S.balance(self._status()) - price
         answer = QMessageBox.question(
             self, "CWatM Shop",
-            f"Buy {item['name']} for {_points(price)}?\n\n"
-            f"Your points afterwards: {after}. Your badges stay.\n"
+            f"Buy {item['name']} for {_droplets(price)}?\n\n"
+            f"Your droplets afterwards: {after}. Your points and badges stay.\n"
             "Purchases are final - there are no refunds.",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:

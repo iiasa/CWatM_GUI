@@ -777,8 +777,7 @@ class AccountWindow(_AccountDialogBase):
         balance = account_shop.balance(status)
         self.lbl_name.setText(profile.get("username", ""))
         self.lbl_email.setText(status.get("email", ""))
-        self.lbl_points.setText(f"Points: {balance}" if balance == points else
-                                f"Points: {balance}  ·  earned in total: {points}")
+        self.lbl_points.setText(f"Points: {points}  ·  Droplets: 💧 {balance}")
         from src.gui.components.account_ui import DECAY_RULE
         decay = DECAY_RULE
         last = status.get("last_decay") or {}
@@ -1352,8 +1351,10 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         self.lbl_decay = self._note("")
         body.addWidget(self.lbl_decay)
         body.addWidget(self._note(
-            "One point for every full CWatM run with a model setup you have not "
-            "counted before."))
+            "Points are earned for good - they decide your badges and your place on the "
+            "leaderboard. Droplets are what you spend in the Shop; they shrink while the GUI "
+            "is not used. A full CWatM run with a model setup you have not counted before "
+            "earns one of each."))
         addition_row = QHBoxLayout()
         self.addition_button = QPushButton("Addition")
         self.addition_button.setAutoDefault(False)
@@ -1418,8 +1419,7 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         self.lbl_name.setText(profile.get("username", ""))
         self.lbl_email.setText(status.get("email", ""))
         balance = int(status.get("balance", points) or 0)
-        self.lbl_points.setText(f"Points: {balance}" if balance == points else
-                                f"Points: {balance}  ·  earned in total: {points}")
+        self.lbl_points.setText(f"Points: {points}  ·  Droplets: 💧 {balance}")
         from src.gui.components.account_ui import DECAY_RULE
         decay = DECAY_RULE
         last = status.get("last_decay") or {}

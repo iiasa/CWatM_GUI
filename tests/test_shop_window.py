@@ -52,7 +52,7 @@ def shop(qapp):
 
 def test_header_shows_actual_and_earned_points(shop):
     _m, w = shop(_status(30, 8))
-    assert w.lbl_balance.text() == "Your points: 22  ·  earned in total: 30"
+    assert w.lbl_balance.text() == "Your droplets: 💧 22  ·  points earned: 30"
 
 
 def test_level_rows(shop):
@@ -76,7 +76,7 @@ def test_nothing_affordable(shop):
     _m, w = shop(_status(3))
     assert not w.btn_animal.isEnabled()
     notes = [lbl.text() for lbl in w.body.findChildren(type(w.lbl_balance))]
-    assert any("needs 2 points more" in t for t in notes)
+    assert any("needs 2 droplets more" in t for t in notes)
 
 
 def test_buying_asks_first_and_uses_the_purchase(shop, monkeypatch):
@@ -140,5 +140,5 @@ def test_level_row_text():
     adv, exp = ITEMS[0], ITEMS[1]
     assert W.level_row_text(exp, _status(100)) == (
         "Buy Advanced first", False, "Expert needs the Advanced level first")
-    assert W.level_row_text(adv, _status(5))[:2] == ("15 more points needed", False)
+    assert W.level_row_text(adv, _status(5))[:2] == ("15 more droplets needed", False)
     assert W.level_row_text(adv, _status(20, 20, ["advanced"]))[0] == "✓ already bought"

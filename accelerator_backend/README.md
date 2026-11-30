@@ -46,7 +46,8 @@ API call wakes it when it sleeps).
   aggregates - location counts, Field Test record - contain no user and stay; the
   Accelerator account itself is Accelerator's). The leaderboard ranks by **earned** points (spending or decay never costs rank). In the GUI the delete route is "Reset my CWatM history" (the user stays logged in); deleting the Accelerator account itself is Accelerator's. Rules: `award_run.py`, `badges.py`,
   `game.py` (Shop prices, Academy, feature tiers, Field Test). Points = counted runs +
-  5 per Academy level; balance = points - purchases.
+  5 per Academy level (rank, badges); the service's `balance` is what the GUI calls
+  **droplets** 💧: points - purchases - decay (what is spent in the Shop).
 - `event_store.py` - one tiny immutable file per event in the routine's read-write folder
   (`ledger/<uid>/runs/<date>-<settings_hash>.json`, `ledger/<uid>/badges/<code>.json`), created
   once, never overwritten; only filenames are ever read. The few mutable files, all the
