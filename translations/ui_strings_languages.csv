@@ -2048,3 +2048,731 @@ pero no se pudo mostrar:
 916,🗂 Restore settingsfile: {name},🗂 Einstellungsdatei wiederherstellen: {name},🗂 Ripristina file impostazioni: {name},🗂 Beállításfájl visszaállítása: {name},🗂 Restaurare fișier de setări: {name},🗂 Vrati fajl podešavanja: {name},🗂 Vrati datoteku postavki: {name},🗂 Obnoviť súbor nastavení: {name},🗂 Възстановяване на файл с настройки: {name},🗂 Obnovit soubor nastavení: {name},🗂 Відновити файл налаштувань: {name},🗂 Restaurer le fichier de paramètres : {name},🗂 Restaurar archivo de ajustes: {name}
 917,🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name},🗺 NetCDF: {name}
 918,loading %v/%m,Laden %v/%m,caricamento %v/%m,betöltés %v/%m,se încarcă %v/%m,učitavanje %v/%m,učitavanje %v/%m,načítanie %v/%m,зареждане %v/%m,načítání %v/%m,завантаження %v/%m,chargement %v/%m,cargando %v/%m
+919,Batch Run,Stapellauf,Esecuzione batch,Kötegelt futtatás,Rulare în lot,Grupno pokretanje,Skupno pokretanje,Dávkový beh,Пакетно изпълнение,Dávkový běh,Пакетний запуск,Exécution par lots,Ejecución por lotes
+920,🗂 Batch Run,🗂 Stapellauf,🗂 Esecuzione batch,🗂 Kötegelt futtatás,🗂 Rulare în lot,🗂 Grupno pokretanje,🗂 Skupno pokretanje,🗂 Dávkový beh,🗂 Пакетно изпълнение,🗂 Dávkový běh,🗂 Пакетний запуск,🗂 Exécution par lots,🗂 Ejecución por lotes
+921,📒 Journal of Runs,📒 Laufprotokoll,📒 Registro delle esecuzioni,📒 Futási napló,📒 Jurnalul rulărilor,📒 Dnevnik pokretanja,📒 Dnevnik pokretanja,📒 Denník behov,📒 Дневник на изпълненията,📒 Deník běhů,📒 Журнал запусків,📒 Journal des exécutions,📒 Registro de ejecuciones
+922,Batch file created: {path},Batch-Datei erstellt: {path},File batch creato: {path},Kötegfájl létrehozva: {path},Fișier batch creat: {path},Batch fajl napravljen: {path},Batch datoteka stvorena: {path},Dávkový súbor vytvorený: {path},Batch файлът е създаден: {path},Dávkový soubor vytvořen: {path},Пакетний файл створено: {path},Fichier batch créé : {path},Archivo por lotes creado: {path}
+923,CWatM execution error: {error},Fehler bei der CWatM-Ausführung: {error},Errore nell'esecuzione di CWatM: {error},Hiba a CWatM futtatásakor: {error},Eroare la rularea CWatM: {error},Greška pri izvršavanju CWatM-a: {error},Pogreška pri izvršavanju CWatM-a: {error},Chyba pri spustení CWatM: {error},Грешка при изпълнение на CWatM: {error},Chyba při spuštění CWatM: {error},Помилка виконання CWatM: {error},Erreur d'exécution de CWatM : {error},Error en la ejecución de CWatM: {error}
+924,CWatM execution failed,CWatM-Ausführung fehlgeschlagen,Esecuzione di CWatM non riuscita,A CWatM futtatása sikertelen,Rularea CWatM a eșuat,Izvršavanje CWatM-a nije uspelo,Izvršavanje CWatM-a nije uspjelo,Spustenie CWatM zlyhalo,Изпълнението на CWatM не успя,Spuštění CWatM selhalo,Виконання CWatM не вдалося,L'exécution de CWatM a échoué,La ejecución de CWatM falló
+925,CWatM execution stopped by user,CWatM-Ausführung vom Benutzer gestoppt,Esecuzione di CWatM interrotta dall'utente,A CWatM futtatását a felhasználó leállította,Rularea CWatM a fost oprită de utilizator,Izvršavanje CWatM-a je zaustavio korisnik,Izvršavanje CWatM-a zaustavio je korisnik,Spustenie CWatM zastavil používateľ,Изпълнението на CWatM е спряно от потребителя,Spuštění CWatM zastavil uživatel,Виконання CWatM зупинено користувачем,Exécution de CWatM arrêtée par l'utilisateur,Ejecución de CWatM detenida por el usuario
+926,CWatM success: {success}  last discharge: {discharge},CWatM Erfolg: {success}  letzter Abfluss: {discharge},CWatM successo: {success}  ultima portata: {discharge},CWatM siker: {success}  utolsó lefolyás: {discharge},CWatM succes: {success}  ultimul debit: {discharge},CWatM uspeh: {success}  poslednji protok: {discharge},CWatM uspjeh: {success}  posljednji protok: {discharge},CWatM úspech: {success}  posledný prietok: {discharge},CWatM успех: {success}  последен отток: {discharge},CWatM úspěch: {success}  poslední průtok: {discharge},CWatM успіх: {success}  останній стік: {discharge},CWatM succès : {success}  dernier débit : {discharge},CWatM éxito: {success}  último caudal: {discharge}
+927,"Could not write the batch file:
+{path}
+
+{error}","Die Batch-Datei konnte nicht geschrieben werden:
+{path}
+
+{error}","Impossibile scrivere il file batch:
+{path}
+
+{error}","A kötegfájl nem írható:
+{path}
+
+{error}","Fișierul batch nu a putut fi scris:
+{path}
+
+{error}","Batch fajl nije moguće upisati:
+{path}
+
+{error}","Batch datoteku nije moguće upisati:
+{path}
+
+{error}","Dávkový súbor sa nepodarilo zapísať:
+{path}
+
+{error}","Batch файлът не можа да се запише:
+{path}
+
+{error}","Dávkový soubor se nepodařilo zapsat:
+{path}
+
+{error}","Не вдалося записати пакетний файл:
+{path}
+
+{error}","Impossible d'écrire le fichier batch :
+{path}
+
+{error}","No se pudo escribir el archivo por lotes:
+{path}
+
+{error}"
+928,Error stopping CWatM: {error},Fehler beim Stoppen von CWatM: {error},Errore nell'arresto di CWatM: {error},Hiba a CWatM leállításakor: {error},Eroare la oprirea CWatM: {error},Greška pri zaustavljanju CWatM-a: {error},Pogreška pri zaustavljanju CWatM-a: {error},Chyba pri zastavení CWatM: {error},Грешка при спиране на CWatM: {error},Chyba při zastavení CWatM: {error},Помилка зупинки CWatM: {error},Erreur à l'arrêt de CWatM : {error},Error al detener CWatM: {error}
+929,No settings file information available,Keine Informationen zur Einstellungsdatei verfügbar,Nessuna informazione sul file delle impostazioni disponibile,Nincs elérhető információ a beállításfájlról,Nu sunt disponibile informații despre fișierul de setări,Informacije o fajlu podešavanja nisu dostupne,Informacije o datoteci postavki nisu dostupne,Informácie o súbore nastavení nie sú dostupné,Няма налична информация за файла с настройки,Informace o souboru nastavení nejsou k dispozici,Інформація про файл налаштувань недоступна,Aucune information sur le fichier de paramètres disponible,No hay información del archivo de ajustes disponible
+930,No settings file loaded,Keine Einstellungsdatei geladen,Nessun file delle impostazioni caricato,Nincs betöltött beállításfájl,Niciun fișier de setări încărcat,Nijedan fajl podešavanja nije učitan,Nijedna datoteka postavki nije učitana,Nie je načítaný žiadny súbor nastavení,Няма зареден файл с настройки,Není načten žádný soubor nastavení,Файл налаштувань не завантажено,Aucun fichier de paramètres chargé,Ningún archivo de ajustes cargado
+931,"Saving failed:
+{error}","Speichern fehlgeschlagen:
+{error}","Salvataggio non riuscito:
+{error}","A mentés sikertelen:
+{error}","Salvarea a eșuat:
+{error}","Čuvanje nije uspelo:
+{error}","Spremanje nije uspjelo:
+{error}","Ukladanie zlyhalo:
+{error}","Записът не успя:
+{error}","Uložení selhalo:
+{error}","Збереження не вдалося:
+{error}","Échec de l'enregistrement :
+{error}","Error al guardar:
+{error}"
+932,Settings file: {name} - Starting run,Einstellungsdatei: {name} - Lauf wird gestartet,File delle impostazioni: {name} - avvio dell'esecuzione,Beállításfájl: {name} - futtatás indítása,Fișier de setări: {name} - se pornește rularea,Fajl podešavanja: {name} - pokretanje,Datoteka postavki: {name} - pokretanje,Súbor nastavení: {name} - spúšťa sa beh,Файл с настройки: {name} - стартиране на изпълнение,Soubor nastavení: {name} - spouští se běh,Файл налаштувань: {name} - запуск,Fichier de paramètres : {name} - démarrage de l'exécution,Archivo de ajustes: {name} - iniciando la ejecución
+933,Stopping CWatM execution...,CWatM-Ausführung wird gestoppt...,Arresto dell'esecuzione di CWatM...,A CWatM futtatásának leállítása...,Se oprește rularea CWatM...,Zaustavljanje izvršavanja CWatM-a...,Zaustavljanje izvršavanja CWatM-a...,Zastavuje sa beh CWatM...,Спиране на изпълнението на CWatM...,Zastavuje se běh CWatM...,Зупинка виконання CWatM...,Arrêt de l'exécution de CWatM...,Deteniendo la ejecución de CWatM...
+934,The file was not saved - batch file not created,Die Datei wurde nicht gespeichert - Batch-Datei nicht erstellt,Il file non è stato salvato - file batch non creato,A fájl nem lett mentve - a kötegfájl nem jött létre,Fișierul nu a fost salvat - fișierul batch nu a fost creat,Fajl nije sačuvan - batch fajl nije napravljen,Datoteka nije spremljena - batch datoteka nije stvorena,Súbor nebol uložený - dávkový súbor nebol vytvorený,Файлът не е запазен - batch файлът не е създаден,Soubor nebyl uložen - dávkový soubor nebyl vytvořen,Файл не збережено - пакетний файл не створено,Le fichier n'a pas été enregistré - fichier batch non créé,El archivo no se guardó - archivo por lotes no creado
+935,"The settings file has unsaved changes.
+
+The batch file will run CWatM on the saved version on disk, not what you see.
+
+Save it first and then create the batch file?","Die Einstellungsdatei hat nicht gespeicherte Änderungen.
+
+Die Batch-Datei führt CWatM mit der gespeicherten Version auf der Festplatte aus, nicht mit dem, was Sie sehen.
+
+Zuerst speichern und dann die Batch-Datei erstellen?","Il file delle impostazioni ha modifiche non salvate.
+
+Il file batch eseguirà CWatM sulla versione salvata su disco, non su ciò che vedi.
+
+Salvarlo prima e poi creare il file batch?","A beállításfájlban nem mentett módosítások vannak.
+
+A kötegfájl a lemezen mentett változaton futtatja a CWatM-et, nem azon, amit lát.
+
+Előbb elmenti, majd létrehozza a kötegfájlt?","Fișierul de setări are modificări nesalvate.
+
+Fișierul batch va rula CWatM pe versiunea salvată pe disc, nu pe ce vedeți.
+
+Îl salvați mai întâi și apoi creați fișierul batch?","Fajl podešavanja ima nesačuvane izmene.
+
+Batch fajl pokreće CWatM na sačuvanoj verziji na disku, a ne na onome što vidite.
+
+Prvo ga sačuvati pa napraviti batch fajl?","Datoteka postavki ima nespremljene promjene.
+
+Batch datoteka pokreće CWatM na spremljenoj verziji na disku, a ne na onome što vidite.
+
+Prvo je spremiti pa stvoriti batch datoteku?","Súbor nastavení má neuložené zmeny.
+
+Dávkový súbor spustí CWatM na uloženej verzii na disku, nie na tom, čo vidíte.
+
+Najprv ho uložiť a potom vytvoriť dávkový súbor?","Файлът с настройки има незапазени промени.
+
+Batch файлът ще изпълни CWatM върху запазената версия на диска, а не върху това, което виждате.
+
+Да се запази ли първо и после да се създаде batch файлът?","Soubor nastavení má neuložené změny.
+
+Dávkový soubor spustí CWatM na uložené verzi na disku, ne na tom, co vidíte.
+
+Nejprve uložit a poté vytvořit dávkový soubor?","Файл налаштувань має незбережені зміни.
+
+Пакетний файл запустить CWatM на збереженій версії на диску, а не на тому, що ви бачите.
+
+Спершу зберегти, а потім створити пакетний файл?","Le fichier de paramètres contient des modifications non enregistrées.
+
+Le fichier batch exécutera CWatM sur la version enregistrée sur le disque, pas sur ce que vous voyez.
+
+L'enregistrer d'abord puis créer le fichier batch ?","El archivo de ajustes tiene cambios sin guardar.
+
+El archivo por lotes ejecutará CWatM sobre la versión guardada en el disco, no sobre lo que ve.
+
+¿Guardarlo primero y crear después el archivo por lotes?"
+936,{name}: not started - see the message,{name}: nicht gestartet - siehe Meldung,{name}: non avviato - vedi il messaggio,{name}: nem indult el - lásd az üzenetet,{name}: nepornit - vedeți mesajul,{name}: nije pokrenuto - pogledajte poruku,{name}: nije pokrenuto - pogledajte poruku,{name}: nespustené - pozrite správu,{name}: не е стартирано - вижте съобщението,{name}: nespuštěno - viz zpráva,{name}: не запущено - див. повідомлення,{name} : non démarré - voir le message,{name}: no iniciado - vea el mensaje
+937,"CWatM is currently running with {name}.
+
+Closing this tab will stop that run. Stop it and close the tab?","CWatM läuft gerade mit {name}.
+
+Das Schließen dieses Tabs beendet diesen Lauf. Stoppen und den Tab schließen?","CWatM è in esecuzione con {name}.
+
+Chiudendo questa scheda l'esecuzione si interrompe. Fermarla e chiudere la scheda?","A CWatM jelenleg a(z) {name} fájllal fut.
+
+A lap bezárása leállítja a futtatást. Leállítja és bezárja a lapot?","CWatM rulează acum cu {name}.
+
+Închiderea acestei file oprește rularea. O opriți și închideți fila?","CWatM trenutno radi sa {name}.
+
+Zatvaranjem ove kartice zaustavlja se to pokretanje. Zaustaviti ga i zatvoriti karticu?","CWatM trenutno radi s {name}.
+
+Zatvaranjem ove kartice zaustavlja se to pokretanje. Zaustaviti ga i zatvoriti karticu?","CWatM momentálne beží so súborom {name}.
+
+Zatvorením tejto karty sa beh zastaví. Zastaviť ho a zavrieť kartu?","CWatM в момента работи с {name}.
+
+Затварянето на този раздел ще спре изпълнението. Да се спре ли и да се затвори ли разделът?","CWatM právě běží se souborem {name}.
+
+Zavřením této karty se běh zastaví. Zastavit jej a zavřít kartu?","CWatM зараз працює з {name}.
+
+Закриття цієї вкладки зупинить запуск. Зупинити його й закрити вкладку?","CWatM s'exécute actuellement avec {name}.
+
+Fermer cet onglet arrêtera cette exécution. L'arrêter et fermer l'onglet ?","CWatM se está ejecutando con {name}.
+
+Cerrar esta pestaña detendrá esa ejecución. ¿Detenerla y cerrar la pestaña?"
+938,Compare Tab colouring cleared,Farbmarkierung von „Tab vergleichen“ entfernt,Colorazione di Confronta scheda rimossa,A Lap összehasonlítása színezése törölve,Colorarea Comparare filă a fost ștearsă,Bojenje Uporedi karticu uklonjeno,Bojenje Usporedi karticu uklonjeno,Zafarbenie Porovnať kartu zrušené,Оцветяването на Сравняване на разделите е премахнато,Zvýraznění Porovnat kartu zrušeno,Підсвічування Порівняння вкладок скасовано,Coloration de Comparer l'onglet effacée,Coloreado de Comparar pestaña borrado
+939,Compare Tab needs a second tab to compare with,Tab vergleichen braucht einen zweiten Tab zum Vergleichen,Confronta scheda richiede una seconda scheda con cui confrontare,A Lap összehasonlításához egy második lap kell,Comparare filă necesită o a doua filă cu care să compare,Uporedi karticu zahteva drugu karticu za poređenje,Usporedi karticu zahtijeva drugu karticu za usporedbu,Porovnať kartu vyžaduje druhú kartu na porovnanie,Сравняване на разделите изисква втори раздел за сравнение,Porovnat kartu vyžaduje druhou kartu k porovnání,Порівняння вкладок потребує другої вкладки для порівняння,Comparer l'onglet nécessite un deuxième onglet à comparer,Comparar pestaña necesita una segunda pestaña con la que comparar
+940,Compare Tab: identical to {name},Tab vergleichen: identisch mit {name},Confronta scheda: identica a {name},Lap összehasonlítása: azonos a(z) {name} fájllal,Comparare filă: identic cu {name},Uporedi karticu: identično sa {name},Usporedi karticu: identično s {name},Porovnať kartu: totožné s {name},Сравняване на разделите: идентично с {name},Porovnat kartu: shodné s {name},Порівняння вкладок: ідентично до {name},Comparer l'onglet : identique à {name},Comparar pestaña: idéntica a {name}
+941,Compare Tab: {count} line(s) differ from {name} ({lines} there) - F8 clears the colouring,Tab vergleichen: {count} Zeile(n) unterscheiden sich von {name} ({lines} dort) - F8 entfernt die Färbung,Confronta scheda: {count} riga/righe differiscono da {name} ({lines} lì) - F8 rimuove la colorazione,Lap összehasonlítása: {count} sor eltér a(z) {name} fájltól ({lines} ott) - az F8 törli a színezést,Comparare filă: {count} linie/linii diferă de {name} ({lines} acolo) - F8 șterge colorarea,Uporedi karticu: {count} red(ova) se razlikuje od {name} ({lines} tamo) - F8 uklanja bojenje,Usporedi karticu: {count} redak(a) razlikuje se od {name} ({lines} tamo) - F8 uklanja bojenje,Porovnať kartu: {count} riadok(ov) sa líši od {name} ({lines} tam) - F8 zruší zafarbenie,Сравняване на разделите: {count} ред(а) се различават от {name} ({lines} там) - F8 премахва оцветяването,Porovnat kartu: {count} řádek(ů) se liší od {name} ({lines} tam) - F8 zruší zvýraznění,Порівняння вкладок: {count} рядок(ів) відрізняється від {name} ({lines} там) - F8 скасовує підсвічування,Comparer l'onglet : {count} ligne(s) diffèrent de {name} ({lines} là) - F8 efface la coloration,Comparar pestaña: {count} línea(s) difieren de {name} ({lines} allí) - F8 borra el coloreado
+942,Compare needs a second tab to compare with,Vergleichen braucht einen zweiten Tab zum Vergleichen,Confronta richiede una seconda scheda con cui confrontare,Az összehasonlításhoz egy második lap kell,Compararea necesită o a doua filă cu care să compare,Poređenje zahteva drugu karticu za poređenje,Usporedba zahtijeva drugu karticu za usporedbu,Porovnanie vyžaduje druhú kartu na porovnanie,Сравняването изисква втори раздел за сравнение,Porovnání vyžaduje druhou kartu k porovnání,Порівняння потребує другої вкладки для порівняння,Comparer nécessite un deuxième onglet à comparer,Comparar necesita una segunda pestaña con la que comparar
+943,Configuration content will appear here...,Der Inhalt der Konfiguration erscheint hier...,Il contenuto della configurazione apparirà qui...,A konfiguráció tartalma itt jelenik meg...,Conținutul configurației va apărea aici...,Sadržaj konfiguracije će se pojaviti ovde...,Sadržaj konfiguracije pojavit će se ovdje...,Obsah konfigurácie sa zobrazí tu...,Съдържанието на конфигурацията ще се появи тук...,Obsah konfigurace se zobrazí zde...,Вміст конфігурації з'явиться тут...,Le contenu de la configuration apparaîtra ici...,El contenido de la configuración aparecerá aquí...
+944,"Could not write the copy:
+{path}
+
+{error}","Die Kopie konnte nicht geschrieben werden:
+{path}
+
+{error}","Impossibile scrivere la copia:
+{path}
+
+{error}","A másolat nem írható:
+{path}
+
+{error}","Copia nu a putut fi scrisă:
+{path}
+
+{error}","Kopiju nije moguće upisati:
+{path}
+
+{error}","Kopiju nije moguće upisati:
+{path}
+
+{error}","Kópiu sa nepodarilo zapísať:
+{path}
+
+{error}","Копието не можа да се запише:
+{path}
+
+{error}","Kopii se nepodařilo zapsat:
+{path}
+
+{error}","Не вдалося записати копію:
+{path}
+
+{error}","Impossible d'écrire la copie :
+{path}
+
+{error}","No se pudo escribir la copia:
+{path}
+
+{error}"
+945,Save failed - {name} kept open,Speichern fehlgeschlagen - {name} bleibt geöffnet,Salvataggio non riuscito - {name} resta aperto,A mentés sikertelen - a(z) {name} nyitva marad,Salvarea a eșuat - {name} rămâne deschis,Čuvanje nije uspelo - {name} ostaje otvoren,Spremanje nije uspjelo - {name} ostaje otvoren,Ukladanie zlyhalo - {name} zostáva otvorený,Записът не успя - {name} остава отворен,Uložení selhalo - {name} zůstává otevřen,Збереження не вдалося - {name} залишається відкритим,Échec de l'enregistrement - {name} reste ouvert,Error al guardar: {name} se mantiene abierto
+946,Scrolling {name} {state},Scrollen {name} {state},Scorrimento {name} {state},Görgetés {name} {state},Derulare {name} {state},Skrolovanje {name} {state},Pomicanje {name} {state},Posúvanie {name} {state},Превъртане {name} {state},Posouvání {name} {state},Прокручування {name} {state},Défilement {name} {state},Desplazamiento {name} {state}
+947,Stop CWatM run?,CWatM-Lauf stoppen?,Fermare l'esecuzione di CWatM?,Leállítja a CWatM futtatását?,Opriți rularea CWatM?,Zaustaviti CWatM pokretanje?,Zaustaviti CWatM pokretanje?,Zastaviť beh CWatM?,Да се спре ли изпълнението на CWatM?,Zastavit běh CWatM?,Зупинити запуск CWatM?,Arrêter l'exécution de CWatM ?,¿Detener la ejecución de CWatM?
+948,Tab copied to {name},Tab kopiert nach {name},Scheda copiata in {name},Lap átmásolva ide: {name},Fila a fost copiată în {name},Kartica kopirana u {name},Kartica kopirana u {name},Karta skopírovaná do {name},Разделът е копиран в {name},Karta zkopírována do {name},Вкладку скопійовано в {name},Onglet copié vers {name},Pestaña copiada en {name}
+949,This tab has no settings file yet - save it first.,Dieser Tab hat noch keine Einstellungsdatei - speichern Sie ihn zuerst.,Questa scheda non ha ancora un file delle impostazioni - salvala prima.,Ennek a lapnak még nincs beállításfájlja - előbb mentse el.,Această filă nu are încă un fișier de setări - salvați-o mai întâi.,Ova kartica još nema fajl podešavanja - prvo je sačuvajte.,Ova kartica još nema datoteku postavki - prvo je spremite.,Táto karta ešte nemá súbor nastavení - najprv ju uložte.,Този раздел още няма файл с настройки - първо го запазете.,Tato karta ještě nemá soubor nastavení - nejprve ji uložte.,Ця вкладка ще не має файлу налаштувань - спершу збережіть її.,Cet onglet n'a pas encore de fichier de paramètres - enregistrez-le d'abord.,Esta pestaña aún no tiene archivo de ajustes: guárdela primero.
+950,Unsaved changes,Nicht gespeicherte Änderungen,Modifiche non salvate,Nem mentett módosítások,Modificări nesalvate,Nesačuvane izmene,Nespremljene promjene,Neuložené zmeny,Незапазени промени,Neuložené změny,Незбережені зміни,Modifications non enregistrées,Cambios sin guardar
+951,"{name} has unsaved changes.
+{action} anyway?","{name} hat nicht gespeicherte Änderungen.
+Trotzdem {action}?","{name} ha modifiche non salvate.
+{action} comunque?","A(z) {name} fájlban nem mentett módosítások vannak.
+Mégis {action}?","{name} are modificări nesalvate.
+{action} oricum?","{name} ima nesačuvane izmene.
+Ipak {action}?","{name} ima nespremljene promjene.
+Ipak {action}?","{name} má neuložené zmeny.
+Aj tak {action}?","{name} има незапазени промени.
+{action} въпреки това?","{name} má neuložené změny.
+Přesto {action}?","{name} має незбережені зміни.
+Усе одно {action}?","{name} contient des modifications non enregistrées.
+{action} quand même ?","{name} tiene cambios sin guardar.
+¿{action} de todos modos?"
+952,{name} is already open in another tab,{name} ist bereits in einem anderen Tab geöffnet,{name} è già aperto in un'altra scheda,A(z) {name} már meg van nyitva egy másik lapon,{name} este deja deschis într-o altă filă,{name} je već otvoren u drugoj kartici,{name} je već otvoren u drugoj kartici,{name} je už otvorený v inej karte,{name} вече е отворен в друг раздел,{name} je již otevřen v jiné kartě,{name} уже відкрито в іншій вкладці,{name} est déjà ouvert dans un autre onglet,{name} ya está abierto en otra pestaña
+953,"{name} is already open in another tab.
+
+{hint}","{name} ist bereits in einem anderen Tab geöffnet.
+
+{hint}","{name} è già aperto in un'altra scheda.
+
+{hint}","A(z) {name} már meg van nyitva egy másik lapon.
+
+{hint}","{name} este deja deschis într-o altă filă.
+
+{hint}","{name} je već otvoren u drugoj kartici.
+
+{hint}","{name} je već otvoren u drugoj kartici.
+
+{hint}","{name} je už otvorený v inej karte.
+
+{hint}","{name} вече е отворен в друг раздел.
+
+{hint}","{name} je již otevřen v jiné kartě.
+
+{hint}","{name} уже відкрито в іншій вкладці.
+
+{hint}","{name} est déjà ouvert dans un autre onglet.
+
+{hint}","{name} ya está abierto en otra pestaña.
+
+{hint}"
+954,{name} settings file,Einstellungsdatei {name},File delle impostazioni {name},{name} beállításfájl,Fișier de setări {name},Fajl podešavanja {name},Datoteka postavki {name},Súbor nastavení {name},Файл с настройки {name},Soubor nastavení {name},Файл налаштувань {name},Fichier de paramètres {name},Archivo de ajustes {name}
+955,'{name}' is already an override column.,„{name}“ ist bereits eine Überschreibungsspalte.,'{name}' è già una colonna di override.,A(z) „{name}” már felülbíráló oszlop.,„{name}” este deja o coloană de suprascriere.,„{name}“ je već kolona za prepisivanje.,„{name}“ je već stupac za nadjačavanje.,„{name}“ je už stĺpec prepísania.,„{name}“ вече е колона за презаписване.,„{name}“ je již sloupec přepsání.,«{name}» уже є стовпцем перевизначення.,« {name} » est déjà une colonne de remplacement.,«{name}» ya es una columna de sobrescritura.
+956,Base: {name}  ·  each row → a temporary .ini run in its own process,Basis: {name}  ·  jede Zeile → ein temporärer .ini-Lauf in einem eigenen Prozess,Base: {name}  ·  ogni riga → un'esecuzione .ini temporanea in un processo separato,Alap: {name}  ·  minden sor → egy ideiglenes .ini futás saját folyamatban,Bază: {name}  ·  fiecare rând → o rulare .ini temporară în propriul proces,Osnova: {name}  ·  svaki red → privremeno .ini pokretanje u sopstvenom procesu,Osnova: {name}  ·  svaki redak → privremeno .ini pokretanje u vlastitom procesu,Základ: {name}  ·  každý riadok → dočasný beh .ini vo vlastnom procese,Основа: {name}  ·  всеки ред → временно .ini изпълнение в собствен процес,Základ: {name}  ·  každý řádek → dočasný běh .ini ve vlastním procesu,Основа: {name}  ·  кожен рядок → тимчасовий запуск .ini у власному процесі,Base : {name}  ·  chaque ligne → une exécution .ini temporaire dans son propre processus,Base: {name}  ·  cada fila → una ejecución .ini temporal en su propio proceso
+957,"Could not build this scenario:
+{error}","Dieses Szenario konnte nicht erstellt werden:
+{error}","Impossibile creare questo scenario:
+{error}","Ez a forgatókönyv nem építhető fel:
+{error}","Acest scenariu nu a putut fi construit:
+{error}","Ovaj scenario nije moguće napraviti:
+{error}","Ovaj scenarij nije moguće izraditi:
+{error}","Tento scenár sa nepodarilo vytvoriť:
+{error}","Този сценарий не можа да се изгради:
+{error}","Tento scénář se nepodařilo vytvořit:
+{error}","Не вдалося побудувати цей сценарій:
+{error}","Impossible de construire ce scénario :
+{error}","No se pudo construir este escenario:
+{error}"
+958,"Could not open the comparison:
+{error}","Der Vergleich konnte nicht geöffnet werden:
+{error}","Impossibile aprire il confronto:
+{error}","Az összehasonlítás nem nyitható meg:
+{error}","Comparația nu a putut fi deschisă:
+{error}","Poređenje nije moguće otvoriti:
+{error}","Usporedbu nije moguće otvoriti:
+{error}","Porovnanie sa nepodarilo otvoriť:
+{error}","Сравнението не можа да се отвори:
+{error}","Porovnání se nepodařilo otevřít:
+{error}","Не вдалося відкрити порівняння:
+{error}","Impossible d'ouvrir la comparaison :
+{error}","No se pudo abrir la comparación:
+{error}"
+959,"Could not open:
+{error}","Konnte nicht geöffnet werden:
+{error}","Impossibile aprire:
+{error}","Nem nyitható meg:
+{error}","Nu s-a putut deschide:
+{error}","Nije moguće otvoriti:
+{error}","Nije moguće otvoriti:
+{error}","Nepodarilo sa otvoriť:
+{error}","Не можа да се отвори:
+{error}","Nepodařilo se otevřít:
+{error}","Не вдалося відкрити:
+{error}","Impossible d'ouvrir :
+{error}","No se pudo abrir:
+{error}"
+960,"Could not read:
+{error}","Konnte nicht gelesen werden:
+{error}","Impossibile leggere:
+{error}","Nem olvasható:
+{error}","Nu s-a putut citi:
+{error}","Nije moguće pročitati:
+{error}","Nije moguće pročitati:
+{error}","Nepodarilo sa prečítať:
+{error}","Не можа да се прочете:
+{error}","Nepodařilo se přečíst:
+{error}","Не вдалося прочитати:
+{error}","Impossible de lire :
+{error}","No se pudo leer:
+{error}"
+961,"Could not write:
+{error}","Konnte nicht geschrieben werden:
+{error}","Impossibile scrivere:
+{error}","Nem írható:
+{error}","Nu s-a putut scrie:
+{error}","Nije moguće upisati:
+{error}","Nije moguće upisati:
+{error}","Nepodarilo sa zapísať:
+{error}","Не можа да се запише:
+{error}","Nepodařilo se zapsat:
+{error}","Не вдалося записати:
+{error}","Impossible d'écrire :
+{error}","No se pudo escribir:
+{error}"
+962,"Enter at least one line like  SnowMeltCoef: 3.5, 4.0, 4.5","Geben Sie mindestens eine Zeile wie  SnowMeltCoef: 3.5, 4.0, 4.5  ein","Inserisci almeno una riga come  SnowMeltCoef: 3.5, 4.0, 4.5","Adjon meg legalább egy sort, például  SnowMeltCoef: 3.5, 4.0, 4.5","Introduceți cel puțin o linie precum  SnowMeltCoef: 3.5, 4.0, 4.5","Unesite najmanje jedan red poput  SnowMeltCoef: 3.5, 4.0, 4.5","Unesite barem jedan redak poput  SnowMeltCoef: 3.5, 4.0, 4.5","Zadajte aspoň jeden riadok ako  SnowMeltCoef: 3.5, 4.0, 4.5","Въведете поне един ред като  SnowMeltCoef: 3.5, 4.0, 4.5","Zadejte alespoň jeden řádek jako  SnowMeltCoef: 3.5, 4.0, 4.5","Введіть принаймні один рядок на кшталт  SnowMeltCoef: 3.5, 4.0, 4.5","Saisissez au moins une ligne comme  SnowMeltCoef: 3.5, 4.0, 4.5","Introduzca al menos una línea como  SnowMeltCoef: 3.5, 4.0, 4.5"
+963,Export scenarios,Szenarien exportieren,Esporta scenari,Forgatókönyvek exportálása,Exportă scenariile,Izvezi scenarije,Izvezi scenarije,Exportovať scenáre,Експортиране на сценарии,Exportovat scénáře,Експортувати сценарії,Exporter les scénarios,Exportar escenarios
+964,Exported {count} scenarios → {path},{count} Szenarien exportiert → {path},{count} scenari esportati → {path},{count} forgatókönyv exportálva → {path},{count} scenarii exportate → {path},{count} scenarija izvezeno → {path},{count} scenarija izvezeno → {path},{count} scenárov exportovaných → {path},{count} сценария са експортирани → {path},{count} scénářů exportováno → {path},{count} сценаріїв експортовано → {path},{count} scénarios exportés → {path},{count} escenarios exportados → {path}
+965,Import scenarios,Szenarien importieren,Importa scenari,Forgatókönyvek importálása,Importă scenariile,Uvezi scenarije,Uvezi scenarije,Importovať scenáre,Импортиране на сценарии,Importovat scénáře,Імпортувати сценарії,Importer les scénarios,Importar escenarios
+966,Load a settings file first - it is the base for the batch scenarios.,Laden Sie zuerst eine Einstellungsdatei - sie ist die Basis für die Stapel-Szenarien.,Carica prima un file delle impostazioni - è la base per gli scenari batch.,Először töltsön be egy beállításfájlt - ez az alapja a kötegelt forgatókönyveknek.,Încărcați mai întâi un fișier de setări - este baza scenariilor batch.,Prvo učitajte fajl podešavanja - on je osnova za batch scenarije.,Prvo učitajte datoteku postavki - ona je osnova za batch scenarije.,Najprv načítajte súbor nastavení - je základom dávkových scenárov.,Първо заредете файл с настройки - той е основата за batch сценариите.,Nejprve načtěte soubor nastavení - je základem dávkových scénářů.,Спершу завантажте файл налаштувань - він є основою для пакетних сценаріїв.,Chargez d'abord un fichier de paramètres - c'est la base des scénarios batch.,Cargue primero un archivo de ajustes: es la base de los escenarios por lotes.
+967,Log — {name},Protokoll — {name},Registro — {name},Napló — {name},Jurnal — {name},Dnevnik — {name},Dnevnik — {name},Záznam — {name},Дневник — {name},Záznam — {name},Журнал — {name},Journal — {name},Registro — {name}
+968,"No result .csv was found in two or more scenario output folders yet.
+
+Run the batch first - and note that only time series (.csv) can be overlaid, not maps (.nc).","In zwei oder mehr Ausgabeordnern der Szenarien wurde noch keine Ergebnis-.csv gefunden.
+
+Führen Sie zuerst den Stapel aus - und beachten Sie, dass nur Zeitreihen (.csv) überlagert werden können, keine Karten (.nc).","Non è ancora stato trovato alcun .csv di risultato in due o più cartelle di output degli scenari.
+
+Esegui prima il batch - e nota che si possono sovrapporre solo serie temporali (.csv), non mappe (.nc).","Még nem található eredmény .csv két vagy több forgatókönyv kimeneti mappájában.
+
+Előbb futtassa a köteget - és vegye figyelembe, hogy csak idősorok (.csv) fedhetők át, térképek (.nc) nem.","Încă nu s-a găsit niciun .csv cu rezultate în două sau mai multe foldere de ieșire ale scenariilor.
+
+Rulați mai întâi batch-ul - și rețineți că doar seriile temporale (.csv) pot fi suprapuse, nu hărțile (.nc).","Još nije pronađen nijedan rezultat .csv u dva ili više izlaznih foldera scenarija.
+
+Prvo pokrenite batch - i imajte na umu da se mogu preklapati samo vremenske serije (.csv), ne mape (.nc).","Još nije pronađen nijedan rezultat .csv u dvije ili više izlaznih mapa scenarija.
+
+Prvo pokrenite batch - i imajte na umu da se mogu preklapati samo vremenski nizovi (.csv), ne karte (.nc).","V dvoch alebo viacerých výstupných priečinkoch scenárov sa zatiaľ nenašiel výsledok .csv.
+
+Najprv spustite dávku - a pamätajte, že sa dajú prekrývať iba časové rady (.csv), nie mapy (.nc).","Все още не е намерен .csv с резултати в две или повече изходни папки на сценарии.
+
+Първо стартирайте batch - и имайте предвид, че могат да се наслагват само времеви редове (.csv), не карти (.nc).","Ve dvou nebo více výstupních složkách scénářů dosud nebyl nalezen výsledek .csv.
+
+Nejprve spusťte dávku - a pamatujte, že lze překrývat jen časové řady (.csv), ne mapy (.nc).","У двох чи більше вихідних теках сценаріїв ще не знайдено результату .csv.
+
+Спершу запустіть пакет - і зважте, що накладати можна лише часові ряди (.csv), а не карти (.nc).","Aucun .csv de résultat n'a encore été trouvé dans au moins deux dossiers de sortie de scénarios.
+
+Lancez d'abord le batch - et notez que seules les séries temporelles (.csv) peuvent être superposées, pas les cartes (.nc).","Aún no se encontró ningún .csv de resultados en dos o más carpetas de salida de escenarios.
+
+Ejecute primero el lote; tenga en cuenta que solo se pueden superponer series temporales (.csv), no mapas (.nc)."
+969,"One key per line — <key>: <values>
+values = a list (3.5, 4.0, 4.5) or a range min:max:step (3.5:4.5:0.5).
+Several keys make the full grid (every combination).","Ein Schlüssel pro Zeile — <Schlüssel>: <Werte>
+Werte = eine Liste (3.5, 4.0, 4.5) oder ein Bereich min:max:Schritt (3.5:4.5:0.5).
+Mehrere Schlüssel ergeben das vollständige Raster (jede Kombination).","Una chiave per riga — <chiave>: <valori>
+valori = un elenco (3.5, 4.0, 4.5) o un intervallo min:max:passo (3.5:4.5:0.5).
+Più chiavi formano la griglia completa (ogni combinazione).","Soronként egy kulcs — <kulcs>: <értékek>
+értékek = lista (3.5, 4.0, 4.5) vagy tartomány min:max:lépés (3.5:4.5:0.5).
+Több kulcs a teljes rácsot adja (minden kombináció).","O cheie pe linie — <cheie>: <valori>
+valori = o listă (3.5, 4.0, 4.5) sau un interval min:max:pas (3.5:4.5:0.5).
+Mai multe chei dau grila completă (fiecare combinație).","Jedan ključ po redu — <ključ>: <vrednosti>
+vrednosti = lista (3.5, 4.0, 4.5) ili opseg min:max:korak (3.5:4.5:0.5).
+Više ključeva daje punu mrežu (svaka kombinacija).","Jedan ključ po retku — <ključ>: <vrijednosti>
+vrijednosti = popis (3.5, 4.0, 4.5) ili raspon min:max:korak (3.5:4.5:0.5).
+Više ključeva daje punu mrežu (svaka kombinacija).","Jeden kľúč na riadok — <kľúč>: <hodnoty>
+hodnoty = zoznam (3.5, 4.0, 4.5) alebo rozsah min:max:krok (3.5:4.5:0.5).
+Viac kľúčov tvorí úplnú mriežku (každá kombinácia).","Един ключ на ред — <ключ>: <стойности>
+стойности = списък (3.5, 4.0, 4.5) или диапазон min:max:стъпка (3.5:4.5:0.5).
+Няколко ключа дават пълната мрежа (всяка комбинация).","Jeden klíč na řádek — <klíč>: <hodnoty>
+hodnoty = seznam (3.5, 4.0, 4.5) nebo rozsah min:max:krok (3.5:4.5:0.5).
+Více klíčů tvoří úplnou mřížku (každá kombinace).","Один ключ на рядок — <ключ>: <значення>
+значення = список (3.5, 4.0, 4.5) або діапазон min:max:крок (3.5:4.5:0.5).
+Кілька ключів дають повну сітку (кожна комбінація).","Une clé par ligne — <clé> : <valeurs>
+valeurs = une liste (3.5, 4.0, 4.5) ou une plage min:max:pas (3.5:4.5:0.5).
+Plusieurs clés forment la grille complète (chaque combinaison).","Una clave por línea — <clave>: <valores>
+valores = una lista (3.5, 4.0, 4.5) o un rango mín:máx:paso (3.5:4.5:0.5).
+Varias claves forman la cuadrícula completa (cada combinación)."
+970,Parallel runs,Parallele Läufe,Esecuzioni parallele,Párhuzamos futások,Rulări paralele,Paralelna pokretanja,Paralelna pokretanja,Paralelné behy,Паралелни изпълнения,Paralelní běhy,Паралельні запуски,Exécutions parallèles,Ejecuciones en paralelo
+971,Parameter sweep,Parameter-Variation,Variazione dei parametri,Paraméterpásztázás,Baleiere de parametri,Variranje parametara,Variranje parametara,Prehľadávanie parametrov,Прегледване на параметри,Průchod parametrů,Перебір параметрів,Balayage de paramètres,Barrido de parámetros
+972,"Put the cursor on a 'key = value' line in the settings editor, then press Add key column.",Setzen Sie den Cursor im Einstellungs-Editor auf eine Zeile „Schlüssel = Wert“ und drücken Sie dann Schlüsselspalte hinzufügen.,"Metti il cursore su una riga 'chiave = valore' nell'editor delle impostazioni, poi premi Aggiungi colonna chiave.","Tegye a kurzort egy „kulcs = érték” sorra a beállításszerkesztőben, majd nyomja meg a Kulcsoszlop hozzáadása gombot.","Puneți cursorul pe o linie „cheie = valoare” în editorul de setări, apoi apăsați Adăugare coloană cheie.","Postavite kursor na red „ključ = vrednost“ u uređivaču podešavanja, zatim pritisnite Dodaj kolonu ključa.","Postavite kursor na redak „ključ = vrijednost“ u uređivaču postavki, zatim pritisnite Dodaj stupac ključa.",Umiestnite kurzor na riadok „kľúč = hodnota“ v editore nastavení a potom stlačte Pridať stĺpec kľúča.,"Поставете курсора на ред „ключ = стойност“ в редактора на настройки, после натиснете Добавяне на колона с ключ.",Umístěte kurzor na řádek „klíč = hodnota“ v editoru nastavení a poté stiskněte Přidat sloupec klíče.,"Поставте курсор на рядок «ключ = значення» в редакторі налаштувань, потім натисніть Додати стовпець ключа.","Placez le curseur sur une ligne « clé = valeur » dans l'éditeur de paramètres, puis appuyez sur Ajouter une colonne de clé.",Ponga el cursor en una línea «clave = valor» del editor de ajustes y pulse Añadir columna de clave.
+973,Show settings,Einstellungen anzeigen,Mostra impostazioni,Beállítások megjelenítése,Afișează setările,Prikaži podešavanja,Prikaži postavke,Zobraziť nastavenia,Показване на настройките,Zobrazit nastavení,Показати налаштування,Afficher les paramètres,Mostrar ajustes
+974,"The file needs a header row (Scenario, PathOut, <keys>…) and at least one scenario.","Die Datei braucht eine Kopfzeile (Scenario, PathOut, <Schlüssel>…) und mindestens ein Szenario.","Il file richiede una riga di intestazione (Scenario, PathOut, <chiavi>…) e almeno uno scenario.","A fájlnak fejlécsor kell (Scenario, PathOut, <kulcsok>…) és legalább egy forgatókönyv.","Fișierul necesită un rând de antet (Scenario, PathOut, <chei>…) și cel puțin un scenariu.","Fajl zahteva red zaglavlja (Scenario, PathOut, <ključevi>…) i najmanje jedan scenario.","Datoteka zahtijeva redak zaglavlja (Scenario, PathOut, <ključevi>…) i barem jedan scenarij.","Súbor vyžaduje riadok hlavičky (Scenario, PathOut, <kľúče>…) a aspoň jeden scenár.","Файлът изисква заглавен ред (Scenario, PathOut, <ключове>…) и поне един сценарий.","Soubor vyžaduje řádek záhlaví (Scenario, PathOut, <klíče>…) a alespoň jeden scénář.","Файл потребує рядка заголовка (Scenario, PathOut, <ключі>…) і принаймні одного сценарію.","Le fichier nécessite une ligne d'en-tête (Scenario, PathOut, <clés>…) et au moins un scénario.","El archivo necesita una fila de encabezado (Scenario, PathOut, <claves>…) y al menos un escenario."
+975,"The header must contain a 'Scenario' and a 'PathOut' column.
+
+Found: {columns}","Die Kopfzeile muss eine Spalte „Scenario“ und eine Spalte „PathOut“ enthalten.
+
+Gefunden: {columns}","L'intestazione deve contenere una colonna 'Scenario' e una 'PathOut'.
+
+Trovato: {columns}","A fejlécnek tartalmaznia kell egy „Scenario” és egy „PathOut” oszlopot.
+
+Talált: {columns}","Antetul trebuie să conțină o coloană „Scenario” și una „PathOut”.
+
+Găsit: {columns}","Zaglavlje mora sadržati kolone „Scenario“ i „PathOut“.
+
+Pronađeno: {columns}","Zaglavlje mora sadržavati stupce „Scenario“ i „PathOut“.
+
+Pronađeno: {columns}","Hlavička musí obsahovať stĺpce „Scenario“ a „PathOut“.
+
+Nájdené: {columns}","Заглавният ред трябва да съдържа колони „Scenario“ и „PathOut“.
+
+Намерено: {columns}","Záhlaví musí obsahovat sloupce „Scenario“ a „PathOut“.
+
+Nalezeno: {columns}","Заголовок має містити стовпці «Scenario» і «PathOut».
+
+Знайдено: {columns}","L'en-tête doit contenir une colonne « Scenario » et une colonne « PathOut ».
+
+Trouvé : {columns}","El encabezado debe contener una columna «Scenario» y una «PathOut».
+
+Encontrado: {columns}"
+976,This creates {count} scenarios. Continue?,Dies erstellt {count} Szenarien. Fortfahren?,Questo crea {count} scenari. Continuare?,Ez {count} forgatókönyvet hoz létre. Folytatja?,Aceasta creează {count} scenarii. Continuați?,Ovo pravi {count} scenarija. Nastaviti?,Ovo stvara {count} scenarija. Nastaviti?,Týmto sa vytvorí {count} scenárov. Pokračovať?,Това създава {count} сценария. Продължавате ли?,Tím se vytvoří {count} scénářů. Pokračovat?,Це створює {count} сценаріїв. Продовжити?,Cela crée {count} scénarios. Continuer ?,Esto crea {count} escenarios. ¿Continuar?
+977,"This scenario has no output folder (yet):
+{path}","Dieses Szenario hat (noch) keinen Ausgabeordner:
+{path}","Questo scenario non ha (ancora) una cartella di output:
+{path}","Ennek a forgatókönyvnek (még) nincs kimeneti mappája:
+{path}","Acest scenariu nu are (încă) un folder de ieșire:
+{path}","Ovaj scenario (još) nema izlazni folder:
+{path}","Ovaj scenarij (još) nema izlaznu mapu:
+{path}","Tento scenár (zatiaľ) nemá výstupný priečinok:
+{path}","Този сценарий (още) няма изходна папка:
+{path}","Tento scénář (zatím) nemá výstupní složku:
+{path}","Цей сценарій (ще) не має вихідної теки:
+{path}","Ce scénario n'a pas (encore) de dossier de sortie :
+{path}","Este escenario (aún) no tiene carpeta de salida:
+{path}"
+978,"A data check is still running.
+
+Wait for it to finish?","Eine Datenprüfung läuft noch.
+
+Auf das Ende warten?","Un controllo dei dati è ancora in corso.
+
+Attendere che finisca?","Még fut egy adatellenőrzés.
+
+Megvárja a végét?","O verificare a datelor încă rulează.
+
+Așteptați să se termine?","Provera podataka je još u toku.
+
+Sačekati da se završi?","Provjera podataka još traje.
+
+Sačekati da završi?","Kontrola údajov ešte beží.
+
+Počkať, kým skončí?","Проверката на данни още се изпълнява.
+
+Да се изчака ли да приключи?","Kontrola dat stále běží.
+
+Počkat, až skončí?","Перевірка даних ще виконується.
+
+Почекати завершення?","Une vérification des données est encore en cours.
+
+Attendre qu'elle se termine ?","Una comprobación de datos sigue en curso.
+
+¿Esperar a que termine?"
+979,CWatM's check output appears here,Die Prüfausgabe von CWatM erscheint hier,L'output di controllo di CWatM appare qui,A CWatM ellenőrzési kimenete itt jelenik meg,Ieșirea de verificare a CWatM apare aici,Izlaz provere CWatM-a pojavljuje se ovde,Izlaz provjere CWatM-a pojavljuje se ovdje,Výstup kontroly CWatM sa zobrazí tu,Изходът от проверката на CWatM се показва тук,Výstup kontroly CWatM se zobrazí zde,Вивід перевірки CWatM з'являється тут,La sortie de vérification de CWatM apparaît ici,La salida de comprobación de CWatM aparece aquí
+980,"Check Data works only with a MaskMap map file, not with coordinates.
+
+Change MaskMap to a mask raster and try again.","Daten prüfen funktioniert nur mit einer MaskMap-Kartendatei, nicht mit Koordinaten.
+
+Ändern Sie MaskMap auf ein Masken-Raster und versuchen Sie es erneut.","Controlla dati funziona solo con un file mappa MaskMap, non con coordinate.
+
+Cambia MaskMap con un raster maschera e riprova.","Az Adatok ellenőrzése csak MaskMap térképfájllal működik, koordinátákkal nem.
+
+Változtassa a MaskMap-et maszk rasztertérképre, és próbálja újra.","Verificare date funcționează doar cu un fișier hartă MaskMap, nu cu coordonate.
+
+Schimbați MaskMap într-un raster mască și încercați din nou.","Proveri podatke radi samo sa MaskMap fajlom mape, ne sa koordinatama.
+
+Promenite MaskMap u raster masku i pokušajte ponovo.","Provjeri podatke radi samo s MaskMap datotekom karte, ne s koordinatama.
+
+Promijenite MaskMap u raster masku i pokušajte ponovo.","Kontrola údajov funguje iba so súborom mapy MaskMap, nie so súradnicami.
+
+Zmeňte MaskMap na rastrovú masku a skúste to znova.","Проверка на данни работи само с карта-файл MaskMap, не с координати.
+
+Променете MaskMap на растерна маска и опитайте отново.","Kontrola dat funguje jen se souborem mapy MaskMap, ne se souřadnicemi.
+
+Změňte MaskMap na rastrovou masku a zkuste to znovu.","Перевірка даних працює лише з файлом карти MaskMap, а не з координатами.
+
+Змініть MaskMap на растрову маску й спробуйте знову.","Vérifier les données ne fonctionne qu'avec un fichier carte MaskMap, pas avec des coordonnées.
+
+Changez MaskMap en un raster de masque et réessayez.","Comprobar datos solo funciona con un archivo de mapa MaskMap, no con coordenadas.
+
+Cambie MaskMap por un ráster de máscara e inténtelo de nuevo."
+981,Check Results Table,Prüfergebnis-Tabelle,Tabella dei risultati del controllo,Ellenőrzési eredménytáblázat,Tabelul rezultatelor verificării,Tabela rezultata provere,Tablica rezultata provjere,Tabuľka výsledkov kontroly,Таблица с резултатите от проверката,Tabulka výsledků kontroly,Таблиця результатів перевірки,Tableau des résultats de la vérification,Tabla de resultados de la comprobación
+982,"Could not write the file:
+{error}","Die Datei konnte nicht geschrieben werden:
+{error}","Impossibile scrivere il file:
+{error}","A fájl nem írható:
+{error}","Fișierul nu a putut fi scris:
+{error}","Fajl nije moguće upisati:
+{error}","Datoteku nije moguće upisati:
+{error}","Súbor sa nepodarilo zapísať:
+{error}","Файлът не можа да се запише:
+{error}","Soubor se nepodařilo zapsat:
+{error}","Не вдалося записати файл:
+{error}","Impossible d'écrire le fichier :
+{error}","No se pudo escribir el archivo:
+{error}"
+983,Filter rows…,Zeilen filtern…,Filtra righe…,Sorok szűrése…,Filtrează rândurile…,Filtriraj redove…,Filtriraj retke…,Filtrovať riadky…,Филтриране на редове…,Filtrovat řádky…,Фільтр рядків…,Filtrer les lignes…,Filtrar filas…
+984,"It can also be used to check against an existing output
+output must be a discharge... netcdf file
+","Es kann auch zum Prüfen gegen eine vorhandene Ausgabe verwendet werden
+Die Ausgabe muss eine Abfluss-NetCDF-Datei sein
+","Può essere usato anche per controllare rispetto a un output esistente
+l'output deve essere un file netcdf di portata...
+","Meglévő kimenettel szembeni ellenőrzésre is használható
+a kimenetnek lefolyás... netcdf fájlnak kell lennie
+","Poate fi folosit și pentru a verifica în raport cu o ieșire existentă
+ieșirea trebuie să fie un fișier netcdf de debit...
+","Može se koristiti i za proveru u odnosu na postojeći izlaz
+izlaz mora biti netcdf fajl protoka...
+","Može se koristiti i za provjeru u odnosu na postojeći izlaz
+izlaz mora biti netcdf datoteka protoka...
+","Dá sa použiť aj na kontrolu voči existujúcemu výstupu
+výstup musí byť súbor netcdf prietoku...
+","Може да се използва и за проверка спрямо съществуващ изход
+изходът трябва да е netcdf файл за отток...
+","Lze použít i ke kontrole proti existujícímu výstupu
+výstup musí být soubor netcdf průtoku...
+","Його також можна використати для перевірки наявного виводу
+вивід має бути файлом netcdf стоку...
+","Peut aussi servir à vérifier une sortie existante
+la sortie doit être un fichier netcdf de débit...
+","También sirve para comprobar frente a una salida existente
+la salida debe ser un archivo netcdf de caudal...
+"
+985,No file selected,Keine Datei ausgewählt,Nessun file selezionato,Nincs kiválasztott fájl,Niciun fișier selectat,Nijedan fajl nije izabran,Nijedna datoteka nije odabrana,Nie je vybraný žiadny súbor,Няма избран файл,Není vybrán žádný soubor,Файл не вибрано,Aucun fichier sélectionné,Ningún archivo seleccionado
+986,"No settings file is loaded.
+Load one first.","Es ist keine Einstellungsdatei geladen.
+Laden Sie zuerst eine.","Nessun file delle impostazioni caricato.
+Caricane prima uno.","Nincs betöltött beállításfájl.
+Előbb töltsön be egyet.","Niciun fișier de setări încărcat.
+Încărcați mai întâi unul.","Nijedan fajl podešavanja nije učitan.
+Prvo učitajte jedan.","Nijedna datoteka postavki nije učitana.
+Prvo učitajte jednu.","Nie je načítaný žiadny súbor nastavení.
+Najprv načítajte jeden.","Няма зареден файл с настройки.
+Първо заредете такъв.","Není načten žádný soubor nastavení.
+Nejprve načtěte jeden.","Файл налаштувань не завантажено.
+Спершу завантажте його.","Aucun fichier de paramètres n'est chargé.
+Chargez-en d'abord un.","No hay ningún archivo de ajustes cargado.
+Cargue uno primero."
+987,Restore settings,Einstellungen wiederherstellen,Ripristina impostazioni,Beállítások visszaállítása,Restaurare setări,Vrati podešavanja,Vrati postavke,Obnoviť nastavenia,Възстановяване на настройките,Obnovit nastavení,Відновити налаштування,Restaurer les paramètres,Restaurar ajustes
+988,Select a discharge NetCDF file first.,Wählen Sie zuerst eine Abfluss-NetCDF-Datei aus.,Seleziona prima un file NetCDF di portata.,Először válasszon egy lefolyás NetCDF fájlt.,Selectați mai întâi un fișier NetCDF de debit.,Prvo izaberite NetCDF fajl protoka.,Prvo odaberite NetCDF datoteku protoka.,Najprv vyberte súbor NetCDF prietoku.,Първо изберете NetCDF файл за отток.,Nejprve vyberte soubor NetCDF průtoku.,Спершу виберіть файл NetCDF стоку.,Sélectionnez d'abord un fichier NetCDF de débit.,Seleccione primero un archivo NetCDF de caudal.
+989,"The settings file has unsaved changes.
+
+CWatM reads the file from disk, so the check would use the saved version, not what you see.
+
+Save it first and then check?","Die Einstellungsdatei hat nicht gespeicherte Änderungen.
+
+CWatM liest die Datei von der Festplatte, daher würde die Prüfung die gespeicherte Version verwenden, nicht das, was Sie sehen.
+
+Zuerst speichern und dann prüfen?","Il file delle impostazioni ha modifiche non salvate.
+
+CWatM legge il file dal disco, quindi il controllo userebbe la versione salvata, non ciò che vedi.
+
+Salvarlo prima e poi controllare?","A beállításfájlban nem mentett módosítások vannak.
+
+A CWatM a lemezről olvassa a fájlt, így az ellenőrzés a mentett változatot használná, nem azt, amit lát.
+
+Előbb elmenti, majd ellenőrzi?","Fișierul de setări are modificări nesalvate.
+
+CWatM citește fișierul de pe disc, deci verificarea ar folosi versiunea salvată, nu ce vedeți.
+
+Îl salvați mai întâi și apoi verificați?","Fajl podešavanja ima nesačuvane izmene.
+
+CWatM čita fajl sa diska, pa bi provera koristila sačuvanu verziju, a ne ono što vidite.
+
+Prvo ga sačuvati pa proveriti?","Datoteka postavki ima nespremljene promjene.
+
+CWatM čita datoteku s diska, pa bi provjera koristila spremljenu verziju, a ne ono što vidite.
+
+Prvo je spremiti pa provjeriti?","Súbor nastavení má neuložené zmeny.
+
+CWatM číta súbor z disku, takže kontrola by použila uloženú verziu, nie to, čo vidíte.
+
+Najprv ho uložiť a potom skontrolovať?","Файлът с настройки има незапазени промени.
+
+CWatM чете файла от диска, така че проверката би използвала запазената версия, а не това, което виждате.
+
+Да се запази ли първо и после да се провери ли?","Soubor nastavení má neuložené změny.
+
+CWatM čte soubor z disku, takže kontrola by použila uloženou verzi, ne to, co vidíte.
+
+Nejprve uložit a poté zkontrolovat?","Файл налаштувань має незбережені зміни.
+
+CWatM читає файл із диска, тож перевірка використає збережену версію, а не те, що ви бачите.
+
+Спершу зберегти, а потім перевірити?","Le fichier de paramètres contient des modifications non enregistrées.
+
+CWatM lit le fichier depuis le disque, la vérification utiliserait donc la version enregistrée, pas ce que vous voyez.
+
+L'enregistrer d'abord puis vérifier ?","El archivo de ajustes tiene cambios sin guardar.
+
+CWatM lee el archivo del disco, así que la comprobación usaría la versión guardada, no lo que ve.
+
+¿Guardarlo primero y comprobar después?"
+990,checking… {minutes}:{seconds} elapsed  (the window stays usable),Prüfung läuft… {minutes}:{seconds} vergangen  (das Fenster bleibt bedienbar),controllo in corso… {minutes}:{seconds} trascorsi  (la finestra resta utilizzabile),ellenőrzés… {minutes}:{seconds} telt el  (az ablak használható marad),se verifică… {minutes}:{seconds} scurse  (fereastra rămâne utilizabilă),provera… {minutes}:{seconds} proteklo  (prozor ostaje upotrebljiv),provjera… {minutes}:{seconds} proteklo  (prozor ostaje upotrebljiv),kontrola… {minutes}:{seconds} uplynulo  (okno zostáva použiteľné),проверка… {minutes}:{seconds} изминали  (прозорецът остава използваем),kontrola… {minutes}:{seconds} uplynulo  (okno zůstává použitelné),перевірка… {minutes}:{seconds} минуло  (вікно залишається придатним до роботи),vérification… {minutes}:{seconds} écoulées  (la fenêtre reste utilisable),comprobando… {minutes}:{seconds} transcurridos  (la ventana sigue siendo utilizable)
+991,no check run yet,noch keine Prüfung durchgeführt,nessun controllo eseguito finora,még nem futott ellenőrzés,nicio verificare rulată încă,provera još nije pokrenuta,provjera još nije pokrenuta,zatiaľ nebola spustená žiadna kontrola,още не е извършвана проверка,dosud neproběhla žádná kontrola,перевірку ще не запускали,aucune vérification effectuée pour l'instant,aún no se ha ejecutado ninguna comprobación
+992,no results  ·  {seconds} s,keine Ergebnisse  ·  {seconds} s,nessun risultato  ·  {seconds} s,nincs eredmény  ·  {seconds} mp,niciun rezultat  ·  {seconds} s,nema rezultata  ·  {seconds} s,nema rezultata  ·  {seconds} s,žiadne výsledky  ·  {seconds} s,няма резултати  ·  {seconds} с,žádné výsledky  ·  {seconds} s,немає результатів  ·  {seconds} с,aucun résultat  ·  {seconds} s,sin resultados  ·  {seconds} s
+993,Clear journal,Protokoll leeren,Svuota registro,Napló törlése,Golește jurnalul,Obriši dnevnik,Obriši dnevnik,Vymazať záznam,Изчистване на дневника,Vymazat záznam,Очистити журнал,Vider le journal,Vaciar registro
+994,"Could not load:
+{error}","Konnte nicht geladen werden:
+{error}","Impossibile caricare:
+{error}","Nem tölthető be:
+{error}","Nu s-a putut încărca:
+{error}","Nije moguće učitati:
+{error}","Nije moguće učitati:
+{error}","Nepodarilo sa načítať:
+{error}","Не можа да се зареди:
+{error}","Nepodařilo se načíst:
+{error}","Не вдалося завантажити:
+{error}","Impossible de charger :
+{error}","No se pudo cargar:
+{error}"
+995,"Could not read the log:
+{error}","Das Protokoll konnte nicht gelesen werden:
+{error}","Impossibile leggere il log:
+{error}","A napló nem olvasható:
+{error}","Jurnalul nu a putut fi citit:
+{error}","Dnevnik nije moguće pročitati:
+{error}","Dnevnik nije moguće pročitati:
+{error}","Záznam sa nepodarilo prečítať:
+{error}","Дневникът не можа да се прочете:
+{error}","Záznam se nepodařilo přečíst:
+{error}","Не вдалося прочитати журнал:
+{error}","Impossible de lire le journal :
+{error}","No se pudo leer el registro:
+{error}"
+996,"Could not start the run:
+{error}","Der Lauf konnte nicht gestartet werden:
+{error}","Impossibile avviare l'esecuzione:
+{error}","A futtatás nem indítható el:
+{error}","Rularea nu a putut fi pornită:
+{error}","Pokretanje nije moguće:
+{error}","Pokretanje nije moguće:
+{error}","Beh sa nepodarilo spustiť:
+{error}","Изпълнението не можа да стартира:
+{error}","Běh se nepodařilo spustit:
+{error}","Не вдалося запустити:
+{error}","Impossible de lancer l'exécution :
+{error}","No se pudo iniciar la ejecución:
+{error}"
+997,Delete all recorded runs?,Alle aufgezeichneten Läufe löschen?,Eliminare tutte le esecuzioni registrate?,Törli az összes rögzített futást?,Ștergeți toate rulările înregistrate?,Obrisati sva zabeležena pokretanja?,Obrisati sva zabilježena pokretanja?,Odstrániť všetky zaznamenané behy?,Да се изтрият ли всички записани изпълнения?,Smazat všechny zaznamenané běhy?,Видалити всі записані запуски?,Supprimer toutes les exécutions enregistrées ?,¿Eliminar todas las ejecuciones registradas?
+998,Delete runs,Läufe löschen,Elimina esecuzioni,Futások törlése,Șterge rulările,Obriši pokretanja,Obriši pokretanja,Odstrániť behy,Изтриване на изпълнения,Smazat běhy,Видалити запуски,Supprimer les exécutions,Eliminar ejecuciones
+999,Export,Exportieren,Esporta,Exportálás,Exportă,Izvezi,Izvezi,Exportovať,Експортиране,Exportovat,Експортувати,Exporter,Exportar
+1000,"Filter — Title, PathOut, settings file, kind (batch/hidden), date …","Filter — Titel, PathOut, Einstellungsdatei, Art (Stapel/Fenster), Datum …","Filtro — Titolo, PathOut, file impostazioni, tipo (batch/finestra), data …","Szűrő — Cím, PathOut, beállításfájl, fajta (köteg/ablak), dátum …","Filtru — Titlu, PathOut, fișier de setări, tip (batch/fereastră), dată …","Filter — Naslov, PathOut, fajl podešavanja, vrsta (batch/prozor), datum …","Filtar — Naslov, PathOut, datoteka postavki, vrsta (batch/prozor), datum …","Filter — Názov, PathOut, súbor nastavení, druh (dávka/okno), dátum …","Филтър — Заглавие, PathOut, файл с настройки, вид (batch/прозорец), дата …","Filtr — Název, PathOut, soubor nastavení, druh (dávka/okno), datum …","Фільтр — Назва, PathOut, файл налаштувань, тип (пакет/вікно), дата …","Filtre — Titre, PathOut, fichier de paramètres, type (batch/fenêtre), date …","Filtro — Título, PathOut, archivo de ajustes, tipo (lote/ventana), fecha …"
+1001,Neither this run's settings file nor its snapshot exists any more.,Weder die Einstellungsdatei dieses Laufs noch ihr Schnappschuss existiert noch.,Né il file delle impostazioni di questa esecuzione né la sua istantanea esistono più.,"Ennek a futásnak sem a beállításfájlja, sem a pillanatképe nem létezik már.","Nici fișierul de setări al acestei rulări, nici instantaneul său nu mai există.",Ni fajl podešavanja ovog pokretanja ni njegov snimak više ne postoje.,Ni datoteka postavki ovog pokretanja ni njezin snimak više ne postoje.,"Ani súbor nastavení tohto behu, ani jeho snímka už neexistuje.","Нито файлът с настройки на това изпълнение, нито неговият снимков вариант съществува вече.","Ani soubor nastavení tohoto běhu, ani jeho snímek již neexistuje.","Ні файл налаштувань цього запуску, ні його знімок більше не існує.",Ni le fichier de paramètres de cette exécution ni son instantané n'existent plus.,Ni el archivo de ajustes de esta ejecución ni su instantánea existen ya.
+1002,"No log file was recorded for this run, and there is no cwatm_out.txt in its output folder.
+
+Main runs write one when Preferences ▸ Output ▸ Write output box is ticked; batch scenarios always do.","Für diesen Lauf wurde keine Protokolldatei aufgezeichnet, und in seinem Ausgabeordner gibt es keine cwatm_out.txt.
+
+Hauptläufe schreiben eine, wenn Einstellungen ▸ Ausgabe ▸ Ausgabefeld schreiben aktiviert ist; Stapel-Szenarien immer.","Per questa esecuzione non è stato registrato alcun file di log e nella sua cartella di output non c'è cwatm_out.txt.
+
+Le esecuzioni principali ne scrivono uno quando Preferenze ▸ Output ▸ Scrivi la casella di output è attivo; gli scenari batch sempre.","Ehhez a futáshoz nem rögzítettek naplófájlt, és a kimeneti mappájában nincs cwatm_out.txt.
+
+A főfutások akkor írnak ilyet, ha a Beállítások ▸ Kimenet ▸ Kimeneti doboz írása be van jelölve; a kötegelt forgatókönyvek mindig.","Pentru această rulare nu a fost înregistrat niciun fișier jurnal și nu există cwatm_out.txt în folderul ei de ieșire.
+
+Rulările principale scriu unul când Preferințe ▸ Ieșire ▸ Scrie caseta de ieșire este bifat; scenariile batch întotdeauna.","Za ovo pokretanje nije zabeležen nijedan dnevnik, a u njegovom izlaznom folderu nema cwatm_out.txt.
+
+Glavna pokretanja ga upisuju kada je u Podešavanja ▸ Izlaz ▸ Upiši izlazno polje označeno; batch scenariji uvek.","Za ovo pokretanje nije zabilježen nijedan dnevnik, a u njegovoj izlaznoj mapi nema cwatm_out.txt.
+
+Glavna pokretanja ga upisuju kada je u Postavke ▸ Izlaz ▸ Upiši izlazno polje označeno; batch scenariji uvijek.","Pre tento beh sa nezaznamenal žiadny súbor záznamu a vo výstupnom priečinku nie je cwatm_out.txt.
+
+Hlavné behy ho zapisujú, keď je v Nastavenia ▸ Výstup ▸ Zapisovať výstupné pole začiarknuté; dávkové scenáre vždy.","За това изпълнение не е записан лог файл и в изходната му папка няма cwatm_out.txt.
+
+Основните изпълнения го пишат, когато в Настройки ▸ Изход ▸ Запис на изходното поле е отметнато; batch сценариите - винаги.","Pro tento běh nebyl zaznamenán žádný soubor záznamu a ve výstupní složce není cwatm_out.txt.
+
+Hlavní běhy jej zapisují, když je v Nastavení ▸ Výstup ▸ Zapisovat výstupní pole zaškrtnuto; dávkové scénáře vždy.","Для цього запуску не записано файлу журналу, а у вихідній теці немає cwatm_out.txt.
+
+Основні запуски записують його, коли в Налаштування ▸ Вивід ▸ Записувати поле виводу позначено; пакетні сценарії - завжди.","Aucun fichier journal n'a été enregistré pour cette exécution et il n'y a pas de cwatm_out.txt dans son dossier de sortie.
+
+Les exécutions principales en écrivent un quand Préférences ▸ Sortie ▸ Écrire la zone de sortie est coché ; les scénarios batch, toujours.","No se registró ningún archivo de registro para esta ejecución y no hay cwatm_out.txt en su carpeta de salida.
+
+Las ejecuciones principales lo escriben cuando Preferencias ▸ Salida ▸ Escribir el cuadro de salida está marcado; los escenarios por lotes, siempre."
+1003,"No result .csv is present in two or more of the marked runs' output folders (only time series can be overlaid, not maps).","In zwei oder mehr Ausgabeordnern der markierten Läufe ist keine Ergebnis-.csv vorhanden (nur Zeitreihen können überlagert werden, keine Karten).","Nessun .csv di risultato è presente in due o più cartelle di output delle esecuzioni selezionate (si possono sovrapporre solo serie temporali, non mappe).","Két vagy több megjelölt futás kimeneti mappájában nincs eredmény .csv (csak idősorok fedhetők át, térképek nem).","Niciun .csv cu rezultate nu există în două sau mai multe foldere de ieșire ale rulărilor marcate (doar seriile temporale pot fi suprapuse, nu hărțile).","Nijedan rezultat .csv ne postoji u dva ili više izlaznih foldera označenih pokretanja (mogu se preklapati samo vremenske serije, ne mape).","Nijedan rezultat .csv ne postoji u dvije ili više izlaznih mapa označenih pokretanja (mogu se preklapati samo vremenski nizovi, ne karte).","V dvoch alebo viacerých výstupných priečinkoch označených behov nie je výsledok .csv (prekrývať sa dajú iba časové rady, nie mapy).","В две или повече изходни папки на отбелязаните изпълнения няма .csv с резултати (могат да се наслагват само времеви редове, не карти).","Ve dvou nebo více výstupních složkách označených běhů není výsledek .csv (překrývat lze jen časové řady, ne mapy).","У двох чи більше вихідних теках позначених запусків немає результату .csv (накладати можна лише часові ряди, а не карти).","Aucun .csv de résultat n'est présent dans au moins deux dossiers de sortie des exécutions marquées (seules les séries temporelles peuvent être superposées, pas les cartes).","No hay ningún .csv de resultados en dos o más carpetas de salida de las ejecuciones marcadas (solo se pueden superponer series temporales, no mapas)."
+1004,One of the marked runs has no settings file recorded.,Bei einem der markierten Läufe ist keine Einstellungsdatei aufgezeichnet.,Una delle esecuzioni selezionate non ha un file delle impostazioni registrato.,Az egyik megjelölt futáshoz nincs rögzített beállításfájl.,Una dintre rulările marcate nu are un fișier de setări înregistrat.,Jedno od označenih pokretanja nema zabeležen fajl podešavanja.,Jedno od označenih pokretanja nema zabilježenu datoteku postavki.,Jeden z označených behov nemá zaznamenaný súbor nastavení.,Едно от отбелязаните изпълнения няма записан файл с настройки.,Jeden z označených běhů nemá zaznamenaný soubor nastavení.,В одного з позначених запусків немає записаного файлу налаштувань.,L'une des exécutions marquées n'a pas de fichier de paramètres enregistré.,Una de las ejecuciones marcadas no tiene archivo de ajustes registrado.
+1005,"Remove {count} run(s) from the journal?
+
+The output folders and settings files are NOT touched - only the journal entries and their settings snapshots.","{count} Lauf/Läufe aus dem Protokoll entfernen?
+
+Die Ausgabeordner und Einstellungsdateien werden NICHT angetastet - nur die Protokolleinträge und ihre Einstellungs-Schnappschüsse.","Rimuovere {count} esecuzione/i dal registro?
+
+Le cartelle di output e i file delle impostazioni NON vengono toccati - solo le voci del registro e le loro istantanee delle impostazioni.","Eltávolít {count} futást a naplóból?
+
+A kimeneti mappák és beállításfájlok NEM változnak - csak a naplóbejegyzések és beállítás-pillanatképeik.","Eliminați {count} rulare/rulări din jurnal?
+
+Folderele de ieșire și fișierele de setări NU sunt atinse - doar intrările din jurnal și instantaneele setărilor lor.","Ukloniti {count} pokretanje(a) iz dnevnika?
+
+Izlazni folderi i fajlovi podešavanja se NE dodiruju - samo stavke dnevnika i njihovi snimci podešavanja.","Ukloniti {count} pokretanje(a) iz dnevnika?
+
+Izlazne mape i datoteke postavki se NE diraju - samo stavke dnevnika i njihovi snimci postavki.","Odstrániť {count} beh(ov) zo záznamu?
+
+Výstupné priečinky a súbory nastavení sa NEDOTKNÚ - iba položky záznamu a ich snímky nastavení.","Да се премахнат ли {count} изпълнение/я от дневника?
+
+Изходните папки и файловете с настройки НЕ се засягат - само записите в дневника и техните снимки на настройките.","Odstranit {count} běh(ů) ze záznamu?
+
+Výstupní složky a soubory nastavení se NEDOTKNOU - jen položky záznamu a jejich snímky nastavení.","Видалити {count} запуск(ів) із журналу?
+
+Вихідні теки та файли налаштувань НЕ зачіпаються - лише записи журналу та їхні знімки налаштувань.","Retirer {count} exécution(s) du journal ?
+
+Les dossiers de sortie et les fichiers de paramètres ne sont PAS touchés - seulement les entrées du journal et leurs instantanés de paramètres.","¿Quitar {count} ejecución(es) del registro?
+
+Las carpetas de salida y los archivos de ajustes NO se tocan: solo las entradas del registro y sus instantáneas de ajustes."
+1006,"Run this settings file again in a Windowed Run window?
+
+{name}{note}","Diese Einstellungsdatei erneut in einem Fensterlauf ausführen?
+
+{name}{note}","Eseguire di nuovo questo file delle impostazioni in una finestra di esecuzione?
+
+{name}{note}","Újra futtatja ezt a beállításfájlt egy ablakos futásban?
+
+{name}{note}","Rulați din nou acest fișier de setări într-o fereastră de rulare?
+
+{name}{note}","Ponovo pokrenuti ovaj fajl podešavanja u prozoru pokretanja?
+
+{name}{note}","Ponovo pokrenuti ovu datoteku postavki u prozoru pokretanja?
+
+{name}{note}","Spustiť tento súbor nastavení znova v okne behu?
+
+{name}{note}","Да се стартира ли отново този файл с настройки в прозорец за изпълнение?
+
+{name}{note}","Spustit tento soubor nastavení znovu v okně běhu?
+
+{name}{note}","Запустити цей файл налаштувань знову у вікні запуску?
+
+{name}{note}","Relancer ce fichier de paramètres dans une fenêtre d'exécution ?
+
+{name}{note}","¿Volver a ejecutar este archivo de ajustes en una ventana de ejecución?
+
+{name}{note}"
+1007,{what} copied: {value},{what} kopiert: {value},{what} copiato: {value},{what} másolva: {value},{what} copiat: {value},{what} kopirano: {value},{what} kopirano: {value},{what} skopírované: {value},{what} е копирано: {value},{what} zkopírováno: {value},{what} скопійовано: {value},{what} copié : {value},{what} copiado: {value}
+1008,{count} run(s) exported → {path},{count} Lauf/Läufe exportiert → {path},{count} esecuzione/i esportata/e → {path},{count} futás exportálva → {path},{count} rulare/rulări exportată/exportate → {path},{count} pokretanje(a) izvezeno → {path},{count} pokretanje(a) izvezeno → {path},{count} beh(ov) exportovaných → {path},{count} изпълнение/я са експортирани → {path},{count} běh(ů) exportováno → {path},{count} запуск(ів) експортовано → {path},{count} exécution(s) exportée(s) → {path},{count} ejecución(es) exportada(s) → {path}
+1009,{count} run(s) removed from the journal,{count} Lauf/Läufe aus dem Protokoll entfernt,{count} esecuzione/i rimossa/e dal registro,{count} futás eltávolítva a naplóból,{count} rulare/rulări eliminată/eliminate din jurnal,{count} pokretanje(a) uklonjeno iz dnevnika,{count} pokretanje(a) uklonjeno iz dnevnika,{count} beh(ov) odstránených zo záznamu,{count} изпълнение/я са премахнати от дневника,{count} běh(ů) odstraněno ze záznamu,{count} запуск(ів) видалено з журналу,{count} exécution(s) retirée(s) du journal,{count} ejecución(es) quitada(s) del registro
