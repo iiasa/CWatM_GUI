@@ -114,10 +114,11 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
             try:
                 return verify(token)
             except identity.IdentityError as exc:
+                print(f"identity refused: {exc.code} ({exc.reason})", flush=True)
                 if exc.code == "unauthorized":
-                    self._send(401, {"error": "unauthorized"})
+                    self._send(401, {"error": "unauthorized", "reason": exc.reason})
                 else:
-                    self._send(503, {"error": "identity_unavailable"})
+                    self._send(503, {"error": "identity_unavailable", "reason": exc.reason})
                 return None
 
         def do_GET(self):

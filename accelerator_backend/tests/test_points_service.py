@@ -180,8 +180,17 @@ class TestIdentity:
 
     def test_no_token(self):
         for token in (None, "", 5):
-            with pytest.raises(ID.IdentityError):
+            with pytest.raises(ID.IdentityError) as exc:
                 ID.verify(token)
+            assert exc.value.reason == "no_token"
+
+    def test_the_reason_says_why_without_a_token(self, monkeypatch):
+        def fake(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, 403, "x", {}, io.BytesIO(b""))
+        monkeypatch.setattr(ID.urllib.request, "urlopen", fake)
+        with pytest.raises(ID.IdentityError) as exc:
+            ID.verify("secret-token")
+        assert exc.value.reason == "accelerator_403" and "secret" not in exc.value.reason
 
 
 class TestHttp:
@@ -234,11 +243,11 @@ class TestHttp:
         assert self.call(base + "/me", "tok7")[1]["earned_points"] == 1
 
     def test_refused_token(self, base):
-        assert self.call(base + "/claim", "nope", claim(1)) == (401, {"error": "unauthorized"})
-        assert self.call(base + "/me") == (401, {"error": "unauthorized"})
+        assert self.call(base + "/claim", "nope", claim(1)) == (401, {"error": "unauthorized", "reason": ""})
+        assert self.call(base + "/me") == (401, {"error": "unauthorized", "reason": ""})
 
     def test_accelerator_unreachable_is_503(self, base):
-        assert self.call(base + "/me", "down") == (503, {"error": "identity_unavailable"})
+        assert self.call(base + "/me", "down") == (503, {"error": "identity_unavailable", "reason": ""})
 
     def test_bad_body(self, base):
         assert self.call(base + "/claim", "tok7", raw=b"not json")[0] == 400

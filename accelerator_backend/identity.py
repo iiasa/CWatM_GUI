@@ -22,17 +22,20 @@ _cache = {}          # sha256(token) -> (expires_at, identity)
 
 
 class IdentityError(Exception):
-    """``code``: ``unauthorized`` (token refused) or ``unavailable`` (Accelerator unreachable)."""
+    """``code``: ``unauthorized`` (token refused) or ``unavailable`` (Accelerator unreachable).
+    ``reason`` says why, without any token: no_token | accelerator_<http status> |
+    bad_uid | unreachable:<error class> (shown to the caller, so keep it harmless)."""
 
-    def __init__(self, code):
+    def __init__(self, code, reason=""):
         super().__init__(code)
         self.code = code
+        self.reason = reason
 
 
 def verify(token, now=time.monotonic):
     """``{"uid": int, "name": str}`` for a valid access token, else ``IdentityError``."""
     if not token or not isinstance(token, str):
-        raise IdentityError("unauthorized")
+        raise IdentityError("unauthorized", "no_token")
     key = hashlib.sha256(token.encode()).hexdigest()
     hit = _cache.get(key)
     if hit and hit[0] > now():
@@ -44,13 +47,14 @@ def verify(token, now=time.monotonic):
         with urllib.request.urlopen(req, timeout=_TIMEOUT_SECONDS) as res:
             data = json.loads(res.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        raise IdentityError("unauthorized" if exc.code in (401, 403) else "unavailable") from exc
+        raise IdentityError("unauthorized" if exc.code in (401, 403) else "unavailable",
+                            f"accelerator_{exc.code}") from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise IdentityError("unavailable") from exc
+        raise IdentityError("unavailable", f"unreachable:{type(exc).__name__}") from exc
 
     uid = data.get("uid") if isinstance(data, dict) else None
     if isinstance(uid, bool) or not isinstance(uid, int) or uid <= 0:
-        raise IdentityError("unauthorized")
+        raise IdentityError("unauthorized", "bad_uid")
     identity = {"uid": uid, "name": str(data.get("full_name") or "")}
 
     if len(_cache) >= _CACHE_MAX:
