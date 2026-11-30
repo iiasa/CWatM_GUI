@@ -1362,6 +1362,12 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         form.addRow("Name on the leaderboard:", self.ed_display_name)
         form.addRow("Country:", self.ed_country)
         body.addLayout(form)
+        self.cb_locations = QCheckBox(
+            "Count where my runs happen, anonymously (first gauge, ~50 km, no name)")
+        self.cb_locations.setToolTip(
+            "Info ▸ World Map shows these counts. Each run that earns a point adds one to "
+            "a 0.5 degree cell - stored without your name or account and without a date.")
+        body.addWidget(self.cb_locations)
         save_row = QHBoxLayout()
         save_row.addStretch(1)
         save_row.addWidget(self._button("Save changes", self._do_save))
@@ -1416,6 +1422,7 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         self.ed_display_name.setText(profile.get("display_name")
                                      or profile.get("full_name") or "")
         self.ed_country.setText(profile.get("country") or "")
+        self.cb_locations.setChecked(bool(profile.get("share_locations")))
 
     def _fill_badges(self, badges, nxt, points):
         """The earned badges as medals, then the next one faded with its goal."""
@@ -1450,7 +1457,8 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         if show and not name:
             return self._problem("Please enter the name the others should see.")
         self._run("update_profile", show_on_leaderboard=show, display_name=name,
-                  country=self.ed_country.text().strip())
+                  country=self.ed_country.text().strip(),
+                  share_locations=self.cb_locations.isChecked())
 
     def handle_result(self, op, result):
         if op == "logout":

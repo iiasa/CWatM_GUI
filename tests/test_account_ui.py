@@ -875,15 +875,6 @@ class TestRunLocations:
         host._on_account_succeeded("login", STATUS)
         assert "_ask_location_consent" in scheduled
 
-    def test_no_location_question_while_accelerator_has_no_ledger(self, host,
-                                                                  monkeypatch):
-        scheduled = []
-        monkeypatch.setattr(account_ui.QTimer, "singleShot",
-                            lambda ms, fn: scheduled.append(fn.__name__))
-        host._init_account()
-        host._on_account_succeeded("login", STATUS)
-        assert "_ask_location_consent" not in scheduled
-
     def test_the_location_tick_is_not_a_condition_of_the_account(self, mw):
         # consent must be freely given (GDPR Art. 7(4)) - security.md finding 4
         from src.gui.widgets.account_dialogs import LoginDialog
@@ -1243,7 +1234,7 @@ class TestAcceleratorDialogs:
         d._do_save()
         assert mw_logged_in.worker.sent == [
             ("update_profile", (), {"show_on_leaderboard": True, "display_name": "Mo",
-                                    "country": "Austria"})]
+                                    "country": "Austria", "share_locations": False})]
         saved = {**self.ACCOUNT, "profile": {**self.ACCOUNT["profile"],
                                              "show_on_leaderboard": True, "display_name": "Mo"}}
         mw_logged_in.worker.succeeded.emit("update_profile", saved)

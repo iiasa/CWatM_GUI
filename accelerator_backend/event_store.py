@@ -174,3 +174,14 @@ class EventStore:
 
     def write_field_test_record(self, data):
         self.write_json("ledger/field_test_record.json", data)
+
+    # ---- run locations: ONE aggregate file of counts per cell - no user, no date ----------
+    def run_location_counts(self):
+        counts = self.read_json("ledger/run_locations.json").get("cells")
+        return counts if isinstance(counts, dict) else {}
+
+    def add_run_location(self, lon, lat):
+        counts = self.run_location_counts()
+        key = f"{lon},{lat}"
+        counts[key] = int(counts.get(key) or 0) + 1
+        self.write_json("ledger/run_locations.json", {"cells": counts})

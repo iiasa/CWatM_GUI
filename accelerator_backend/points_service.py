@@ -5,13 +5,16 @@ A small HTTP API the desktop GUI calls with the user's Accelerator access token:
     GET  /health            -> {"ok": true}
     GET  /me                -> the caller's points, badges, next badge, badge ladder, profile
     POST /claim             -> {"settings_hash", "timesteps"} : "this run completed"
-    POST /profile           -> {"show_on_leaderboard", "display_name", "country"}
+    POST /profile           -> any of {"show_on_leaderboard", "display_name", "country",
+                               "share_locations"} (only the keys sent change)
+    POST /location          -> {"lon", "lat"} one counted run, anonymous, needs consent
+    GET  /run_locations     -> {"rows": [{lon, lat, runs}]}   (public, no login)
     GET  /leaderboard       -> {"rows": [...]} the users who opted in, ranked by points
     GET  /shop              -> {"items": [...]}      POST /buy {"item"}
     POST /reward            -> {"reward"} (given once)   POST /reward/reset {"reward"}
     POST /academy           -> {"level"} (+5 points once)  POST /academy/reset
     POST /feature           -> {"feature", "settings_hash", "timesteps"}   GET /feature_badges
-    GET  /field_test        -> own best + record     GET /field_test/record
+    GET  /field_test        -> own best + record     GET /field_test/record (public)
     POST /field_test        -> {"score", "initials"}
 
 The caller is identified **only** by the token (``identity.verify`` -> ``/user/me``);
@@ -60,21 +63,33 @@ def run_state(filenames, today):
 LADDER = [{"code": c, "name": n, "points_required": r} for c, n, r in badges.RIVER_BADGES]
 NAME_MAX = 40
 LEADERBOARD_TTL_SECONDS = 60
+PUBLIC_GET = {"/run_locations", "/field_test/record"}      # anonymous totals only
 
 
-def clean_profile(body):
-    """The profile fields from a request body, or ``None`` when it is not acceptable.
-    Opting in needs a display name (what the others see); control characters are dropped."""
-    name = body.get("display_name")
-    name = "".join(ch for ch in name if ch.isprintable()).strip()[:NAME_MAX] \
-        if isinstance(name, str) else ""
-    country = body.get("country")
-    country = "".join(ch for ch in country if ch.isprintable()).strip()[:NAME_MAX] \
-        if isinstance(country, str) else ""
-    show = body.get("show_on_leaderboard")
-    if not isinstance(show, bool) or (show and not name):
+def _text(value):
+    return "".join(ch for ch in value if ch.isprintable()).strip()[:NAME_MAX]
+
+
+def clean_profile(body, current=None):
+    """``current`` with the fields present in ``body`` replaced, or ``None`` when one is
+    not acceptable. Opting in to the leaderboard needs a display name (what the others
+    see); control characters are dropped; only the keys sent change."""
+    out = {"show_on_leaderboard": False, "display_name": "", "country": "",
+           "share_locations": False}
+    out.update({k: v for k, v in (current or {}).items() if k in out})
+    for key in ("display_name", "country"):
+        if key in body:
+            if not isinstance(body[key], str):
+                return None
+            out[key] = _text(body[key])
+    for key in ("show_on_leaderboard", "share_locations"):
+        if key in body:
+            if not isinstance(body[key], bool):
+                return None
+            out[key] = body[key]
+    if out["show_on_leaderboard"] and not out["display_name"]:
         return None
-    return {"show_on_leaderboard": show, "display_name": name, "country": country}
+    return out
 
 
 def points_of(store, uid):
@@ -109,6 +124,7 @@ def status_of(store, uid, points=None):
             "profile": {"show_on_leaderboard": bool(profile.get("show_on_leaderboard")),
                         "display_name": profile.get("display_name") or "",
                         "country": profile.get("country") or "",
+                        "share_locations": bool(profile.get("share_locations")),
                         "academy_completed": store.academy_levels(uid)}}
 
 
@@ -235,6 +251,35 @@ def handle_feature_run(store, uid, body, now=_utc_now):
     return out
 
 
+def handle_location(store, uid, body, quota, today):
+    """One counted run at a place. Needs the caller's consent (their profile); stored only
+    as +1 on a ~50 km cell - no user, no date. ``quota`` (in memory, never saved) limits
+    how many a user can send a day, without remembering where."""
+    cell = game.location_cell(body.get("lon"), body.get("lat"))
+    if cell is None:
+        return {"status": "invalid_location"}
+    if not store.read_profile(uid).get("share_locations"):
+        return {"status": "no_consent"}
+    for key in [k for k in quota if k[1] != today]:
+        del quota[key]
+    if quota.get((uid, today), 0) >= game.LOCATIONS_PER_DAY:
+        return {"status": "daily_limit"}
+    quota[(uid, today)] = quota.get((uid, today), 0) + 1
+    store.add_run_location(*cell)
+    return {"status": "recorded"}
+
+
+def run_location_rows(store):
+    rows = []
+    for key, runs in store.run_location_counts().items():
+        try:
+            lon, lat = (float(x) for x in key.split(","))
+        except ValueError:
+            continue
+        rows.append({"lon": lon, "lat": lat, "runs": int(runs)})
+    return sorted(rows, key=lambda r: (r["lat"], r["lon"]))
+
+
 def feature_badges(store, uid):
     return {f: {"runs": len(run_state(store.feature_filenames(uid, f), "")[0])}
             for f in game.FEATURES}
@@ -282,6 +327,7 @@ def clean_claim(body):
 def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_utc_now,
                 clock=time.monotonic):
     lock = threading.Lock()
+    location_quota = {}                      # (uid, day) -> runs sent; memory only
     board = {"at": None, "entries": []}      # the ranking, rebuilt at most once a minute
 
     def ranking(caller_uid):
@@ -332,7 +378,7 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 return result
 
             def profile(uid, body):
-                cleaned = clean_profile(body)
+                cleaned = clean_profile(body, store.read_profile(uid))
                 if cleaned is None:
                     return 400, {"error": "bad_profile"}
                 store.write_profile(uid, cleaned)
@@ -349,6 +395,10 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 store.reset_academy(uid)
                 return {"status": "reset", "academy_completed": []}
 
+            def location(uid, body):
+                return handle_location(store, uid, body, location_quota,
+                                       now().strftime("%Y-%m-%d"))
+
             def field_test_score(uid, body):
                 return handle_field_test_score(store, uid, body, now)
 
@@ -359,10 +409,12 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 "/feature_badges": lambda uid, _b: feature_badges(store, uid),
                 "/field_test": lambda uid, _b: field_test_scores(store, uid),
                 "/field_test/record": lambda uid, _b: field_test_scores(store),
+                "/run_locations": lambda uid, _b: {"rows": run_location_rows(store)},
             }
             post = {
                 "/claim": claim,
                 "/profile": profile,
+                "/location": location,
                 "/buy": lambda uid, body: handle_buy(store, uid, body.get("item"), now),
                 "/reward": lambda uid, body: handle_reward(store, uid, body.get("reward"), now),
                 "/reward/reset": lambda uid, body: handle_reward(
@@ -381,6 +433,9 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
             handler = table.get(path)
             if handler is None:
                 return self._send(404, {"error": "not_found"})
+            if path in PUBLIC_GET:              # anonymous totals: no login, no identity
+                with lock:
+                    return self._send(200, handler(None, body))
             who = self._caller()
             if not who:
                 return None

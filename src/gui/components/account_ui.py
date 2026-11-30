@@ -42,10 +42,8 @@ _STATUS_OPS = {"restore", "login", "confirm_signup", "reset_password", "get_stat
                "update_profile", "register", "buy", "touch_activity"}
 # ...of those, the ones that start a session: the offline queue is sent after them.
 _LOGIN_OPS = {"restore", "login", "confirm_signup", "reset_password", "register"}
-# Interactive logins after which the one-time run-location question is asked. None
-# while the Accelerator login has no run-location counterpart (accelerator_backend/):
-# asking for a consent nothing records would mislead.
-_ASK_LOCATION_OPS = set()
+# Interactive logins after which the one-time run-location question is asked.
+_ASK_LOCATION_OPS = {"login"}
 # award_run answers that settle a run for good (anything else = try again later).
 _AWARD_FINAL = {"awarded", "duplicate", "too_short", "daily_limit", "invalid_run_uid",
                 "same_settings", "no_settings_hash"}
@@ -718,10 +716,10 @@ class AccountMixin:
         answer = QMessageBox.question(
             self, "CWatM run locations",
             "May CWatM record where it is run?\n\n"
-            "For every run that earns a badge point, the location of the FIRST gauge (rounded to "
-            "about 100 m) is counted - anonymously: it is stored without your name "
-            "or account, only as 'a run at this place in this month'. This helps "
-            "IIASA see where CWatM is used.\n\n"
+            "For every run that earns a badge point, the location of the FIRST gauge is "
+            "counted - rounded to a 0.5 degree cell (about 50 km) and anonymously: it is "
+            "stored without your name or account or a date, only as 'one more run in "
+            "this area'. This helps IIASA see where CWatM is used.\n\n"
             "You can change this at any time in your account window. Details: "
             "Help ▸ CWatM account privacy.",
             # no preselected Yes: consent must be an active choice (security.md #4)

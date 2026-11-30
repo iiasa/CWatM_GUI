@@ -87,6 +87,15 @@ def test_country_travels_with_the_profile(client):
     assert client.get_leaderboard()[0]["country"] == "Austria"
 
 
+def test_locations_need_consent_and_are_public_cells(client):
+    assert client.record_location(16.357, 48.067)["status"] == "no_consent"
+    status = client.update_profile(share_locations=True)
+    assert status["profile"]["share_locations"] is True
+    assert client.record_location(16.357, 48.067)["status"] == "recorded"
+    assert client.get_run_locations() == [{"lon": 16.25, "lat": 48.25, "runs": 1}]
+    assert client.update_profile(True, "T")["profile"]["share_locations"] is True   # kept
+
+
 def _earn(client, n):
     for k in range(n):
         client.award_run("u", {"settings_hash": f"{k:064x}", "timesteps": 365})

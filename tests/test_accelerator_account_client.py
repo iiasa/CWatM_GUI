@@ -132,8 +132,7 @@ class TestStayLoggedIn:
 
 
 class TestNotBuiltYet:
-    @pytest.mark.parametrize("op", ["record_location", "get_run_locations",
-                                    "get_user_locations", "export_data", "delete_account"])
+    @pytest.mark.parametrize("op", ["export_data", "delete_account"])
     def test_other_operations_answer_not_available(self, fake, op):
         with pytest.raises(AccountError) as exc:
             getattr(AAC.AcceleratorAccountClient(), op)("anything", key=1)
@@ -216,8 +215,29 @@ class TestPointsService:
         post, get = f.calls
         assert post[:3] == ("POST", "https://points.example/profile",
                             {"show_on_leaderboard": True, "display_name": "Mo",
-                             "country": "Austria"})
+                             "country": "Austria"})   # nothing else is sent
         assert get[1].endswith("/me") and status["earned_points"] == 7
+
+    def test_only_the_given_profile_keys_are_sent(self, service):
+        f = service(FakeResponse(200, self.ME))
+        AAC.AcceleratorAccountClient().update_profile(share_locations=True)
+        assert f.calls[0][2] == {"share_locations": True}
+
+    def test_public_reads_work_logged_out(self, service, fake):
+        f = service(FakeResponse(200, {"rows": [{"lon": 1.25, "lat": 2.25, "runs": 3}],
+                                       "record_score": 5}))
+        fake.get_access_token = lambda: (_ for _ in ()).throw(
+            fake.AcceleratorAuthError("no login", "not_logged_in"))
+        client = AAC.AcceleratorAccountClient()
+        assert client.get_run_locations() == [{"lon": 1.25, "lat": 2.25, "runs": 3}]
+        assert client.get_field_test_record()["record_score"] == 5
+        assert f.calls[0][4] == {}                       # no token sent
+        with pytest.raises(AccountError) as exc:         # everything else needs the login
+            client.get_leaderboard()
+        assert exc.value.code == "not_logged_in"
+
+    def test_user_locations_are_not_offered(self, fake):
+        assert AAC.AcceleratorAccountClient().get_user_locations() == []
 
     def test_leaderboard_and_badges(self, service):
         f = service(FakeResponse(200, {"rows": [{"rank": 1}, {"rank": 2}], "ladder": [{"code": "x"}]}))

@@ -3,7 +3,7 @@
 Two views, one at a time, switched by the two buttons below the map:
 
 - **CWatM runs** (blue): the anonymous run-location counts of the CWatM account
-  (``get_run_locations``: lon, lat rounded to 0.1° (~10 km), number of runs that
+  (``get_run_locations``: lon, lat rounded to 0.5° (~50 km), number of runs that
   earned a point - no users, no dates);
 - **User location** (orange): the own locations of the users who ticked *Show my
   location on the world map* (``get_user_locations``: no names, rounded to 0.5°,
@@ -33,6 +33,9 @@ from src.gui.utils.gui_log import get_logger
 
 log = get_logger("world_map")
 
+# The "where users are" layer needs users' own locations - not kept with the Accelerator
+# login; the button is hidden and nothing is requested for it.
+USER_LAYER = False
 PAGE = "worldmap"            # served at osmtile://worldmap/
 LAT_NORTH, LAT_SOUTH = 80, -60
 # Map content - the same colours on every theme (like the basin/NetCDF maps).
@@ -47,7 +50,7 @@ MODES = {
     "runs": {
         "title": "Where CWatM has been run",
         "info": ("{places} place(s), {count} run(s). Each blue circle is a place where "
-                 "a CWatM run earned a badge point (its first gauge, ~10 km) - the "
+                 "a CWatM run earned a badge point (its first gauge, ~50 km) - the "
                  "bigger the circle, the more runs. Anonymous: no users, no dates."),
     },
     "users": {
@@ -165,7 +168,7 @@ class WorldMapWindow(QDialog):
                             | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
         self._mode = "runs"
         self._data = {}                     # op -> list, once it arrived
-        self._waiting = {"get_run_locations", "get_user_locations"}
+        self._waiting = {"get_run_locations"} | ({"get_user_locations"} if USER_LAYER else set())
         self._loaded = False
 
         from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -190,6 +193,7 @@ class WorldMapWindow(QDialog):
         for b in (self.btn_runs, self.btn_users):
             self.group.addButton(b)
             row.addWidget(b)
+        self.btn_users.setVisible(USER_LAYER)         # not offered with the Accelerator login
         row.addStretch(1)
         outer.addLayout(row)
         self.btn_runs.setChecked(True)

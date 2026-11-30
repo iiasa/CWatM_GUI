@@ -92,3 +92,22 @@ def clean_initials(value):
 
 def valid_score(score):
     return isinstance(score, int) and not isinstance(score, bool) and 0 <= score <= MAX_SCORE
+
+
+# ---- run locations (anonymous: ~50 km cells, no user, no date) -----------------------
+LOCATION_CELL_DEGREES = 0.5
+LOCATIONS_PER_DAY = 20                                # per user; kept in memory only
+
+
+def location_cell(lon, lat):
+    """Centre of the 0.5-degree cell holding the point, or ``None`` when invalid."""
+    for v in (lon, lat):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+            return None
+    if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+        return None
+    step = LOCATION_CELL_DEGREES
+
+    def centre(v, limit):
+        return min(int(v // step) * step + step / 2, limit - step / 2)
+    return centre(lon, 180), centre(lat, 90)

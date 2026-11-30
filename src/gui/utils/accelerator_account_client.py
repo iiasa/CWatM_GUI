@@ -11,7 +11,8 @@ keep working unchanged; only the backend differs:
   waits are long and an unreachable service is ``offline`` (the offline queue retries);
 - the leaderboard, Shop, rewards, Academy progress, feature badges and the Field Test are
   routes of the same service;
-- what has no counterpart yet (run locations, the world map, export / delete account)
+- run locations (anonymous 0.5° cells, only with consent) and the public world-map data;
+- what has no counterpart yet (export / delete account)
   answers ``not_available``; the UI treats that like any other failed request.
 
 Login is the device flow in ``accelerator_auth``: the user opens the Accelerator
@@ -96,19 +97,23 @@ class AcceleratorAccountClient:
         return self._with_points(self._status(), _WAKE_TIMEOUT_S)
 
     # ---- the points service --------------------------------------------------------
-    def _call(self, method, path, body=None, timeout=_STATUS_TIMEOUT_S):
-        """One request to the points service -> the JSON answer, or ``AccountError``."""
+    def _call(self, method, path, body=None, timeout=_STATUS_TIMEOUT_S, public=False):
+        """One request to the points service -> the JSON answer, or ``AccountError``.
+        ``public``: anonymous totals the service answers without a login (world map,
+        Field Test record) - the token is sent when there is one, never required."""
         base = config.points_service_url()
         if not base:
             raise AccountError("not_available", _NOT_AVAILABLE)
         import requests
+        token = None
         try:
             token = auth.get_access_token()
         except auth.AcceleratorAuthError as exc:
-            raise _translate(exc) from exc
+            if not public:
+                raise _translate(exc) from exc
         try:
             res = requests.request(method, base + path, json=body, timeout=timeout,
-                                   headers={"x-authorization": token})
+                                   headers={"x-authorization": token} if token else {})
         except requests.RequestException as exc:           # unreachable / still waking up
             raise AccountError("offline", detail=repr(exc)) from exc
         if res.status_code == 401:
@@ -146,12 +151,28 @@ class AcceleratorAccountClient:
         return {**status, **{k: v for k, v in answer.items() if k not in status}}
 
     def update_profile(self, show_on_leaderboard=None, display_name=None, country=None,
-                       **_ignored):
-        """Leaderboard opt-in + the name and country shown there; answers the status."""
-        self._call("POST", "/profile", {"show_on_leaderboard": show_on_leaderboard,
-                                        "display_name": display_name,
-                                        "country": country or ""}, _STATUS_TIMEOUT_S)
+                       share_locations=None, **_ignored):
+        """Leaderboard opt-in, the name and country shown there, the run-location
+        consent: only what is given changes. Answers the status."""
+        body = {k: v for k, v in (("show_on_leaderboard", show_on_leaderboard),
+                                  ("display_name", display_name), ("country", country),
+                                  ("share_locations", share_locations)) if v is not None}
+        self._call("POST", "/profile", body, _STATUS_TIMEOUT_S)
         return self.get_status()
+
+    # ---- run locations (anonymous, ~50 km cells; consent is checked by the service) -----
+    def record_location(self, lon, lat):
+        return self._call("POST", "/location", {"lon": lon, "lat": lat})
+
+    def get_run_locations(self):
+        rows = self._call("GET", "/run_locations", timeout=_WAKE_TIMEOUT_S,
+                          public=True).get("rows") or []
+        return [{"lon": float(r["lon"]), "lat": float(r["lat"]), "runs": int(r["runs"])}
+                for r in rows]
+
+    def get_user_locations(self):
+        """The 'where users are' layer is not offered - nobody's own location is kept."""
+        return []
 
     def get_leaderboard(self, limit=100):
         """The users who opted in, best first (``is_me`` marks the caller's row)."""
@@ -209,7 +230,7 @@ class AcceleratorAccountClient:
 
     # ---- the Field Test ---------------------------------------------------------------
     def get_field_test_record(self):
-        return self._call("GET", "/field_test/record")
+        return self._call("GET", "/field_test/record", timeout=_WAKE_TIMEOUT_S, public=True)
 
     def get_field_test_highscore(self):
         return self._call("GET", "/field_test")

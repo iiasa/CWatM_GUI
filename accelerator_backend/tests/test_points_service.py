@@ -118,7 +118,8 @@ class TestProfileAndLeaderboard:
         st = PS.status_of(store, 7)
         assert [b["code"] for b in st["ladder"]][:2] == ["breg", "thames"]
         assert st["profile"] == {"show_on_leaderboard": False, "display_name": "",
-                                 "country": "", "academy_completed": []}
+                                 "country": "", "share_locations": False,
+                                 "academy_completed": []}
         assert st["purchases"] == []
 
     @pytest.mark.parametrize("body,ok", [
@@ -126,7 +127,9 @@ class TestProfileAndLeaderboard:
         ({"show_on_leaderboard": False, "display_name": ""}, True),
         ({"show_on_leaderboard": True, "display_name": "  "}, False),      # opting in needs a name
         ({"show_on_leaderboard": "yes", "display_name": "Ann"}, False),
-        ({"display_name": "Ann"}, False)])
+        ({"share_locations": "yes"}, False),
+        ({"display_name": 5}, False),
+        ({"display_name": "Ann"}, True)])             # only the keys sent change
     def test_clean_profile(self, body, ok):
         assert (PS.clean_profile(body) is not None) is ok
 
@@ -297,6 +300,80 @@ class TestFieldTest:
         assert self.submit(store, 7, 9, "a1b2")["record_initials"] == "AB"
 
 
+class TestPartialProfile:
+    def test_only_the_keys_sent_change(self):
+        base = {"show_on_leaderboard": True, "display_name": "Ann", "country": "AT",
+                "share_locations": False}
+        got = PS.clean_profile({"share_locations": True}, base)
+        assert got == {**base, "share_locations": True}
+
+    def test_opting_in_needs_a_name_even_when_set_earlier_without(self):
+        assert PS.clean_profile({"show_on_leaderboard": True}, {}) is None
+
+
+class TestRunLocations:
+    def setup_consent(self, store, uid=7, on=True):
+        store.write_profile(uid, PS.clean_profile({"share_locations": on}, {}))
+
+    def send(self, store, lon, lat, uid=7, quota=None, day=TODAY):
+        return PS.handle_location(store, uid, {"lon": lon, "lat": lat},
+                                  {} if quota is None else quota, day)
+
+    @pytest.mark.parametrize("lon,lat,cell", [(16.357, 48.067, (16.25, 48.25)),
+                                              (-0.1, -0.1, (-0.25, -0.25)),
+                                              (180, 90, (179.75, 89.75)),
+                                              (-180, -90, (-179.75, -89.75))])
+    def test_cells_are_half_a_degree(self, lon, lat, cell):
+        assert PS.game.location_cell(lon, lat) == cell
+
+    @pytest.mark.parametrize("lon,lat", [(181, 0), (0, 91), ("1", 2), (None, 2), (True, 1),
+                                         (float("nan"), 1)])
+    def test_invalid_locations(self, lon, lat):
+        assert PS.game.location_cell(lon, lat) is None
+
+    def test_without_consent_nothing_is_recorded(self, store):
+        assert self.send(store, 16.3, 48.1)["status"] == "no_consent"
+        self.setup_consent(store, on=False)
+        assert self.send(store, 16.3, 48.1)["status"] == "no_consent"
+        assert PS.run_location_rows(store) == []
+
+    def test_counts_per_cell_and_nothing_else_is_stored(self, store):
+        self.setup_consent(store)
+        assert self.send(store, 16.3, 48.1)["status"] == "recorded"
+        self.send(store, 16.4, 48.2)                                   # the same cell
+        self.send(store, 100.0, 10.0)
+        assert PS.run_location_rows(store) == [{"lon": 100.25, "lat": 10.25, "runs": 1},
+                                               {"lon": 16.25, "lat": 48.25, "runs": 2}]
+        with open(os.path.join(store.root, "ledger", "run_locations.json")) as fh:
+            text = fh.read()
+        assert "7" not in text.replace("16.25", "").replace("48.25", "") \
+            .replace("100.25", "").replace("10.25", "") and "uid" not in text
+
+    def test_daily_quota_is_in_memory_and_per_user(self, store):
+        self.setup_consent(store)
+        quota = {}
+        for _ in range(PS.game.LOCATIONS_PER_DAY):
+            assert self.send(store, 1, 1, quota=quota)["status"] == "recorded"
+        assert self.send(store, 1, 1, quota=quota)["status"] == "daily_limit"
+        assert self.send(store, 1, 1, quota=quota, day="2026-12-01")["status"] == "recorded"
+        assert not os.path.exists(os.path.join(store.root, "ledger", "7", "quota.json"))
+
+    def test_over_http_and_public_read(self, store):
+        server = PS.make_server(store, "127.0.0.1", 0, verify=lambda t: {"uid": 7, "name": "S"},
+                                now=lambda: NOW)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            call = TestHttp.call
+            assert call(base + "/location", "t", {"lon": 1, "lat": 2})[1]["status"] == "no_consent"
+            call(base + "/profile", "t", {"share_locations": True})
+            assert call(base + "/location", "t", {"lon": 1, "lat": 2})[1]["status"] == "recorded"
+            assert call(base + "/run_locations")[1] == {"rows": [{"lon": 1.25, "lat": 2.25, "runs": 1}]}
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
 class TestIdentity:
     class _Resp:
         def __init__(self, body):
@@ -456,7 +533,7 @@ class TestHttp:
         assert self.call(base + "/profile", "tok7",
                          {"show_on_leaderboard": True, "display_name": "Sev"})[1] == \
             {"show_on_leaderboard": True, "display_name": "Sev", "country": "",
-             "academy_completed": []}
+             "share_locations": False, "academy_completed": []}
         self.call(base + "/claim", "tok7", claim(1))
         assert self.call(base + "/me", "tok7")[1]["profile"]["display_name"] == "Sev"
         code, res = self.call(base + "/leaderboard", "tok8")
@@ -491,8 +568,8 @@ class TestHttp:
         assert self.call(base + "/field_test", "tok7")[1]["highscore"] == 700
         assert self.call(base + "/field_test/record", "tok8")[1] == {"record_score": 700,
                                                                      "record_initials": "MO"}
-        for path in ("/shop", "/field_test/record"):
-            assert self.call(base + path)[0] == 401
+        assert self.call(base + "/shop")[0] == 401                       # needs a login
+        assert self.call(base + "/field_test/record")[1]["record_score"] == 700   # public
 
     def test_unknown_path(self, base):
         assert self.call(base + "/nothing", "tok7")[0] == 404
