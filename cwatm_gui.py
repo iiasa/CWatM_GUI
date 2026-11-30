@@ -120,9 +120,16 @@ def _run_notebooklm_login_child(args):
     return _login_main(args)
 
 
+def _run_forget_login_child(args):
+    """--forget-login: the uninstaller asks the program to drop its stored logins."""
+    from src.gui.utils.uninstall_helper import main as _forget_main
+    return _forget_main(args)
+
+
 _CHILD_DISPATCH = (
     ("--run-cwatm", _run_model_child),
     ("--notebooklm-browser-login", _run_notebooklm_login_child),
+    ("--forget-login", _run_forget_login_child),
 )
 
 

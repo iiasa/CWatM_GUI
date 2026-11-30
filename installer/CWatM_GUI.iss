@@ -128,3 +128,54 @@ Root: HKCU; Subkey: "Software\Classes\Applications\{#MyAppExeName}\shell\open\co
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ --- user data on uninstall (Microsoft Store policy: a clean uninstall) ---------
+  The program folder is always removed. What CWatM GUI keeps of the user's own is
+  removed only when the user says so (default: keep), because the Journal of Runs and
+  the settings are the user's work. "Everything" means exactly what the privacy notice
+  lists:
+    - the Accelerator login (Windows Credential Manager) and the CWatM AI Google session
+      -> removed by the program itself ("CWatM_GUI.exe --forget-login", uninstall_helper.py),
+         which still exists at this point because files are removed after usUninstall;
+    - %LOCALAPPDATA%\CWatM_GUI (gui.log, run journal, settings snapshots, caches);
+    - HKCU\Software\IIASA\CWatM_GUI (window layout, Preferences, recent files).
+  A Run History folder the user chose elsewhere, PathOut results and settings files are
+  never touched. A silent uninstall keeps everything unless /REMOVEUSERDATA is given. }
+var
+  RemoveUserData: Boolean;
+
+function WantsUserDataRemoved(): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/REMOVEUSERDATA') = 0 then
+      Result := True;
+  if (not Result) and (not UninstallSilent) then
+    Result := SuppressibleMsgBox(
+      'Also remove your CWatM GUI settings, run journal and stored logins from this computer?'#13#10#13#10 +
+      'This deletes %LOCALAPPDATA%\CWatM_GUI, the CWatM GUI registry settings and the saved '#13#10 +
+      'CWatM account and CWatM AI (Google) logins. Your settings files, results and a Run '#13#10 +
+      'History folder you chose yourself are not touched.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    RemoveUserData := WantsUserDataRemoved();
+    if RemoveUserData then
+      Exec(ExpandConstant('{app}\{#MyAppExeName}'), '--forget-login', '', SW_HIDE,
+           ewWaitUntilTerminated, ResultCode);
+  end;
+  if (CurUninstallStep = usPostUninstall) and RemoveUserData then
+  begin
+    DelTree(ExpandConstant('{localappdata}\CWatM_GUI'), True, True, True);
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\IIASA\CWatM_GUI');
+  end;
+end;

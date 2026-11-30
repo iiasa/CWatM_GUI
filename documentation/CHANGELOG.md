@@ -30,6 +30,10 @@ earlier test accounts is gone: this is a clean start.
 - **Translations**: the login, account, leaderboard, Shop and Preferences ▸ Account texts are
   translated into all 13 GUI languages, and window titles and input hints now follow the
   language too. A test now stops a new English text from being added without its translations.
+  Every text of the GUI is now translated, including combo boxes, table headers and tab titles.
+- **Uninstalling**: the uninstaller asks whether to also remove your settings, run journal and
+  stored logins (CWatM account, CWatM AI); the default keeps them. Your settings files and
+  results are never touched.
 
 ---
 

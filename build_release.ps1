@@ -87,6 +87,29 @@ function Invoke-Sign([string[]]$Files) {
     if ($LASTEXITCODE -ne 0) { throw "signtool failed (exit $LASTEXITCODE)" }
 }
 
+function Invoke-SignTree([string]$Root) {
+    # Microsoft Store policy 10.2.9 (EXE/MSI submissions): the installer AND ALL ITS PE FILES
+    # must be signed. A PyInstaller build is full of third-party .dll/.pyd files; most
+    # ship signed or unsigned depending on the wheel, so sign every PE file that is not
+    # signed yet (a vendor's own valid signature is kept), in batches (command-line
+    # length), then verify that none is left.
+    $ext = '*.exe', '*.dll', '*.pyd', '*.ocx', '*.sys', '*.node'
+    $unsigned = @(Get-ChildItem $Root -Recurse -File -Include $ext |
+        Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -eq 'NotSigned' } |
+        ForEach-Object { $_.FullName })
+    if (-not $SignThumbprint) {
+        Write-Host "NOT signed (no -SignThumbprint / CWATM_SIGN_THUMBPRINT): $($unsigned.Count) unsigned PE file(s) under $Root" -ForegroundColor Yellow
+        return
+    }
+    for ($i = 0; $i -lt $unsigned.Count; $i += 40) {
+        Invoke-Sign ($unsigned[$i..([Math]::Min($i + 39, $unsigned.Count - 1))])
+    }
+    $left = @(Get-ChildItem $Root -Recurse -File -Include $ext |
+        Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -eq 'NotSigned' })
+    if ($left.Count) { throw "$($left.Count) PE file(s) still unsigned, e.g. $($left[0].FullName)" }
+    Write-Host "Signed $($unsigned.Count) PE file(s); every PE file under $Root now carries a signature." -ForegroundColor Green
+}
+
 # --------------------------------------------------------------- venv (local copy)
 if ($Steps -contains 'venv') {
     if ($ForceVenv -or -not (Test-Path $venvPython)) {
@@ -137,9 +160,8 @@ if ($Steps -contains 'build') {
         foreach ($p in 'dist\CWatM_GUI\CWatM_GUI.exe', 'dist\CWatM_GUI\_internal\CWatM_model.exe') {
             if (-not (Test-Path (Join-Path $Work $p))) { throw "Build did not produce $p" }
         }
-        # sign both exes BEFORE the installer packs them
-        Invoke-Sign @((Join-Path $Work 'dist\CWatM_GUI\CWatM_GUI.exe'),
-                      (Join-Path $Work 'dist\CWatM_GUI\_internal\CWatM_model.exe'))
+        # sign EVERY PE file (both exes, all .dll/.pyd of _internal) BEFORE the installer packs them
+        Invoke-SignTree (Join-Path $Work 'dist\CWatM_GUI')
     }
 }
 

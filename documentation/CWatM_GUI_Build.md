@@ -90,7 +90,10 @@ user change the folder. Copies **`dist\CWatM_GUI\*`** verbatim (`recursesubdirs
 createallsubdirs`) so `_internal\` keeps its exact layout. Optional **[Tasks]**: desktop
 shortcut, `.ini` **"Open with"** association (per-user `HKCU\Software\Classes` ProgID +
 `OpenWithProgids` — does not hijack the default `.ini` handler; passes `"%1"`), launch
-after install. The uninstaller leaves user data (QSettings, `%LOCALAPPDATA%\CWatM_GUI`).
+after install. The uninstaller **asks** whether to also remove user data (default: keep) — the
+`[Code]` section at the end of the script: `CWatM_GUI.exe --forget-login` (drops the keyring login and
+the CWatM AI session, `uninstall_helper.py`), then `%LOCALAPPDATA%\CWatM_GUI` and
+`HKCU\Software\IIASA\CWatM_GUI`; silent uninstall keeps data unless `/REMOVEUSERDATA`.
 Keep the fixed `AppId` GUID.
 - `ISCC.exe` location differs per machine — probe `C:\Apps\Inno Setup 7\ISCC.exe` and
   `%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe`.
@@ -117,7 +120,9 @@ because PyInstaller + Inno Setup reading/writing ~950 MB over SMB dominates a re
 | `copyback` | `dist\CWatM_GUI` → `P:\…\gui\dist\CWatM_GUI` (`/MIR`) and the setup → `P:\…\gui\installer\Output\`. The only P: write of the build. |
 
 **Signing and checksums** (`security.md` #3): with a code-signing thumbprint in
-`CWATM_SIGN_THUMBPRINT` (or `-SignThumbprint`) the script signs both exes after the
+`CWATM_SIGN_THUMBPRINT` (or `-SignThumbprint`) the script signs **every PE file** of the build
+(`Invoke-SignTree`: both exes and each `_internal` `.dll`/`.pyd` that is not signed yet — a vendor's
+valid signature is kept — then verifies none is left; Microsoft Store policy 10.2.9) after the
 build and the setup after Inno Setup (`Invoke-Sign`: signtool, SHA-256, RFC 3161
 timestamp); without one it prints "NOT signed" and continues. `/creategui`'s
 `publish_gui.ps1` checks each published file's SHA-256 and writes **`SHA256SUMS.txt`**

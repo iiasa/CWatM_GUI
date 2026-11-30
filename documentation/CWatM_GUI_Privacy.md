@@ -43,8 +43,13 @@ IIASA]*.
 | The CWatM AI Google session, if you use CWatM AI | `%USERPROFILE%\.notebooklm\` (a file that **acts like a password for your Google account** - delete it to end the session) | to ask NotebookLM with your own account |
 | Temporary map and plot pages, tile cache | per-user temporary folders, removed when the window closes | to show maps and plots |
 
-Uninstalling the application leaves these user folders and registry entries in place; delete
-them by hand if you want to remove everything.
+When you uninstall the application, the uninstaller **asks** whether to remove these as well
+(the default answer keeps them): the settings in the registry, `%LOCALAPPDATA%\CWatM_GUI\`, and
+the stored logins (the CWatM account token and the CWatM AI Google session). Answer *Yes* to
+remove everything the application keeps on your computer; a Run History folder you chose
+yourself, your settings files and your results are never touched. A silent uninstall keeps
+everything unless `/REMOVEUSERDATA` is given. Your CWatM account data on the server is removed
+separately, with *Reset my CWatM history* in the account window.
 
 ## Connections the application makes
 
