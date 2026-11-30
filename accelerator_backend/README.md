@@ -37,7 +37,14 @@ API call wakes it when it sleeps).
   `GET /run_locations` (public): one anonymous count per 0.5° cell, only with the user's
   consent (profile `share_locations`, checked by the service), stored as +1 in one file
   (`ledger/run_locations.json`) with no user and no date; a per-user daily cap is kept in
-  memory only. The "where users are" map layer is not offered. Rules: `award_run.py`, `badges.py`,
+  memory only. The "where users are" map layer is not offered.
+  `POST /touch` (a login) settles the **point decay** (-3 % after one week without a login,
+  then -5 % of the rest per week, never below 5; recorded as immutable `decay/` events; the
+  balance shown, spent and ranked is earned - purchases - decay, earned points and badges
+  never decay). `GET /export` returns everything stored for the caller; `POST /delete
+  {"confirm": true}` removes the caller's whole `ledger/<uid>/` folder (the anonymous
+  aggregates - location counts, Field Test record - contain no user and stay; the
+  Accelerator account itself is Accelerator's). Leaderboard ranks by the balance. Rules: `award_run.py`, `badges.py`,
   `game.py` (Shop prices, Academy, feature tiers, Field Test). Points = counted runs +
   5 per Academy level; balance = points - purchases.
 - `event_store.py` - one tiny immutable file per event in the routine's read-write folder
@@ -67,7 +74,7 @@ fingerprint (the file name). Badges follow the earned points (`badges.py`).
 service (`award_run`, `get_status`, `touch_activity`; address from
 `accelerator_config.points_service_url()`, override `CWATM_GUI_POINTS_URL`, default
 `https://cwatm-points.wkube.iiasa.ac.at` - the name must match the `TUNNEL_NAME` used when
-dispatching). Not built yet: point decay, export / delete account. The privacy notice (`documentation/CWatM_Account_Privacy.md`)
+dispatching). Everything the old account did is built except the user-location map layer. The privacy notice (`documentation/CWatM_Account_Privacy.md`)
 still describes the old Supabase account and must be rewritten before release.
 
 The earlier GitHub-Actions validator, job-dispatch writer and manual probes were removed:

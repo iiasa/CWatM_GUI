@@ -28,6 +28,9 @@ class _Auth:
     def get_access_token(self):
         return "tok"
 
+    def logout(self):
+        pass
+
     def who_am_i(self):
         return {"full_name": "Test User", "email": "t@example.org", "uid": 42, "roles": []}
 
@@ -94,6 +97,17 @@ def test_locations_need_consent_and_are_public_cells(client):
     assert client.record_location(16.357, 48.067)["status"] == "recorded"
     assert client.get_run_locations() == [{"lon": 16.25, "lat": 48.25, "runs": 1}]
     assert client.update_profile(True, "T")["profile"]["share_locations"] is True   # kept
+
+
+def test_touch_export_and_delete(client):
+    _earn(client, 3)
+    touched = client.touch_activity()
+    assert touched["status"] == "active" and touched["decayed_points"] == 0
+    assert touched["profile"]["username"] == "Test User" and touched["earned_points"] == 3
+    data = client.export_data()
+    assert data["points"]["earned"] == 3 and len(data["runs"]) == 3
+    assert client.delete_account()["status"] == "deleted"
+    assert client.get_status()["earned_points"] == 0                 # nothing left
 
 
 def _earn(client, n):

@@ -5,6 +5,8 @@ A small HTTP API the desktop GUI calls with the user's Accelerator access token:
     GET  /health            -> {"ok": true}
     GET  /me                -> the caller's points, badges, next badge, badge ladder, profile
     POST /claim             -> {"settings_hash", "timesteps"} : "this run completed"
+    POST /touch             -> "the GUI is in use": settles the point decay, restarts the clock
+    GET  /export            -> everything stored for the caller      POST /delete {"confirm": true}
     POST /profile           -> any of {"show_on_leaderboard", "display_name", "country",
                                "share_locations"} (only the keys sent change)
     POST /location          -> {"lon", "lat"} one counted run, anonymous, needs consent
@@ -92,6 +94,59 @@ def clean_profile(body, current=None):
     return out
 
 
+def _moment(now):
+    return now() if callable(now) else now
+
+
+def earned_of(store, uid):
+    return points_of(store, uid)
+
+
+def decayed_of(store, uid):
+    return sum(int(e.get("points") or 0) for e in store.decay_events(uid))
+
+
+def pending_decay(store, uid, moment):
+    """The decay due now, not yet recorded: ``(points, new weeks, total weeks)``. A user who
+    never logged in since the service knows them has no clock yet - nothing is due."""
+    act = store.read_activity(uid)
+    last = game.parse_time(act.get("last_active_at"))
+    if last is None:
+        return 0, 0, 0
+    recorded = points_of(store, uid) - spent_of(store, uid) - decayed_of(store, uid)
+    return game.decay_due(recorded, last, int(act.get("decay_weeks_applied") or 0), moment)
+
+
+def balance_of(store, uid, moment):
+    """What can be spent (and what ranks): earned - purchases - decay, the decay due now
+    included."""
+    return points_of(store, uid) - spent_of(store, uid) - decayed_of(store, uid) \
+        - pending_decay(store, uid, moment)[0]
+
+
+def settle_decay(store, uid, moment):
+    """Record the decay due (one immutable event) and remember the weeks it covered."""
+    points, new_weeks, total_weeks = pending_decay(store, uid, moment)
+    if new_weeks > 0:
+        if points > 0:
+            before = points_of(store, uid) - spent_of(store, uid) - decayed_of(store, uid)
+            store.write_decay(uid, moment.strftime("%Y%m%dT%H%M%S%f"), {
+                "points": points, "weeks": total_weeks, "from_balance": before,
+                "decayed_at": moment.isoformat()})
+        act = store.read_activity(uid)
+        store.write_activity(uid, {**act, "decay_weeks_applied": total_weeks})
+    return {"points": points, "weeks": total_weeks}
+
+
+def handle_touch(store, uid, now=_utc_now):
+    """A login = the GUI is used: settle the decay due, restart the clock."""
+    moment = _moment(now)
+    decay = settle_decay(store, uid, moment)
+    store.write_activity(uid, {"last_active_at": moment.isoformat(), "decay_weeks_applied": 0})
+    return {**status_of(store, uid, moment=moment), "status": "active",
+            "decayed_points": decay["points"], "inactive_weeks": decay["weeks"]}
+
+
 def points_of(store, uid):
     """Points ever earned: one per counted run + the Academy's points (never go down)."""
     return len(run_state(store.run_filenames(uid), "")[0]) \
@@ -110,7 +165,7 @@ def purchases_list(store, uid):
             for it in (game.item(i[0]) for i in game.ITEMS) if it["code"] in mine]
 
 
-def status_of(store, uid, points=None):
+def status_of(store, uid, points=None, moment=None):
     """What the GUI shows: points (= recorded runs), badges held, the next badge, the
     whole badge ladder and the caller's profile."""
     if points is None:
@@ -118,7 +173,13 @@ def status_of(store, uid, points=None):
     held = store.badge_codes(uid)
     held_badges = [b for b in LADDER if b["code"] in held]
     profile = store.read_profile(uid)
-    return {"earned_points": points, "balance": points - spent_of(store, uid),
+    moment = moment or _utc_now()
+    events = store.decay_events(uid)
+    last = events[-1] if events else {}
+    return {"earned_points": points, "balance": balance_of(store, uid, moment),
+            "last_decay": {"points": int(last.get("points") or 0),
+                           "weeks": int(last.get("weeks") or 0),
+                           "decayed_at": last.get("decayed_at")} if last else None,
             "badges": held_badges, "next_badge": badges.next_badge(points),
             "ladder": LADDER, "purchases": purchases_list(store, uid),
             "profile": {"show_on_leaderboard": bool(profile.get("show_on_leaderboard")),
@@ -128,17 +189,18 @@ def status_of(store, uid, points=None):
                         "academy_completed": store.academy_levels(uid)}}
 
 
-def leaderboard_entries(store):
-    """(points, display name, top badge code, uid, country) of every user who opted in, best first;
-    ties are ordered by display name."""
+def leaderboard_entries(store, moment=None):
+    """(balance, display name, top badge code, uid, country) of every user who opted in,
+    best first - ranked by the points they have (after purchases and decay), the badge is
+    the highest ever earned; ties are ordered by display name."""
+    moment = moment or _utc_now()
     entries = []
     for uid in store.user_ids():
         profile = store.read_profile(uid)
         if not profile.get("show_on_leaderboard") or not profile.get("display_name"):
             continue
-        points = points_of(store, uid)
-        top = (badges.earned_badges(points) or [None])[-1]
-        entries.append((points, profile["display_name"], top, uid,
+        top = (badges.earned_badges(points_of(store, uid)) or [None])[-1]
+        entries.append((balance_of(store, uid, moment), profile["display_name"], top, uid,
                         profile.get("country") or ""))
     entries.sort(key=lambda e: (-e[0], e[1].lower()))
     return entries
@@ -151,6 +213,36 @@ def leaderboard_rows(entries, caller_uid, limit=100):
     return [{"rank": i, "username": name, "country": country, "total_points": points,
              "top_badge": names.get(top), "top_badge_code": top, "is_me": uid == caller_uid}
             for i, (points, name, top, uid, country) in enumerate(entries[:limit], 1)]
+
+
+def export_of(store, uid, now=_utc_now):
+    """Everything stored for the caller, as one JSON document."""
+    moment = _moment(now)
+
+    def runs(names):
+        return [{"date": p[0], "fingerprint": p[1]}
+                for p in map(ledger_paths.parse_run_filename, names) if p]
+    st = status_of(store, uid, moment=moment)
+    return {"exported_at": moment.isoformat(), "account_id": uid,
+            "points": {"earned": st["earned_points"], "balance": st["balance"],
+                       "spent": spent_of(store, uid), "decayed": decayed_of(store, uid)},
+            "profile": store.read_profile(uid),
+            "runs": runs(store.run_filenames(uid)),
+            "badges": store.read_all(uid, "badges"),
+            "purchases": store.purchases(uid),
+            "academy": {"completed": store.academy_levels(uid),
+                        "points_levels": sorted(store.academy_point_levels(uid))},
+            "feature_runs": {f: runs(store.feature_filenames(uid, f)) for f in game.FEATURES},
+            "field_test": store.read_field_test(uid),
+            "activity": store.read_activity(uid),
+            "decay": store.decay_events(uid)}
+
+
+def handle_delete(store, uid, body):
+    """Delete everything stored for the caller - only on an explicit ``confirm: true``."""
+    if body.get("confirm") is not True:
+        return 400, {"error": "confirm_required"}
+    return {"status": "deleted" if store.delete_user(uid) else "nothing_stored"}
 
 
 def handle_claim(store, uid, claim, now=_utc_now):
@@ -183,13 +275,14 @@ def _new_badges(store, uid, points, moment):
 
 
 def handle_buy(store, uid, code, now=_utc_now):
-    status = status_of(store, uid)
+    settle_decay(store, uid, _moment(now))            # the decay is recorded before charging
+    status = status_of(store, uid, moment=_moment(now))
     owned = set(store.purchases(uid))
     result = game.decide_buy(code, owned, {b["code"] for b in status["badges"]},
                              status["balance"])
     if result["status"] == "bought":
         store.write_purchase(uid, code, result["price"], False, now().isoformat())
-    return {**status_of(store, uid), **result}
+    return {**status_of(store, uid, moment=_moment(now)), **result}
 
 
 def handle_reward(store, uid, reward, now=_utc_now, reset=False):
@@ -197,7 +290,8 @@ def handle_reward(store, uid, reward, now=_utc_now, reset=False):
     for free are ever taken back - never one that was bought."""
     codes = game.items_of_reward(reward) if isinstance(reward, str) else []
     if not codes:
-        return {**status_of(store, uid), "status": "unknown_reward", "reward": reward}
+        return {**status_of(store, uid, moment=_moment(now)), "status": "unknown_reward",
+                "reward": reward}
     changed = []
     for code in codes:
         if reset:
@@ -208,7 +302,7 @@ def handle_reward(store, uid, reward, now=_utc_now, reset=False):
         elif store.write_purchase(uid, code, 0, True, now().isoformat()):
             changed.append(code)
     done, idle = ("reset", "not_owned") if reset else ("granted", "already_owned")
-    return {**status_of(store, uid), "status": done if changed else idle,
+    return {**status_of(store, uid, moment=_moment(now)), "status": done if changed else idle,
             "reward": reward, "items": changed}
 
 
@@ -222,7 +316,7 @@ def handle_academy(store, uid, level, now=_utc_now):
     if store.write_academy_points(uid, level, game.ACADEMY_POINTS):
         result.update(status="awarded", points_awarded=game.ACADEMY_POINTS)
         result["new_badges"] = _new_badges(store, uid, points_of(store, uid), moment)
-    st = status_of(store, uid)
+    st = status_of(store, uid, moment=moment)
     return {**result, "earned_points": st["earned_points"], "balance": st["balance"],
             "total_points": st["earned_points"],
             "academy_completed": store.academy_levels(uid)}
@@ -332,7 +426,7 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
 
     def ranking(caller_uid):
         if board["at"] is None or clock() - board["at"] > LEADERBOARD_TTL_SECONDS:
-            board["entries"] = leaderboard_entries(store)
+            board["entries"] = leaderboard_entries(store, now())
             board["at"] = clock()
         return leaderboard_rows(board["entries"], caller_uid)
 
@@ -383,7 +477,7 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                     return 400, {"error": "bad_profile"}
                 store.write_profile(uid, cleaned)
                 forget_ranking()
-                return status_of(store, uid)["profile"]
+                return status_of(store, uid, moment=now())["profile"]
 
             def academy(uid, body):
                 result = handle_academy(store, uid, body.get("level"), now)
@@ -395,6 +489,11 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 store.reset_academy(uid)
                 return {"status": "reset", "academy_completed": []}
 
+            def delete(uid, body):
+                result = handle_delete(store, uid, body)
+                forget_ranking()
+                return result
+
             def location(uid, body):
                 return handle_location(store, uid, body, location_quota,
                                        now().strftime("%Y-%m-%d"))
@@ -403,18 +502,21 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 return handle_field_test_score(store, uid, body, now)
 
             get = {
-                "/me": lambda uid, _b: {"uid": uid, **status_of(store, uid)},
+                "/me": lambda uid, _b: {"uid": uid, **status_of(store, uid, moment=now())},
                 "/leaderboard": lambda uid, _b: {"rows": ranking(uid)},
                 "/shop": lambda uid, _b: {"items": game.items_for_sale()},
                 "/feature_badges": lambda uid, _b: feature_badges(store, uid),
                 "/field_test": lambda uid, _b: field_test_scores(store, uid),
                 "/field_test/record": lambda uid, _b: field_test_scores(store),
                 "/run_locations": lambda uid, _b: {"rows": run_location_rows(store)},
+                "/export": lambda uid, _b: export_of(store, uid, now),
             }
             post = {
                 "/claim": claim,
                 "/profile": profile,
                 "/location": location,
+                "/touch": lambda uid, _b: handle_touch(store, uid, now),
+                "/delete": delete,
                 "/buy": lambda uid, body: handle_buy(store, uid, body.get("item"), now),
                 "/reward": lambda uid, body: handle_reward(store, uid, body.get("reward"), now),
                 "/reward/reset": lambda uid, body: handle_reward(

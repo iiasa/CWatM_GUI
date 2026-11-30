@@ -1240,6 +1240,37 @@ class TestAcceleratorDialogs:
         mw_logged_in.worker.succeeded.emit("update_profile", saved)
         assert d.cb_leaderboard.isChecked() and d.status.text() == "Saved."
 
+    def test_account_window_shows_decay_and_the_balance(self, mw_logged_in):
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
+        d = AcceleratorAccountWindow(mw_logged_in)
+        mw_logged_in.worker.succeeded.emit("get_status", {
+            **self.ACCOUNT, "balance": 4,
+            "last_decay": {"points": 2, "weeks": 3, "decayed_at": "2026-11-01T10:00:00+00:00"}})
+        assert "Points: 4" in d.lbl_points.text() and "earned in total: 6" in d.lbl_points.text()
+        assert "-3 %" in d.lbl_decay.text() and "Last decay: -2 points" in d.lbl_decay.text()
+
+    def test_export_saves_the_answer_and_delete_asks_first(self, mw_logged_in, monkeypatch,
+                                                           tmp_path):
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
+        d = AcceleratorAccountWindow(mw_logged_in)
+        d.show()
+        out = tmp_path / "data.json"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+        d._run("export_data")
+        mw_logged_in.worker.succeeded.emit("export_data", {"account_id": 5})
+        assert '"account_id": 5' in out.read_text(encoding="utf-8")
+        mw_logged_in.worker.sent.clear()
+        monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: QMessageBox.Cancel)
+        d._do_delete()
+        assert mw_logged_in.worker.sent == []                        # cancelled: nothing sent
+        monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: QMessageBox.Yes)
+        monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+        d._do_delete()
+        assert mw_logged_in.worker.sent == [("delete_account", (), {})]
+        mw_logged_in.worker.succeeded.emit("delete_account", {"status": "deleted"})
+        assert not d.isVisible()
+
     def test_account_window_logs_out(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
         d = AcceleratorAccountWindow(mw_logged_in)

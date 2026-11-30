@@ -1,10 +1,11 @@
-"""The rest of the game rules - the Shop, the Academy, the feature badges and the Field
-Test - ported from the old server's functions (``supabase/migrations``: ``shop*``,
-``academy_progress``, ``feature_runs_distinct``, ``field_test_*``). Pure logic, no I/O.
-
-Not ported: the point decay (inactive users lose points) - it needs a clock per user and
-was the most contested rule; add it here when it is wanted again.
+"""The rest of the game rules - the Shop, the Academy, the feature badges, the Field
+Test and the point decay - ported from the old server's functions (``supabase/migrations``:
+``shop*``, ``academy_progress``, ``feature_runs_distinct``, ``field_test_*``,
+``point_decay``). Pure logic, no I/O.
 """
+
+import datetime
+from decimal import Decimal
 
 # ---- the Shop (final prices: shop_animals_v2 + shop_salmon) ---------------------------
 SHOP_BADGE = "breg"                                   # needed before anything is sold
@@ -111,3 +112,36 @@ def location_cell(lon, lat):
     def centre(v, limit):
         return min(int(v // step) * step + step / 2, limit - step / 2)
     return centre(lon, 180), centre(lat, 90)
+
+
+# ---- point decay (the old ``_decay_due``): points of the balance fade without a login -----
+DECAY_FIRST_WEEK_PCT = 3          # after the first week without use
+DECAY_WEEKLY_PCT = 5              # for every further week
+DECAY_MIN_POINTS = 5              # the balance never decays below this
+_WEEK_SECONDS = 7 * 24 * 3600
+
+
+def decay_due(balance, last_active, weeks_applied, now):
+    """``(points to take, new weeks, total weeks)`` for a balance that has not been used
+    (logged in) since ``last_active``; ``weeks_applied`` weeks were settled already. Earned
+    points and badges never decay - only the spendable balance."""
+    total = int((now - last_active).total_seconds() // _WEEK_SECONDS)
+    if total <= weeks_applied:
+        return 0, 0, total
+    if balance <= DECAY_MIN_POINTS:
+        return 0, total - weeks_applied, total             # nothing to take
+    first = 1 - Decimal(DECAY_FIRST_WEEK_PCT) / 100
+    weekly = 1 - Decimal(DECAY_WEEKLY_PCT) / 100
+    factor = first * weekly ** (total - 1) if weeks_applied == 0 \
+        else weekly ** (total - weeks_applied)
+    kept = max(DECAY_MIN_POINTS, int((balance * factor).to_integral_value(rounding="ROUND_HALF_UP")))
+    return balance - kept, total - weeks_applied, total
+
+
+def parse_time(text):
+    """An ISO time stored by the service, or ``None``."""
+    try:
+        value = datetime.datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=datetime.timezone.utc)

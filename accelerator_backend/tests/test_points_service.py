@@ -174,8 +174,10 @@ class TestCountry:
 
 
 def earn(store, uid, n):
+    """n counted runs, spread over days (at most 15 a day: the daily cap is 20)."""
     for k in range(n):
-        PS.handle_claim(store, uid, claim(uid * 1000 + k), lambda: NOW)
+        day = NOW - datetime.timedelta(days=k // 15)
+        PS.handle_claim(store, uid, claim(uid * 1000 + k), lambda day=day: day)
 
 
 class TestShop:
@@ -369,6 +371,131 @@ class TestRunLocations:
             call(base + "/profile", "t", {"share_locations": True})
             assert call(base + "/location", "t", {"lon": 1, "lat": 2})[1]["status"] == "recorded"
             assert call(base + "/run_locations")[1] == {"rows": [{"lon": 1.25, "lat": 2.25, "runs": 1}]}
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+WEEK = datetime.timedelta(weeks=1)
+
+
+class TestDecayRules:
+    D = staticmethod(PS.game.decay_due)
+
+    def test_nothing_within_the_first_week(self):
+        assert self.D(100, NOW, 0, NOW + datetime.timedelta(days=6)) == (0, 0, 0)
+
+    def test_first_week_is_three_percent_then_five_per_week(self):
+        assert self.D(100, NOW, 0, NOW + WEEK) == (3, 1, 1)
+        assert self.D(100, NOW, 0, NOW + 2 * WEEK) == (8, 2, 2)            # 100 * .97 * .95
+        assert self.D(100, NOW, 1, NOW + 2 * WEEK) == (5, 1, 2)            # one more week: -5 %
+
+    def test_never_below_five_and_nothing_to_take_at_or_under_it(self):
+        assert self.D(6, NOW, 0, NOW + 10 * WEEK)[0] == 1                  # kept at 5
+        assert self.D(5, NOW, 0, NOW + 10 * WEEK) == (0, 10, 10)
+        assert self.D(0, NOW, 0, NOW + 3 * WEEK) == (0, 3, 3)
+
+
+class TestDecay:
+    def test_no_clock_no_decay(self, store):
+        earn(store, 7, 20)
+        assert PS.balance_of(store, 7, NOW + 50 * WEEK) == 20
+
+    def test_touch_settles_the_decay_and_restarts_the_clock(self, store):
+        earn(store, 7, 40)
+        PS.handle_touch(store, 7, lambda: NOW)
+        later = NOW + 2 * WEEK
+        assert PS.balance_of(store, 7, later) == 37                   # 40 * .97 * .95, due not recorded
+        res = PS.handle_touch(store, 7, lambda: later)
+        assert res["decayed_points"] == 3 and res["inactive_weeks"] == 2
+        assert res["balance"] == 37 and res["earned_points"] == 40
+        assert res["last_decay"]["points"] == 3
+        assert [b["code"] for b in res["badges"]][:1] == ["breg"]       # badges never decay
+        assert PS.handle_touch(store, 7, lambda: later)["decayed_points"] == 0   # once
+
+    def test_a_week_without_use_takes_nothing_twice(self, store):
+        earn(store, 7, 40)
+        PS.handle_touch(store, 7, lambda: NOW)
+        PS.settle_decay(store, 7, NOW + WEEK)
+        PS.settle_decay(store, 7, NOW + WEEK + datetime.timedelta(days=1))
+        assert PS.decayed_of(store, 7) == 1                              # 40 * 3 % = 1.2 -> 1
+
+    def test_buying_is_charged_after_the_decay(self, store):
+        earn(store, 7, 40)
+        PS.handle_touch(store, 7, lambda: NOW)
+        res = PS.handle_buy(store, 7, "trout", lambda: NOW + 2 * WEEK)    # 37 - 10
+        assert res["status"] == "bought" and res["balance"] == 27
+        assert res["earned_points"] == 40
+
+    def test_the_leaderboard_ranks_by_what_is_left(self, store):
+        for uid, name, runs in ((7, "Seven", 12), (8, "Eight", 11)):
+            store.write_profile(uid, {"show_on_leaderboard": True, "display_name": name})
+            earn(store, uid, runs)
+        PS.handle_buy(store, 7, "trout", lambda: NOW)                    # 12 - 10 = 2
+        rows = PS.leaderboard_rows(PS.leaderboard_entries(store, NOW), 7)
+        assert [(r["username"], r["total_points"]) for r in rows] == [("Eight", 11), ("Seven", 2)]
+        assert rows[1]["top_badge"] == "Breg"                            # the badge stays
+
+
+class TestExportAndDelete:
+    def fill(self, store):
+        earn(store, 7, 6)
+        store.write_profile(7, {"show_on_leaderboard": True, "display_name": "Sev"})
+        PS.handle_academy(store, 7, 1, lambda: NOW)
+        PS.handle_buy(store, 7, "bottle", lambda: NOW)
+        PS.handle_touch(store, 7, lambda: NOW)
+        PS.handle_feature_run(store, 7, {"feature": "glacier", **claim(99)}, lambda: NOW)
+        PS.handle_field_test_score(store, 7, {"score": 50, "initials": "ab"}, lambda: NOW)
+
+    def test_export_holds_everything_for_the_caller_only(self, store):
+        self.fill(store)
+        earn(store, 8, 3)
+        out = PS.export_of(store, 7, lambda: NOW)
+        assert out["account_id"] == 7 and len(out["runs"]) == 6
+        assert out["points"] == {"earned": 11, "balance": 9, "spent": 2, "decayed": 0}
+        assert out["profile"]["display_name"] == "Sev" and "breg" in out["badges"]
+        assert out["purchases"]["bottle"]["price_paid"] == 2
+        assert out["academy"] == {"completed": [1], "points_levels": [1]}
+        assert out["feature_runs"]["glacier"] == [{"date": TODAY, "fingerprint": setup(99)}]
+        assert out["field_test"]["highscore"] == 50 and out["activity"]["decay_weeks_applied"] == 0
+        assert all(r["fingerprint"] != setup(8 * 1000) for r in out["runs"])
+        json.dumps(out)                                            # a plain JSON document
+
+    def test_delete_needs_the_confirmation_and_removes_only_this_user(self, store):
+        self.fill(store)
+        earn(store, 8, 2)
+        assert PS.handle_delete(store, 7, {})[0] == 400
+        assert PS.handle_delete(store, 7, {"confirm": "yes"})[0] == 400
+        assert PS.handle_delete(store, 7, {"confirm": True}) == {"status": "deleted"}
+        assert store.run_filenames(7) == [] and store.read_profile(7) == {}
+        assert not os.path.exists(os.path.join(store.root, "ledger", "7"))
+        assert PS.points_of(store, 8) == 2
+        assert PS.handle_delete(store, 7, {"confirm": True}) == {"status": "nothing_stored"}
+
+    def test_a_deleted_user_is_off_the_leaderboard_and_can_start_again(self, store):
+        self.fill(store)
+        PS.handle_delete(store, 7, {"confirm": True})
+        assert PS.leaderboard_entries(store, NOW) == []
+        assert PS.handle_claim(store, 7, claim(1), lambda: NOW)["total_points"] == 1
+
+    def test_anonymous_aggregates_stay(self, store):
+        store.write_profile(7, {"share_locations": True})
+        PS.handle_location(store, 7, {"lon": 1, "lat": 1}, {}, TODAY)
+        PS.handle_field_test_score(store, 7, {"score": 50, "initials": "ab"}, lambda: NOW)
+        PS.handle_delete(store, 7, {"confirm": True})
+        assert PS.run_location_rows(store) and PS.field_test_scores(store)["record_score"] == 50
+
+    def test_over_http(self, store):
+        server = PS.make_server(store, "127.0.0.1", 0, verify=lambda t: {"uid": 7, "name": "S"},
+                                now=lambda: NOW)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            call = TestHttp.call
+            assert call(base + "/touch", "t", {})[1]["status"] == "active"
+            assert call(base + "/export", "t")[1]["account_id"] == 7
+            assert call(base + "/delete", "t", {})[0] == 400
+            assert call(base + "/delete", "t", {"confirm": True})[1]["status"] == "deleted"
         finally:
             server.shutdown()
             server.server_close()

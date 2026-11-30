@@ -1344,9 +1344,20 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         self.badge_grid.setVerticalSpacing(8)
         self.badge_grid.setAlignment(Qt.AlignLeft | Qt.AlignTop)
         body.addWidget(self.badge_host)
+        self.lbl_decay = self._note("")
+        body.addWidget(self.lbl_decay)
         body.addWidget(self._note(
             "One point for every full CWatM run with a model setup you have not "
             "counted before."))
+        addition_row = QHBoxLayout()
+        self.addition_button = QPushButton("Addition")
+        self.addition_button.setAutoDefault(False)
+        self.addition_button.setToolTip(
+            "Additional badges and your scoring in the CWatM Academy Field Test")
+        self.addition_button.clicked.connect(self._open_additions)
+        addition_row.addWidget(self.addition_button)
+        addition_row.addStretch(1)
+        body.addLayout(addition_row)
         body.addWidget(self._line())
 
         self.cb_leaderboard = QCheckBox(
@@ -1377,6 +1388,8 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         outer.addWidget(self._line())
         outer.addWidget(self.status)
         row = QHBoxLayout()
+        row.addWidget(self._button("Export my data…", lambda: self._run("export_data")))
+        row.addWidget(self._button("Delete my CWatM data…", self._do_delete))
         row.addStretch(1)
         row.addWidget(self._button("Log out", lambda: self._run("logout")))
         close = QPushButton("Close")
@@ -1398,7 +1411,18 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         points = int(status.get("earned_points") or 0)
         self.lbl_name.setText(profile.get("username", ""))
         self.lbl_email.setText(status.get("email", ""))
-        self.lbl_points.setText(f"Points: {points}")
+        balance = int(status.get("balance", points) or 0)
+        self.lbl_points.setText(f"Points: {balance}" if balance == points else
+                                f"Points: {balance}  ·  earned in total: {points}")
+        from src.gui.components.account_ui import DECAY_RULE
+        decay = DECAY_RULE
+        last = status.get("last_decay") or {}
+        if last.get("points"):
+            weeks = int(last.get("weeks") or 0)
+            decay += (f"\nLast decay: -{last['points']} points on "
+                      f"{_format_date(last.get('decayed_at'))} ({weeks} week"
+                      f"{'s' if weeks != 1 else ''} without use).")
+        self.lbl_decay.setText(decay)
         self._ladder = {b.get("code"): b.get("points_required")
                         for b in status.get("ladder") or [] if b.get("code")}
         nxt = status.get("next_badge")
@@ -1451,6 +1475,37 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         viewer.show()
         return viewer
 
+    def _open_additions(self):
+        """Additional badges (MoleFlow, pySnowClim, Glacier OGGM) and the Field Test."""
+        win = AdditionsWindow(self.mw)
+        self._additions = win
+        win.show()
+        return win
+
+    def _do_delete(self):
+        if QMessageBox.warning(
+                self, "Delete my CWatM data",
+                "Permanently delete everything the CWatM points service stores about you "
+                "- points, badges, purchases, Academy progress, your profile and Field "
+                "Test best?\n\nNot affected: your Accelerator account itself (delete that "
+                "at Accelerator), and the anonymous run-location counts and Field Test "
+                "record, which contain no user.\n\nThis cannot be undone.",
+                QMessageBox.Yes | QMessageBox.Cancel,
+                QMessageBox.Cancel) == QMessageBox.Yes:
+            self._run("delete_account")
+
+    def _save_export(self, data):
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export my data", "cwatm_account_data.json", "JSON (*.json)")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False, default=str)
+            self._say(f"Saved to {path}", "ok_color")
+        except OSError as e:
+            self._say(f"Could not save: {e}", "warn_color")
+
     def _do_save(self):
         show = self.cb_leaderboard.isChecked()
         name = self.ed_display_name.text().strip()
@@ -1463,6 +1518,12 @@ class AcceleratorAccountWindow(_AccountDialogBase):
     def handle_result(self, op, result):
         if op == "logout":
             self.accept()
+        elif op == "delete_account":
+            QMessageBox.information(self, "Delete my CWatM data",
+                                    "Your CWatM data was deleted and you are logged out.")
+            self.accept()
+        elif op == "export_data":
+            self._save_export(result or {})
         elif op in ("get_status", "update_profile") and isinstance(result, dict):
             self._fill(result)
             if op == "update_profile":

@@ -12,8 +12,9 @@ keep working unchanged; only the backend differs:
 - the leaderboard, Shop, rewards, Academy progress, feature badges and the Field Test are
   routes of the same service;
 - run locations (anonymous 0.5° cells, only with consent) and the public world-map data;
-- what has no counterpart yet (export / delete account)
-  answers ``not_available``; the UI treats that like any other failed request.
+- ``export_data`` / ``delete_account`` act on the data the service stores (never on the
+  Accelerator account); a ``not_available`` answer (service address unset) is treated by
+  the UI like any other failed request.
 
 Login is the device flow in ``accelerator_auth``: the user opens the Accelerator
 login page in a browser, gets a short code and types it into the GUI.
@@ -93,8 +94,10 @@ class AcceleratorAccountClient:
         return self._with_points(self._status(), _STATUS_TIMEOUT_S)
 
     def touch_activity(self):
-        """A login = the GUI is in use: fetch the points (waits for a sleeping service)."""
-        return self._with_points(self._status(), _WAKE_TIMEOUT_S)
+        """A login = the GUI is in use: the service settles the point decay due and
+        restarts the clock (waits for a sleeping service). The status, plus
+        ``decayed_points`` / ``inactive_weeks``."""
+        return self._merged(self._call("POST", "/touch", {}, _WAKE_TIMEOUT_S))
 
     # ---- the points service --------------------------------------------------------
     def _call(self, method, path, body=None, timeout=_STATUS_TIMEOUT_S, public=False):
@@ -134,7 +137,7 @@ class AcceleratorAccountClient:
     def _apply_points(status, me):
         """Merge the service's view (points, badges, purchases, profile settings)."""
         for key in ("earned_points", "balance", "badges", "next_badge", "ladder",
-                    "purchases"):
+                    "purchases", "last_decay"):
             if key in me:
                 status[key] = me[key]
         if isinstance(me.get("profile"), dict):           # opt-in, name, country, academy
@@ -189,6 +192,18 @@ class AcceleratorAccountClient:
         return self._call("POST", "/claim",
                           {"settings_hash": meta.get("settings_hash"),
                            "timesteps": meta.get("timesteps")}, _WAKE_TIMEOUT_S)
+
+    # ---- the user's data: export and deletion ---------------------------------------------
+    def export_data(self):
+        """Everything the points service stores for this user (one JSON document)."""
+        return self._call("GET", "/export")
+
+    def delete_account(self, *_ignored):
+        """Delete everything the points service stores for this user, then log out. The
+        Accelerator account itself is Accelerator's and is not touched."""
+        self._call("POST", "/delete", {"confirm": True})
+        auth.logout()
+        return {"status": "deleted"}
 
     # ---- the Shop and rewards --------------------------------------------------------
     def get_shop_items(self):

@@ -10,6 +10,7 @@ file (an abrupt stop) therefore cannot corrupt anything.
 
 import json
 import os
+import shutil
 
 import ledger_paths
 
@@ -185,3 +186,39 @@ class EventStore:
         key = f"{lon},{lat}"
         counts[key] = int(counts.get(key) or 0) + 1
         self.write_json("ledger/run_locations.json", {"cells": counts})
+
+    # ---- activity (last login) and the decay events ---------------------------------------
+    def read_activity(self, uid):
+        return self.read_json(f"ledger/{self._uid(uid)}/activity.json")
+
+    def write_activity(self, uid, data):
+        self.write_json(f"ledger/{self._uid(uid)}/activity.json", data)
+
+    def decay_events(self, uid):
+        """Every recorded decay (oldest first): ``{"points", "weeks", ...}``."""
+        out = []
+        for name in self._list(self._udir(uid, "decay")):
+            data = self.read_json(f"ledger/{uid}/decay/{name}") if name.endswith(".json") else {}
+            if data:
+                out.append(data)
+        return out
+
+    def write_decay(self, uid, stamp, event):
+        return self._create(self._udir(uid, "decay"), f"{stamp}.json", event)
+
+    # ---- export and deletion ----------------------------------------------------------------
+    def read_all(self, uid, sub):
+        """``{file name without .json: content}`` of one of the user's folders."""
+        out = {}
+        for name in self._list(self._udir(uid, sub)):
+            if name.endswith(".json"):
+                out[name[:-5]] = self.read_json(f"ledger/{uid}/{sub}/{name}")
+        return out
+
+    def delete_user(self, uid):
+        """Remove everything stored for the user. The anonymous aggregates (run-location
+        counts, the Field Test record) have no user in them and stay."""
+        folder = self._dir(f"ledger/{self._uid(uid)}")
+        existed = os.path.isdir(folder)
+        shutil.rmtree(folder, ignore_errors=True)
+        return existed

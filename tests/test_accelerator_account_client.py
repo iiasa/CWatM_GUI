@@ -132,7 +132,7 @@ class TestStayLoggedIn:
 
 
 class TestNotBuiltYet:
-    @pytest.mark.parametrize("op", ["export_data", "delete_account"])
+    @pytest.mark.parametrize("op", ["get_nothing", "something_else"])
     def test_other_operations_answer_not_available(self, fake, op):
         with pytest.raises(AccountError) as exc:
             getattr(AAC.AcceleratorAccountClient(), op)("anything", key=1)
@@ -246,10 +246,23 @@ class TestPointsService:
         assert client.get_badges() == [{"code": "x"}]
         assert f.calls[0][1].endswith("/leaderboard")
 
-    def test_touch_activity_waits_for_a_sleeping_service(self, service):
-        f = service(FakeResponse(200, self.ME))
-        AAC.AcceleratorAccountClient().touch_activity()
+    def test_touch_activity_waits_for_a_sleeping_service_and_keeps_the_decay(self, service):
+        f = service(FakeResponse(200, {**self.ME, "status": "active", "decayed_points": 3,
+                                       "inactive_weeks": 2}))
+        res = AAC.AcceleratorAccountClient().touch_activity()
+        assert f.calls[0][:2] == ("POST", "https://points.example/touch")
         assert f.calls[0][3] == AAC._WAKE_TIMEOUT_S
+        assert res["decayed_points"] == 3 and res["inactive_weeks"] == 2
+        assert res["profile"]["username"] == "SMILOVIC Mikhail"     # still a status
+
+    def test_export_and_delete(self, service, fake):
+        f = service(FakeResponse(200, {"account_id": 315, "status": "deleted"}))
+        client = AAC.AcceleratorAccountClient()
+        assert client.export_data()["account_id"] == 315
+        assert f.calls[0][:2] == ("GET", "https://points.example/export")
+        assert client.delete_account("ignored") == {"status": "deleted"}
+        assert f.calls[1][:3] == ("POST", "https://points.example/delete", {"confirm": True})
+        assert fake.logouts == 1                                     # logged out afterwards
 
     def test_award_run_sends_only_the_fingerprint_and_timesteps(self, service):
         f = service(FakeResponse(200, {"status": "awarded", "points_awarded": 1,
