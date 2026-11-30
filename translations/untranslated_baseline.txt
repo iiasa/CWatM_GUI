@@ -16,7 +16,6 @@ Add '{}' to the last opened Timeseries window
 Add option
 Add to timeseries
 Added gauge {} ({} {}) - use Copy Gauge to write all gauges to the settings.
-Added {} output under [OUTPUT] (not saved)
 All gauges removed
 Ask about CWatM…  (Enter to send, Shift+Enter for a new line)
 BRIEFING
@@ -24,7 +23,6 @@ Badge: {}
 Badge: {} — CWatM Academy complete!
 Base: {}  ·  each row → a temporary .ini run in its own process
 Basemap:
-Basin closed
 Basin skipped: -{} points. Awaiting target …
 Basin2 map build failed: {}
 Batch Run
@@ -32,18 +30,11 @@ Batch file created: {}
 Begin
 Bold
 Boolean options from the [Options] section:
-CWatM - Community Water Model
-CWatM Academy
 CWatM Academy - Field Test
-CWatM Academy can only be started when you are logged in to your CWatM account.\n\nLog in (or register - it is free), then start CWatM Academy again.\n\nLog in now?
-CWatM GUI
-CWatM GUI version {}
-CWatM Version
 CWatM execution error: {}
 CWatM execution failed
 CWatM execution stopped by user
 CWatM is currently running with {}.\n\nClosing this tab will stop that run. Stop it and close the tab?
-CWatM output will appear here...
 CWatM success: {}  last discharge: {}
 CWatM world map
 CWatM's check output appears here
@@ -51,7 +42,6 @@ Calculate mean
 Calculate percentile
 Calculates the mean of the given netcdf
 Cheat - you can use all animals
-Check Data window opened
 Check Data works only with a MaskMap map file, not with coordinates.\n\nChange MaskMap to a mask raster and try again.
 Check Results Table
 Check settingsfile: {} missing file(s), {} unresolved placeholder(s), {} settings problem(s){}{} - see the output box
@@ -70,7 +60,6 @@ Click on the map to see coordinates and values
 Click one or more points on the map first, then press a Timeserie button.
 Colour scale and Basemap for this map
 Colour scale:
-Community Water Model by IIASA
 Compare Tab colouring cleared
 Compare Tab needs a second tab to compare with
 Compare Tab: identical to {}
@@ -80,7 +69,6 @@ Completed ✓ - do it again
 Completed ✓ - next level
 Configuration Options
 Configuration content will appear here...
-Configuration file parsed
 Confirm this outlet
 Continue
 Continue to Level 2
@@ -91,25 +79,16 @@ Could not build the flow regime curve:\n{}
 Could not build the map.
 Could not build the timeseries:\n{}: {}
 Could not build this scenario:\n{}
-Could not change to this directory:\n{}\n\n{}
 Could not compare:\n{}
-Could not create PathOut folder: {}
 Could not display the map.
 Could not load the list of river basins.
 Could not load the settings:\n{}
 Could not load the upstream-area map.
 Could not load:\n{}
-Could not open Compare settings:\n{}
-Could not open PathOut: {}
-Could not open the Excel file:\n{}
 Could not open the comparison:\n{}
 Could not open the file:\n{}
-Could not open the output-variables picker
 Could not open:\n{}
-Could not parse the settings file.
 Could not re-read the original file:\n{}
-Could not read documentation:\n{}
-Could not read the NetCDF metadata:\n{}
 Could not read the file:\n{}
 Could not read the log:\n{}
 Could not read the point's series:\n{}
@@ -118,7 +97,6 @@ Could not read the time series:\n{}
 Could not read/parse the file:\n{}
 Could not read:\n{}
 Could not reload:\n{}
-Could not resolve the Excel path:\n{}
 Could not save - the file is open in Excel (or read-only).\nClose it there and try again.
 Could not save the GeoTIFF:\n{}: {}
 Could not save the file:\n{}
@@ -127,29 +105,16 @@ Could not write the batch file:\n{}\n\n{}
 Could not write the copy:\n{}\n\n{}
 Could not write the file:\n{}
 Could not write:\n{}
-Created PathOut folder: {}
-Danube basin map for the level-up failed
-Default OpenStreetMap basemap: {}
 Delete all recorded runs?
 Delete runs
-Discard unsaved changes and reload the file from disk?
 Discard your edits and load another Excel file?
 Discard your edits and reload the workbook from disk?
 Display timeserie
 Displayed period: {} – {}{}
-Documentation
 Double-click a result to open it: .nc → map, .csv → timeseries, WaterCycle .csv → sunburst.
 Edited - gray lines are virtual padding (never saved). Save or reload to diff again.
 End Date:
 Enter at least one line like  SnowMeltCoef: 3.5, 4.0, 4.5
-Enter or edit gauges here...
-Enter or edit mask map path here...
-Enter or edit path here...
-Enter your initials (2 to 3 letters):
-Error loading basin: {}
-Error opening check data: {}
-Error opening options: {}
-Error parsing file: {}
 Error stopping CWatM: {}
 Excel
 Excel — {}
@@ -157,41 +122,28 @@ Export
 Export scenarios
 Exported {} scenarios → {}
 Field Test - statistics
-File changed
-File changed on disk (Compare settings) - not reloaded, unsaved changes kept
-File not found: {}
-File saved
-File saved: {}
 Filter name, unit or description…
 Filter options…
 Filter rows…
 Filter — Title, PathOut, settings file, kind (batch/hidden), date …
 Find in output
 Find text:
-Find:
 Flow duration of the displayed period for the given timeserie
 Flow regime (diagram of one year) of the displayed period for the given timeserie
 From now on you see the shape of a river basin, not its name - one of the {} biggest on Earth. Find it on the map and click anywhere inside it: +{} for a hit, a miss costs the distance to the basin (at most 1000, then 500, then 250).
-Gauge set to {} (largest upstream area in mask)
-Gauges:
 Highscore: –
-IIASA
 Import scenarios
 Input files ({})   ·   double-click a file to open it
 It can also be used to check against an existing output\noutput must be a discharge... netcdf file\n
-Jumped to bottom of file
-Jumped to top of file
 Lets you select every animal for the live discharge plot without buying it in the Shop - for this session only: it is off again the next time CWatM GUI starts. Works without a login.
 Level 2
 Level {}: {}
-Load a settings file first
 Load a settings file first - it is the base for the batch scenarios.
 Load another NetCDF file (from the folder of this one) and show it here
 Load into editor
 Load netcdf
 Loaded GeoJSON: {}
 Loaded shapefile: {}
-Loaded: {}
 Loading {} …
 Log in to continue
 Log out of NotebookLM?\n\nThe stored Google session is removed from this computer; you will need to sign in again to ask questions.
@@ -202,30 +154,18 @@ Login to NotebookLM
 MISSION
 Map unavailable: {}\n(needs folium and PySide6 QtWebEngine)
 Mark level complete
-MaskMap:
 Mean Weekly Fluxes
 Mean weekly fluxes (mm/week) over the year of a daily WaterCycle csv
 Monthly timeseries of '{}'
 Neither this run's settings file nor its snapshot exists any more.
 NetCDF metadata
-NetCDF statistic failed
 New here
 New highscore
 New mask created at {} - use Copy Mask to save it.
 Next
-Nile field test map build failed
-Nile field test map page failed to load
-Nile field test map page serving failed
-No 'Excel_settings_file' entry found in the settings file.
-No PathOut defined in the settings file
 No boolean options found
-No configuration loaded
 No differences to navigate.
-No file loaded
-No file loaded - use Save As instead
-No file loaded to parse
 No file selected
-No file to reload
 No log file was recorded for this run, and there is no cwatm_out.txt in its output folder.\n\nMain runs write one when Preferences ▸ Output ▸ Write output box is ticked; batch scenarios always do.
 No mask to zoom to.
 No result .csv is present in two or more of the marked runs' output folders (only time series can be overlaid, not maps).
@@ -238,11 +178,9 @@ No settings file is loaded to compare against.
 No settings file is loaded.\nLoad one first.
 No settings file loaded
 None of the result files could be read.
-Note: could not build the basin mask for the gauge check (check MaskMap / ups.nc).
 Notebook id or URL (leave empty for the default CWatM notebook):
 NotebookLM login
 NotebookLM notebook
-NotebookLM question failed
 Nothing to check - load a settings file first
 Nothing to save yet.
 OSM transparency:
@@ -254,20 +192,12 @@ Open input file
 Panels
 Parallel runs:
 Parameter sweep
-PathOut already exists: {}
-PathOut does not exist - use Tools/Create PathOut Folder first
 PathOut does not exist yet.\n\nRun the model (or use Tools ▸ Create PathOut Folder) first, then reopen the Output Explorer.
-PathOut:
 Pick a different file for B.
 Pick the outlet of your catchment
-Please load a settings file first (File ▸ Load .ini, Ctrl+O).
 Plot the selected points quickly using the map's timesteps but has gaps
 Points: 0
 Put the cursor on a 'key = value' line in the settings editor, then press Add key column.
-Ready
-Reload file
-Reloaded after Compare-settings save: {}
-Reloaded: {}
 Remove {} run(s) from the journal?\n\nThe output folders and settings files are NOT touched - only the journal entries and their settings snapshots.
 Removed gauge {} ({} {}) - use Copy Gauge to update the settings.
 Replace the content of\n\n{}\n\nwith the settings stored in this NetCDF?\n\nNothing is written to disk - the editor is left with unsaved changes (Ctrl+Z takes it back).
@@ -280,30 +210,22 @@ Right-click on a sector (e.g. Rain) to see its timeseries
 Run this settings file again in a Windowed Run window?\n\n{}{}
 Save CSV
 Save as
-Save cancelled
 Save failed - {} kept open
 Save the table and all sunbursts as a self-contained HTML file (opens in any browser)
 Save the values of this plot as a CSV file (for the selected station and period)
 Saved to {}, but could not load it:\n{}
 Saved {}
 Saved {}\nbut it could not be displayed:\n{}
-Saved: {}
 Saving failed:\n{}
 Scrolling {} {}
 Select a discharge NetCDF file first.
 Select a percentile and it calculates this percentile from the given netcdf
-Set max Gauge: could not determine a gauge location (check MaskMap / ups.nc)
 Settings file: {} - Starting run
-Settings updated (not saved)
-Settings:
-Show Basin needs a loaded settings file
 Show settings
 Show the water balance of a WaterCycle_areasum_monthtot.csv as a chord diagram
 Shown: {}
-Sparkline animal: {}
 Speed:
 Spin Date:
-Start Date:
 Start Over
 Start walkthrough
 Stop CWatM run?
@@ -313,8 +235,6 @@ Tab copied to {}
 That is too many cells to bold in one go.\nMark a smaller block and try again.
 That is {} cells - too much for one copy.\nSelect the cells you need and copy those instead.
 The CWatM account is not available in this version.
-The Community Water Model User Interface
-The Excel file does not exist:\n{}
 The [Options] section does not contain any True/False settings.
 The calculation failed:\n{}
 The current file was not saved - restore cancelled.
@@ -329,7 +249,6 @@ The settings file has unsaved changes.\n\nThe batch file will run CWatM on the s
 The two files are identical.
 The world map could not be built: {}
 The world map could not be opened:\n{}
-The {} level is bought with the points of your CWatM account (full CWatM runs earn points).\n\n{}\n\nLog in now?
 The {} {} badge
 These locations could not be loaded (see gui.log).
 This NetCDF file has no input-file list (no 'version_inputfiles' attribute).
@@ -339,100 +258,26 @@ This file has no time dimension to plot.
 This scenario has no output folder (yet):\n{}
 This settings file already defines every option the GUI knows about.
 This settings file has no [OPTIONS] section to add it to.
-This settings file was just saved in the Compare settings window.\n\nReload it here and discard your unsaved changes in the main window?
 This tab has no settings file yet - save it first.
 Timeserie
 Try the outlet of a different river basin - costs {} points while this one is not found yet
 Unsaved changes
 Windowed Run
 Windowed Run CWatM - {}
-Windowed runs in progress
 With this window you can check the data of the settings file<br>It will run CWatM but only analyse the data in the settings file<br><br><b style='color:#c0392b;'>Works only if you use a MaskMap map, not coordinates!</b>
-Working directory: {}
 Written to\n{}
-You do not own the {} level yet. {}\n\n{}
 You see the shape of a river basin (right, north up, with its rivers) - about {} km², one of the {} biggest - but not its name. Click anywhere inside that basin on the map: a hit earns {} points, a miss costs the distance to the basin in kilometers (at most 1000, then 500, then 250).
 Your best: 0
-academy basin list unreadable
-academy outlet map build failed
-academy outlet map page failed to load
-academy outlet map page serving failed
-academy ups.nc not found at %s
-account %s failed: %s (%s)
-applying preference %s failed
-badge image unreadable: %s
-basin shape could not be drawn
-cannot read the translation table %s
-chdir after Save As failed
-chdir on tab switch failed
-chdir to settings folder failed
-check results table failed
 checking the recorded files …
 checking… {}:{} elapsed  (the window stays usable)
-compare results failed
-compare settings failed
-compare tabs side by side failed
-compare with current failed
-copy table failed
-could not clear run ledger
-could not clear settings snapshots
-could not create run-log directory
-could not open PathOut folder: %s
-could not open batch-file folder: %s
-could not open output file for note
-could not open the account window
-could not open the leaderboard
-could not open the privacy notice
-could not open the shop
-could not open the world map
-could not read run ledger
-could not read the pending account awards
-could not remove journal entries
-could not store the run note
-could not write run ledger entry
-could not write settings snapshot
-could not write the pending account awards
-deferred warnings refresh failed
 elapsed 0:00
-field re-sync after undo/redo failed
-field sync after save failed
-field test highscore: account unavailable
-field test score not sent
-found basin could not be drawn
-input-file check failed
-link to a network share ignored: %s
-link with scheme %r ignored: %s
-live-content substitution failed
-load into editor failed
-load restored file failed
 loading %v/%m
-map page: unpinned script removed: %s
-map page: unpinned stylesheet removed: %s
-mask-cache rebuild failed - gauge check may be stale
 no check run yet
 no results  ·  {} s
 no settings file stored in this NetCDF - cannot check where these files live
-no way to open %s on this desktop
-not opening a runnable file, showing its folder: %s
-opening Preferences failed
-opening an input file failed
-output explorer dispatch failed
-re-run failed
-reading the NetCDF metadata failed
-retheme failed
-run-ledger listener failed
-stopping run for closed tab failed
-tab activation refresh failed
-tab move bookkeeping failed
 the file check failed - see gui.log
-trouble filter failed
 version_settingsfile  ·  {} lines  ·  read-only
-warnings refresh on tab switch failed
-working_dir lookup failed
-world map build failed
-world map: osmtile serving failed
 {}\nnot installed
-{} Windowed Run window(s) are still running CWatM.\n\nClosing the GUI stops them. Close anyway?
 {} copied: {}
 {} difference block(s): {} changed line(s) left, {} right (gray = alignment padding). Use Next/Previous Diff.
 {} has unsaved changes.\n{} anyway?
@@ -440,13 +285,11 @@ world map: osmtile serving failed
 {} is already open in another tab.\n\n{}
 {} is not installed on this computer.\n\nChoose another browser?
 {} match(es) in the file
-{} output already present
 {} point{} needed for this badge
 {} rows × {} columns   |   {}
 {} run(s) exported → {}
 {} run(s) removed from the journal
 {} settings file
-{} was not found in the documentation folder.
 {} | Basin area: {} | Mask: {}
 {}: not started - see the message
 {}lon: {}, lat: {}

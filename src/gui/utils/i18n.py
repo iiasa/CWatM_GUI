@@ -365,6 +365,7 @@ def _activate(code):
     """Make ``code`` the active language: (un)install the filter, retranslate."""
     global _language, _catalog, _translator
     from PySide6.QtWidgets import QApplication
+    _patch_status_bar()
     if code != DEFAULT:
         catalog = load_catalog(code)
         if catalog is None:
@@ -382,6 +383,20 @@ def _activate(code):
     if code == DEFAULT and _translator is not None:
         app.removeEventFilter(_translator)
         _translator = None
+
+
+def _patch_status_bar():
+    """``QStatusBar.showMessage`` draws its text itself (no label), so the filter cannot
+    reach it: translate the message on the way in (English: ``tr`` returns it as is)."""
+    from PySide6.QtWidgets import QStatusBar
+    if getattr(QStatusBar, "_i18n_patched", False):
+        return
+    original = QStatusBar.showMessage
+
+    def show_message(self, text, timeout=0):
+        return original(self, tr(text), timeout)
+    QStatusBar.showMessage = show_message
+    QStatusBar._i18n_patched = True
 
 
 def install():

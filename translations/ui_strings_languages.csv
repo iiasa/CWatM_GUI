@@ -1324,3 +1324,375 @@ Vous pouvez le modifier à tout moment dans la fenêtre du compte. Détails : Ai
 Por cada ejecución que da un punto de insignia, se cuenta la ubicación de la PRIMERA estación - redondeada a una celda de 0,5 grados (unos 50 km) y de forma anónima: se guarda sin su nombre, su cuenta ni una fecha, solo como «una ejecución más en esta zona». Esto ayuda al IIASA a ver dónde se usa CWatM.
 
 Puede cambiarlo en cualquier momento en la ventana de su cuenta. Detalles: Ayuda ▸ Política de privacidad."
+780,Added {name} output under [OUTPUT] (not saved),Ausgabe {name} unter [OUTPUT] hinzugefügt (nicht gespeichert),Output {name} aggiunto sotto [OUTPUT] (non salvato),A(z) {name} kimenet hozzáadva az [OUTPUT] alá (nincs mentve),Ieșirea {name} a fost adăugată sub [OUTPUT] (nesalvată),Izlaz {name} dodat pod [OUTPUT] (nije sačuvano),Izlaz {name} dodan pod [OUTPUT] (nije spremljeno),Výstup {name} pridaný pod [OUTPUT] (neuložené),Изходът {name} е добавен под [OUTPUT] (не е запазен),Výstup {name} přidán pod [OUTPUT] (neuloženo),Вивід {name} додано в [OUTPUT] (не збережено),Sortie {name} ajoutée sous [OUTPUT] (non enregistrée),Salida {name} añadida bajo [OUTPUT] (sin guardar)
+781,Basin closed,Einzugsgebiet geschlossen,Bacino chiuso,A vízgyűjtő bezárva,Bazin închis,Sliv zatvoren,Sliv zatvoren,Povodie zatvorené,Басейнът е затворен,Povodí zavřeno,Басейн закрито,Bassin fermé,Cuenca cerrada
+782,"CWatM Academy can only be started when you are logged in to your CWatM account.
+
+Log in with your IIASA Accelerator account (registering there is free), then start CWatM Academy again.
+
+Log in now?","CWatM Academy kann nur gestartet werden, wenn Sie bei Ihrem CWatM-Konto angemeldet sind.
+
+Melden Sie sich mit Ihrem IIASA-Accelerator-Konto an (die Registrierung dort ist kostenlos) und starten Sie CWatM Academy dann erneut.
+
+Jetzt anmelden?","CWatM Academy può essere avviata solo se hai effettuato l'accesso al tuo account CWatM.
+
+Accedi con il tuo account IIASA Accelerator (la registrazione è gratuita), poi avvia di nuovo CWatM Academy.
+
+Accedere ora?","A CWatM Academy csak akkor indítható, ha be van jelentkezve a CWatM-fiókjába.
+
+Jelentkezzen be IIASA Accelerator-fiókjával (az ottani regisztráció ingyenes), majd indítsa újra a CWatM Academyt.
+
+Bejelentkezik most?","CWatM Academy poate fi pornită doar când sunteți autentificat în contul dvs. CWatM.
+
+Autentificați-vă cu contul dvs. IIASA Accelerator (înregistrarea acolo este gratuită), apoi porniți din nou CWatM Academy.
+
+Vă autentificați acum?","CWatM Academy se može pokrenuti samo kada ste prijavljeni na svoj CWatM nalog.
+
+Prijavite se svojim IIASA Accelerator nalogom (registracija tamo je besplatna), a zatim ponovo pokrenite CWatM Academy.
+
+Prijaviti se sada?","CWatM Academy se može pokrenuti samo kada ste prijavljeni na svoj CWatM račun.
+
+Prijavite se svojim IIASA Accelerator računom (registracija tamo je besplatna), a zatim ponovo pokrenite CWatM Academy.
+
+Prijaviti se sada?","CWatM Academy sa dá spustiť, len keď ste prihlásený vo svojom účte CWatM.
+
+Prihláste sa svojím účtom IIASA Accelerator (registrácia tam je zadarmo) a potom CWatM Academy spustite znova.
+
+Prihlásiť sa teraz?","CWatM Academy може да се стартира само когато сте влезли в акаунта си в CWatM.
+
+Влезте с акаунта си в IIASA Accelerator (регистрацията там е безплатна), след което стартирайте CWatM Academy отново.
+
+Да влезете ли сега?","CWatM Academy lze spustit, jen když jste přihlášeni ke svému účtu CWatM.
+
+Přihlaste se svým účtem IIASA Accelerator (registrace tam je zdarma) a pak CWatM Academy spusťte znovu.
+
+Přihlásit se nyní?","CWatM Academy можна запустити лише тоді, коли ви ввійшли у свій обліковий запис CWatM.
+
+Увійдіть зі своїм обліковим записом IIASA Accelerator (реєстрація там безкоштовна), а потім запустіть CWatM Academy знову.
+
+Увійти зараз?","CWatM Academy ne peut être lancée que si vous êtes connecté à votre compte CWatM.
+
+Connectez-vous avec votre compte IIASA Accelerator (l'inscription y est gratuite), puis relancez CWatM Academy.
+
+Se connecter maintenant ?","CWatM Academy solo puede iniciarse si ha iniciado sesión en su cuenta CWatM.
+
+Inicie sesión con su cuenta de IIASA Accelerator (el registro allí es gratuito) y vuelva a iniciar CWatM Academy.
+
+¿Iniciar sesión ahora?"
+783,CWatM GUI version {version},CWatM-GUI-Version {version},CWatM GUI versione {version},CWatM GUI {version} verzió,CWatM GUI versiunea {version},CWatM GUI verzija {version},CWatM GUI verzija {version},CWatM GUI verzia {version},CWatM GUI версия {version},CWatM GUI verze {version},CWatM GUI версія {version},CWatM GUI version {version},CWatM GUI versión {version}
+784,CWatM output will appear here...,Die CWatM-Ausgabe erscheint hier...,L'output di CWatM apparirà qui...,A CWatM kimenete itt jelenik meg...,Ieșirea CWatM va apărea aici...,CWatM izlaz će se pojaviti ovde...,CWatM izlaz pojavit će se ovdje...,Výstup CWatM sa zobrazí tu...,Изходът на CWatM ще се появи тук...,Výstup CWatM se zobrazí zde...,Вивід CWatM з'явиться тут...,La sortie de CWatM apparaîtra ici...,La salida de CWatM aparecerá aquí...
+785,Check Data window opened,Fenster „Daten prüfen“ geöffnet,Finestra Controlla dati aperta,Az Adatok ellenőrzése ablak megnyílt,Fereastra Verificare date deschisă,Prozor Proveri podatke otvoren,Prozor Provjeri podatke otvoren,Okno Kontrola údajov otvorené,Прозорецът Проверка на данни е отворен,Okno Kontrola dat otevřeno,Вікно Перевірка даних відкрито,Fenêtre Vérifier les données ouverte,Ventana Comprobar datos abierta
+786,Configuration file parsed,Konfigurationsdatei eingelesen,File di configurazione analizzato,A konfigurációs fájl feldolgozva,Fișierul de configurare a fost analizat,Konfiguracioni fajl je analiziran,Konfiguracijska datoteka je analizirana,Konfiguračný súbor spracovaný,Конфигурационният файл е анализиран,Konfigurační soubor zpracován,Файл конфігурації проаналізовано,Fichier de configuration analysé,Archivo de configuración analizado
+787,"Could not change to this directory:
+{path}
+
+{error}","Wechsel in dieses Verzeichnis nicht möglich:
+{path}
+
+{error}","Impossibile passare a questa cartella:
+{path}
+
+{error}","Nem lehet erre a könyvtárra váltani:
+{path}
+
+{error}","Nu s-a putut schimba la acest director:
+{path}
+
+{error}","Nije moguće preći u ovaj direktorijum:
+{path}
+
+{error}","Nije moguće prijeći u ovaj direktorij:
+{path}
+
+{error}","Nepodarilo sa prejsť do tohto adresára:
+{path}
+
+{error}","Не може да се премине към тази папка:
+{path}
+
+{error}","Nelze přejít do tohoto adresáře:
+{path}
+
+{error}","Не вдалося перейти до цього каталогу:
+{path}
+
+{error}","Impossible de passer à ce dossier :
+{path}
+
+{error}","No se pudo cambiar a este directorio:
+{path}
+
+{error}"
+788,Could not create PathOut folder: {path},PathOut-Ordner konnte nicht erstellt werden: {path},Impossibile creare la cartella PathOut: {path},A PathOut mappa nem hozható létre: {path},Nu s-a putut crea folderul PathOut: {path},Nije moguće napraviti PathOut folder: {path},Nije moguće stvoriti PathOut mapu: {path},Priečinok PathOut sa nepodarilo vytvoriť: {path},Папката PathOut не можа да бъде създадена: {path},Složku PathOut se nepodařilo vytvořit: {path},Не вдалося створити теку PathOut: {path},Impossible de créer le dossier PathOut : {path},No se pudo crear la carpeta PathOut: {path}
+789,"Could not open Compare settings:
+{error}","Einstellungen vergleichen konnte nicht geöffnet werden:
+{error}","Impossibile aprire Confronta impostazioni:
+{error}","A Beállítások összehasonlítása nem nyitható meg:
+{error}","Nu s-a putut deschide Compară setări:
+{error}","Nije moguće otvoriti Uporedi podešavanja:
+{error}","Nije moguće otvoriti Usporedi postavke:
+{error}","Porovnanie nastavení sa nepodarilo otvoriť:
+{error}","Сравняването на настройки не може да се отвори:
+{error}","Porovnání nastavení se nepodařilo otevřít:
+{error}","Не вдалося відкрити Порівняння налаштувань:
+{error}","Impossible d'ouvrir Comparer les paramètres :
+{error}","No se pudo abrir Comparar ajustes:
+{error}"
+790,Could not open PathOut: {path},PathOut konnte nicht geöffnet werden: {path},Impossibile aprire PathOut: {path},A PathOut nem nyitható meg: {path},Nu s-a putut deschide PathOut: {path},Nije moguće otvoriti PathOut: {path},Nije moguće otvoriti PathOut: {path},PathOut sa nepodarilo otvoriť: {path},PathOut не може да се отвори: {path},PathOut se nepodařilo otevřít: {path},Не вдалося відкрити PathOut: {path},Impossible d'ouvrir PathOut : {path},No se pudo abrir PathOut: {path}
+791,"Could not open the Excel file:
+{error}","Die Excel-Datei konnte nicht geöffnet werden:
+{error}","Impossibile aprire il file Excel:
+{error}","Az Excel-fájl nem nyitható meg:
+{error}","Fișierul Excel nu a putut fi deschis:
+{error}","Nije moguće otvoriti Excel fajl:
+{error}","Nije moguće otvoriti Excel datoteku:
+{error}","Súbor Excel sa nepodarilo otvoriť:
+{error}","Excel файлът не може да се отвори:
+{error}","Soubor Excel se nepodařilo otevřít:
+{error}","Не вдалося відкрити файл Excel:
+{error}","Impossible d'ouvrir le fichier Excel :
+{error}","No se pudo abrir el archivo de Excel:
+{error}"
+792,Could not open the output-variables picker,Die Auswahl der Ausgabevariablen konnte nicht geöffnet werden,Impossibile aprire il selettore delle variabili di output,A kimeneti változók választója nem nyitható meg,Selectorul variabilelor de ieșire nu a putut fi deschis,Nije moguće otvoriti izbor izlaznih promenljivih,Nije moguće otvoriti odabir izlaznih varijabli,Výber výstupných premenných sa nepodarilo otvoriť,Изборът на изходни променливи не може да се отвори,Výběr výstupních proměnných se nepodařilo otevřít,Не вдалося відкрити вибір вихідних змінних,Impossible d'ouvrir le sélecteur de variables de sortie,No se pudo abrir el selector de variables de salida
+793,Could not parse the settings file.,Die Einstellungsdatei konnte nicht eingelesen werden.,Impossibile analizzare il file delle impostazioni.,A beállításfájl nem dolgozható fel.,Fișierul de setări nu a putut fi analizat.,Fajl podešavanja nije moguće analizirati.,Datoteku postavki nije moguće analizirati.,Súbor nastavení sa nepodarilo spracovať.,Файлът с настройки не може да се анализира.,Soubor nastavení se nepodařilo zpracovat.,Не вдалося проаналізувати файл налаштувань.,Impossible d'analyser le fichier de paramètres.,No se pudo analizar el archivo de ajustes.
+794,"Could not read documentation:
+{error}","Die Dokumentation konnte nicht gelesen werden:
+{error}","Impossibile leggere la documentazione:
+{error}","A dokumentáció nem olvasható:
+{error}","Documentația nu a putut fi citită:
+{error}","Dokumentaciju nije moguće pročitati:
+{error}","Dokumentaciju nije moguće pročitati:
+{error}","Dokumentáciu sa nepodarilo prečítať:
+{error}","Документацията не може да се прочете:
+{error}","Dokumentaci se nepodařilo přečíst:
+{error}","Не вдалося прочитати документацію:
+{error}","Impossible de lire la documentation :
+{error}","No se pudo leer la documentación:
+{error}"
+795,"Could not read the NetCDF metadata:
+{error}","Die NetCDF-Metadaten konnten nicht gelesen werden:
+{error}","Impossibile leggere i metadati NetCDF:
+{error}","A NetCDF metaadatok nem olvashatók:
+{error}","Metadatele NetCDF nu au putut fi citite:
+{error}","NetCDF metapodatke nije moguće pročitati:
+{error}","NetCDF metapodatke nije moguće pročitati:
+{error}","Metadáta NetCDF sa nepodarilo prečítať:
+{error}","Метаданните на NetCDF не могат да се прочетат:
+{error}","Metadata NetCDF se nepodařilo přečíst:
+{error}","Не вдалося прочитати метадані NetCDF:
+{error}","Impossible de lire les métadonnées NetCDF :
+{error}","No se pudieron leer los metadatos NetCDF:
+{error}"
+796,"Could not resolve the Excel path:
+{error}","Der Excel-Pfad konnte nicht aufgelöst werden:
+{error}","Impossibile risolvere il percorso Excel:
+{error}","Az Excel-útvonal nem oldható fel:
+{error}","Calea Excel nu a putut fi rezolvată:
+{error}","Excel putanju nije moguće razrešiti:
+{error}","Excel putanju nije moguće razriješiti:
+{error}","Cestu k súboru Excel sa nepodarilo určiť:
+{error}","Пътят към Excel не може да се определи:
+{error}","Cestu k souboru Excel se nepodařilo určit:
+{error}","Не вдалося визначити шлях до Excel:
+{error}","Impossible de résoudre le chemin Excel :
+{error}","No se pudo resolver la ruta de Excel:
+{error}"
+797,Created PathOut folder: {path},PathOut-Ordner erstellt: {path},Cartella PathOut creata: {path},PathOut mappa létrehozva: {path},Folderul PathOut a fost creat: {path},PathOut folder napravljen: {path},PathOut mapa stvorena: {path},Priečinok PathOut vytvorený: {path},Папката PathOut е създадена: {path},Složka PathOut vytvořena: {path},Теку PathOut створено: {path},Dossier PathOut créé : {path},Carpeta PathOut creada: {path}
+798,Default OpenStreetMap basemap: {name},Standard-OpenStreetMap-Grundkarte: {name},Mappa di base OpenStreetMap predefinita: {name},Alapértelmezett OpenStreetMap-alaptérkép: {name},Harta de bază OpenStreetMap implicită: {name},Podrazumevana OpenStreetMap podloga: {name},Zadana OpenStreetMap podloga: {name},Predvolená základná mapa OpenStreetMap: {name},Основна карта OpenStreetMap по подразбиране: {name},Výchozí podkladová mapa OpenStreetMap: {name},Типова основа OpenStreetMap: {name},Fond de carte OpenStreetMap par défaut : {name},Mapa base OpenStreetMap predeterminado: {name}
+799,Discard unsaved changes and reload the file from disk?,Nicht gespeicherte Änderungen verwerfen und die Datei von der Festplatte neu laden?,Scartare le modifiche non salvate e ricaricare il file dal disco?,"Elveti a nem mentett módosításokat, és újratölti a fájlt a lemezről?",Renunțați la modificările nesalvate și reîncărcați fișierul de pe disc?,Odbaciti nesačuvane izmene i ponovo učitati fajl sa diska?,Odbaciti nespremljene promjene i ponovo učitati datoteku s diska?,Zahodiť neuložené zmeny a znova načítať súbor z disku?,Да се отхвърлят ли незапазените промени и да се зареди ли файлът отново от диска?,Zahodit neuložené změny a znovu načíst soubor z disku?,Відкинути незбережені зміни та перезавантажити файл із диска?,Abandonner les modifications non enregistrées et recharger le fichier depuis le disque ?,¿Descartar los cambios sin guardar y volver a cargar el archivo desde el disco?
+800,Documentation,Dokumentation,Documentazione,Dokumentáció,Documentație,Dokumentacija,Dokumentacija,Dokumentácia,Документация,Dokumentace,Документація,Documentation,Documentación
+801,Enter or edit gauges here...,Pegel hier eingeben oder bearbeiten...,Inserisci o modifica le stazioni qui...,Itt adhatja meg vagy szerkesztheti a mérőállomásokat...,Introduceți sau editați stațiile aici...,Ovde unesite ili izmenite stanice...,Ovdje unesite ili uredite postaje...,Tu zadajte alebo upravte stanice...,Въведете или редактирайте станциите тук...,Zde zadejte nebo upravte stanice...,Введіть або змініть станції тут...,Saisissez ou modifiez les stations ici...,Introduzca o edite las estaciones aquí...
+802,Enter or edit mask map path here...,Pfad der Maskenkarte hier eingeben oder bearbeiten...,Inserisci o modifica il percorso della mappa maschera qui...,Itt adhatja meg vagy szerkesztheti a maszktérkép útvonalát...,Introduceți sau editați calea hărții mască aici...,Ovde unesite ili izmenite putanju mape maske...,Ovdje unesite ili uredite putanju karte maske...,Tu zadajte alebo upravte cestu k mape masky...,Въведете или редактирайте пътя към картата маска тук...,Zde zadejte nebo upravte cestu k mapě masky...,Введіть або змініть шлях до карти маски тут...,Saisissez ou modifiez le chemin de la carte masque ici...,Introduzca o edite la ruta del mapa de máscara aquí...
+803,Enter or edit path here...,Pfad hier eingeben oder bearbeiten...,Inserisci o modifica il percorso qui...,Itt adhatja meg vagy szerkesztheti az útvonalat...,Introduceți sau editați calea aici...,Ovde unesite ili izmenite putanju...,Ovdje unesite ili uredite putanju...,Tu zadajte alebo upravte cestu...,Въведете или редактирайте пътя тук...,Zde zadejte nebo upravte cestu...,Введіть або змініть шлях тут...,Saisissez ou modifiez le chemin ici...,Introduzca o edite la ruta aquí...
+804,Error loading basin: {error},Fehler beim Laden des Einzugsgebiets: {error},Errore nel caricamento del bacino: {error},Hiba a vízgyűjtő betöltésekor: {error},Eroare la încărcarea bazinului: {error},Greška pri učitavanju sliva: {error},Pogreška pri učitavanju sliva: {error},Chyba pri načítaní povodia: {error},Грешка при зареждане на басейна: {error},Chyba při načítání povodí: {error},Помилка завантаження басейну: {error},Erreur lors du chargement du bassin : {error},Error al cargar la cuenca: {error}
+805,Error opening check data: {error},Fehler beim Öffnen von „Daten prüfen“: {error},Errore nell'apertura di Controlla dati: {error},Hiba az Adatok ellenőrzése megnyitásakor: {error},Eroare la deschiderea Verificare date: {error},Greška pri otvaranju Proveri podatke: {error},Pogreška pri otvaranju Provjeri podatke: {error},Chyba pri otváraní Kontrola údajov: {error},Грешка при отваряне на Проверка на данни: {error},Chyba při otevírání Kontrola dat: {error},Помилка відкриття Перевірки даних: {error},Erreur à l'ouverture de Vérifier les données : {error},Error al abrir Comprobar datos: {error}
+806,Error opening options: {error},Fehler beim Öffnen der Optionen: {error},Errore nell'apertura delle opzioni: {error},Hiba a beállítások megnyitásakor: {error},Eroare la deschiderea opțiunilor: {error},Greška pri otvaranju opcija: {error},Pogreška pri otvaranju opcija: {error},Chyba pri otváraní možností: {error},Грешка при отваряне на опциите: {error},Chyba při otevírání voleb: {error},Помилка відкриття параметрів: {error},Erreur à l'ouverture des options : {error},Error al abrir las opciones: {error}
+807,Error parsing file: {error},Fehler beim Einlesen der Datei: {error},Errore nell'analisi del file: {error},Hiba a fájl feldolgozásakor: {error},Eroare la analizarea fișierului: {error},Greška pri analizi fajla: {error},Pogreška pri analizi datoteke: {error},Chyba pri spracovaní súboru: {error},Грешка при анализ на файла: {error},Chyba při zpracování souboru: {error},Помилка аналізу файлу: {error},Erreur d'analyse du fichier : {error},Error al analizar el archivo: {error}
+808,File changed,Datei geändert,File modificato,A fájl megváltozott,Fișier modificat,Fajl je promenjen,Datoteka je promijenjena,Súbor sa zmenil,Файлът е променен,Soubor se změnil,Файл змінено,Fichier modifié,Archivo modificado
+809,"File changed on disk (Compare settings) - not reloaded, unsaved changes kept","Datei auf der Festplatte geändert (Einstellungen vergleichen) - nicht neu geladen, nicht gespeicherte Änderungen bleiben erhalten","File modificato sul disco (Confronta impostazioni) - non ricaricato, modifiche non salvate mantenute","A fájl a lemezen megváltozott (Beállítások összehasonlítása) - nem töltődött újra, a nem mentett módosítások megmaradtak","Fișier modificat pe disc (Compară setări) - nereîncărcat, modificările nesalvate au fost păstrate","Fajl je promenjen na disku (Uporedi podešavanja) - nije ponovo učitan, nesačuvane izmene su zadržane","Datoteka je promijenjena na disku (Usporedi postavke) - nije ponovo učitana, nespremljene promjene su zadržane","Súbor sa na disku zmenil (Porovnanie nastavení) - nenačítaný znova, neuložené zmeny zostali","Файлът е променен на диска (Сравняване на настройки) - не е зареден отново, незапазените промени са запазени","Soubor se na disku změnil (Porovnání nastavení) - nenačten znovu, neuložené změny zachovány","Файл змінено на диску (Порівняння налаштувань) - не перезавантажено, незбережені зміни збережено","Fichier modifié sur le disque (Comparer les paramètres) - non rechargé, modifications non enregistrées conservées","Archivo modificado en el disco (Comparar ajustes) - no recargado, se conservan los cambios sin guardar"
+810,File not found: {path},Datei nicht gefunden: {path},File non trovato: {path},A fájl nem található: {path},Fișierul nu a fost găsit: {path},Fajl nije pronađen: {path},Datoteka nije pronađena: {path},Súbor sa nenašiel: {path},Файлът не е намерен: {path},Soubor nenalezen: {path},Файл не знайдено: {path},Fichier introuvable : {path},Archivo no encontrado: {path}
+811,File saved,Datei gespeichert,File salvato,Fájl mentve,Fișier salvat,Fajl je sačuvan,Datoteka je spremljena,Súbor uložený,Файлът е запазен,Soubor uložen,Файл збережено,Fichier enregistré,Archivo guardado
+812,File saved: {path},Datei gespeichert: {path},File salvato: {path},Fájl mentve: {path},Fișier salvat: {path},Fajl je sačuvan: {path},Datoteka je spremljena: {path},Súbor uložený: {path},Файлът е запазен: {path},Soubor uložen: {path},Файл збережено: {path},Fichier enregistré : {path},Archivo guardado: {path}
+813,Gauge set to {value} (largest upstream area in mask),Pegel auf {value} gesetzt (größtes Einzugsgebiet in der Maske),Stazione impostata su {value} (area a monte più grande nella maschera),A mérőállomás beállítva: {value} (a maszk legnagyobb felvízi területe),Stația a fost setată la {value} (cea mai mare suprafață amonte din mască),Stanica postavljena na {value} (najveća uzvodna površina u maski),Postaja postavljena na {value} (najveća uzvodna površina u maski),Stanica nastavená na {value} (najväčšia plocha nad stanicou v maske),Станцията е зададена на {value} (най-голямата площ нагоре по течението в маската),Stanice nastavena na {value} (největší plocha nad stanicí v masce),Станцію встановлено на {value} (найбільша площа вище за течією в масці),Station définie à {value} (plus grande surface amont dans le masque),Estación fijada en {value} (mayor área aguas arriba en la máscara)
+814,Jumped to bottom of file,Zum Dateiende gesprungen,Saltato alla fine del file,Ugrás a fájl végére,S-a sărit la sfârșitul fișierului,Skok na kraj fajla,Skok na kraj datoteke,Skok na koniec súboru,Преминаване към края на файла,Skok na konec souboru,Перехід до кінця файлу,Saut à la fin du fichier,Salto al final del archivo
+815,Jumped to top of file,Zum Dateianfang gesprungen,Saltato all'inizio del file,Ugrás a fájl elejére,S-a sărit la începutul fișierului,Skok na početak fajla,Skok na početak datoteke,Skok na začiatok súboru,Преминаване към началото на файла,Skok na začátek souboru,Перехід до початку файлу,Saut au début du fichier,Salto al principio del archivo
+816,Load a settings file first,Laden Sie zuerst eine Einstellungsdatei,Carica prima un file delle impostazioni,Először töltsön be egy beállításfájlt,Încărcați mai întâi un fișier de setări,Prvo učitajte fajl podešavanja,Prvo učitajte datoteku postavki,Najprv načítajte súbor nastavení,Първо заредете файл с настройки,Nejprve načtěte soubor nastavení,Спершу завантажте файл налаштувань,Chargez d'abord un fichier de paramètres,Cargue primero un archivo de ajustes
+817,Loaded: {path},Geladen: {path},Caricato: {path},Betöltve: {path},Încărcat: {path},Učitano: {path},Učitano: {path},Načítané: {path},Зареден: {path},Načteno: {path},Завантажено: {path},Chargé : {path},Cargado: {path}
+818,No 'Excel_settings_file' entry found in the settings file.,Kein Eintrag „Excel_settings_file“ in der Einstellungsdatei gefunden.,Nessuna voce 'Excel_settings_file' trovata nel file delle impostazioni.,Nincs „Excel_settings_file” bejegyzés a beállításfájlban.,Nu s-a găsit nicio intrare „Excel_settings_file” în fișierul de setări.,U fajlu podešavanja nije pronađen unos „Excel_settings_file“.,U datoteci postavki nije pronađen unos „Excel_settings_file“.,V súbore nastavení sa nenašla položka „Excel_settings_file“.,Във файла с настройки не е намерен запис „Excel_settings_file“.,V souboru nastavení nebyla nalezena položka „Excel_settings_file“.,У файлі налаштувань не знайдено запису «Excel_settings_file».,Aucune entrée « Excel_settings_file » trouvée dans le fichier de paramètres.,No se encontró ninguna entrada «Excel_settings_file» en el archivo de ajustes.
+819,No PathOut defined in the settings file,In der Einstellungsdatei ist kein PathOut definiert,Nessun PathOut definito nel file delle impostazioni,Nincs PathOut megadva a beállításfájlban,Niciun PathOut definit în fișierul de setări,U fajlu podešavanja nije definisan PathOut,U datoteci postavki nije definiran PathOut,V súbore nastavení nie je definovaný PathOut,Във файла с настройки не е зададен PathOut,V souboru nastavení není definován PathOut,У файлі налаштувань не визначено PathOut,Aucun PathOut défini dans le fichier de paramètres,No hay PathOut definido en el archivo de ajustes
+820,No configuration loaded,Keine Konfiguration geladen,Nessuna configurazione caricata,Nincs betöltött konfiguráció,Nicio configurație încărcată,Nijedna konfiguracija nije učitana,Nijedna konfiguracija nije učitana,Nie je načítaná žiadna konfigurácia,Няма заредена конфигурация,Není načtena žádná konfigurace,Конфігурацію не завантажено,Aucune configuration chargée,Ninguna configuración cargada
+821,No file loaded,Keine Datei geladen,Nessun file caricato,Nincs betöltött fájl,Niciun fișier încărcat,Nijedan fajl nije učitan,Nijedna datoteka nije učitana,Nie je načítaný žiadny súbor,Няма зареден файл,Není načten žádný soubor,Файл не завантажено,Aucun fichier chargé,Ningún archivo cargado
+822,No file loaded - use Save As instead,Keine Datei geladen - verwenden Sie stattdessen „Speichern unter“,Nessun file caricato - usa Salva con nome,Nincs betöltött fájl - használja inkább a Mentés másként funkciót,Niciun fișier încărcat - folosiți în schimb Salvare ca,Nijedan fajl nije učitan - umesto toga koristite Sačuvaj kao,Nijedna datoteka nije učitana - umjesto toga koristite Spremi kao,Nie je načítaný žiadny súbor - použite namiesto toho Uložiť ako,Няма зареден файл - използвайте Запиши като,Není načten žádný soubor - použijte místo toho Uložit jako,Файл не завантажено - скористайтеся Зберегти як,Aucun fichier chargé - utilisez plutôt Enregistrer sous,Ningún archivo cargado - use Guardar como
+823,No file loaded to parse,Keine Datei zum Einlesen geladen,Nessun file caricato da analizzare,Nincs feldolgozandó betöltött fájl,Niciun fișier încărcat de analizat,Nijedan fajl nije učitan za analizu,Nijedna datoteka nije učitana za analizu,Nie je načítaný žiadny súbor na spracovanie,Няма зареден файл за анализ,Není načten žádný soubor ke zpracování,Немає завантаженого файлу для аналізу,Aucun fichier chargé à analyser,Ningún archivo cargado para analizar
+824,No file to reload,Keine Datei zum Neuladen,Nessun file da ricaricare,Nincs újratöltendő fájl,Niciun fișier de reîncărcat,Nema fajla za ponovno učitavanje,Nema datoteke za ponovno učitavanje,Nie je súbor na opätovné načítanie,Няма файл за презареждане,Není soubor k opětovnému načtení,Немає файлу для перезавантаження,Aucun fichier à recharger,Ningún archivo que recargar
+825,Note: could not build the basin mask for the gauge check (check MaskMap / ups.nc).,Hinweis: Die Einzugsgebietsmaske für die Pegelprüfung konnte nicht erstellt werden (MaskMap / ups.nc prüfen).,Nota: impossibile creare la maschera del bacino per il controllo della stazione (controlla MaskMap / ups.nc).,Megjegyzés: a mérőállomás-ellenőrzéshez nem építhető fel a vízgyűjtő maszkja (ellenőrizze a MaskMap / ups.nc fájlt).,Notă: masca bazinului pentru verificarea stației nu a putut fi construită (verificați MaskMap / ups.nc).,Napomena: maska sliva za proveru stanice nije mogla biti napravljena (proverite MaskMap / ups.nc).,Napomena: maska sliva za provjeru postaje nije mogla biti izrađena (provjerite MaskMap / ups.nc).,Poznámka: masku povodia na kontrolu stanice sa nepodarilo vytvoriť (skontrolujte MaskMap / ups.nc).,Забележка: маската на басейна за проверката на станцията не можа да се изгради (проверете MaskMap / ups.nc).,Poznámka: masku povodí pro kontrolu stanice se nepodařilo vytvořit (zkontrolujte MaskMap / ups.nc).,Примітка: маску басейну для перевірки станції не вдалося побудувати (перевірте MaskMap / ups.nc).,Remarque : le masque du bassin pour la vérification de la station n'a pas pu être construit (vérifiez MaskMap / ups.nc).,Nota: no se pudo construir la máscara de la cuenca para la comprobación de la estación (compruebe MaskMap / ups.nc).
+826,PathOut already exists: {path},PathOut existiert bereits: {path},PathOut esiste già: {path},A PathOut már létezik: {path},PathOut există deja: {path},PathOut već postoji: {path},PathOut već postoji: {path},PathOut už existuje: {path},PathOut вече съществува: {path},PathOut již existuje: {path},PathOut уже існує: {path},PathOut existe déjà : {path},PathOut ya existe: {path}
+827,PathOut does not exist - use Tools/Create PathOut Folder first,PathOut existiert nicht - verwenden Sie zuerst Tools/PathOut-Ordner erstellen,PathOut non esiste - usa prima Strumenti/Crea cartella PathOut,A PathOut nem létezik - először használja az Eszközök/PathOut mappa létrehozása funkciót,PathOut nu există - folosiți mai întâi Instrumente/Creare folder PathOut,PathOut ne postoji - prvo koristite Alati/Napravi PathOut folder,PathOut ne postoji - prvo koristite Alati/Stvori PathOut mapu,PathOut neexistuje - najprv použite Nástroje/Vytvoriť priečinok PathOut,PathOut не съществува - първо използвайте Инструменти/Създаване на папка PathOut,PathOut neexistuje - nejprve použijte Nástroje/Vytvořit složku PathOut,PathOut не існує - спершу скористайтеся Інструменти/Створити теку PathOut,PathOut n'existe pas - utilisez d'abord Outils/Créer le dossier PathOut,PathOut no existe - use primero Herramientas/Crear carpeta PathOut
+828,"Please load a settings file first (File ▸ Load .ini, Ctrl+O).","Bitte laden Sie zuerst eine Einstellungsdatei (Datei ▸ .ini laden, Strg+O).","Carica prima un file delle impostazioni (File ▸ Carica .ini, Ctrl+O).","Kérjük, először töltsön be egy beállításfájlt (Fájl ▸ .ini betöltése, Ctrl+O).","Încărcați mai întâi un fișier de setări (Fișier ▸ Încărcare .ini, Ctrl+O).","Prvo učitajte fajl podešavanja (Fajl ▸ Učitaj .ini, Ctrl+O).","Prvo učitajte datoteku postavki (Datoteka ▸ Učitaj .ini, Ctrl+O).","Najprv načítajte súbor nastavení (Súbor ▸ Načítať .ini, Ctrl+O).","Първо заредете файл с настройки (Файл ▸ Зареждане на .ini, Ctrl+O).","Nejprve načtěte soubor nastavení (Soubor ▸ Načíst .ini, Ctrl+O).","Спершу завантажте файл налаштувань (Файл ▸ Завантажити .ini, Ctrl+O).","Veuillez d'abord charger un fichier de paramètres (Fichier ▸ Charger .ini, Ctrl+O).","Cargue primero un archivo de ajustes (Archivo ▸ Cargar .ini, Ctrl+O)."
+829,Ready,Bereit,Pronto,Kész,Gata,Spremno,Spremno,Pripravené,Готово,Připraveno,Готово,Prêt,Listo
+830,Reload file,Datei neu laden,Ricarica file,Fájl újratöltése,Reîncarcă fișierul,Ponovo učitaj fajl,Ponovo učitaj datoteku,Znova načítať súbor,Презареждане на файла,Znovu načíst soubor,Перезавантажити файл,Recharger le fichier,Recargar archivo
+831,Reloaded after Compare-settings save: {path},Nach dem Speichern in „Einstellungen vergleichen“ neu geladen: {path},Ricaricato dopo il salvataggio in Confronta impostazioni: {path},Újratöltve a Beállítások összehasonlítása mentése után: {path},Reîncărcat după salvarea din Compară setări: {path},Ponovo učitano nakon čuvanja u Uporedi podešavanja: {path},Ponovo učitano nakon spremanja u Usporedi postavke: {path},Znova načítané po uložení v Porovnaní nastavení: {path},Презаредено след запис в Сравняване на настройки: {path},Znovu načteno po uložení v Porovnání nastavení: {path},Перезавантажено після збереження в Порівнянні налаштувань: {path},Rechargé après l'enregistrement dans Comparer les paramètres : {path},Recargado tras guardar en Comparar ajustes: {path}
+832,Reloaded: {path},Neu geladen: {path},Ricaricato: {path},Újratöltve: {path},Reîncărcat: {path},Ponovo učitano: {path},Ponovo učitano: {path},Znova načítané: {path},Презаредено: {path},Znovu načteno: {path},Перезавантажено: {path},Rechargé : {path},Recargado: {path}
+833,Save cancelled,Speichern abgebrochen,Salvataggio annullato,A mentés megszakítva,Salvare anulată,Čuvanje otkazano,Spremanje otkazano,Ukladanie zrušené,Записът е отказан,Ukládání zrušeno,Збереження скасовано,Enregistrement annulé,Guardado cancelado
+834,Saved: {path},Gespeichert: {path},Salvato: {path},Mentve: {path},Salvat: {path},Sačuvano: {path},Spremljeno: {path},Uložené: {path},Запазено: {path},Uloženo: {path},Збережено: {path},Enregistré : {path},Guardado: {path}
+835,Set max Gauge: could not determine a gauge location (check MaskMap / ups.nc),Max. Pegel setzen: Pegelposition konnte nicht bestimmt werden (MaskMap / ups.nc prüfen),Imposta stazione max: impossibile determinare la posizione della stazione (controlla MaskMap / ups.nc),Max. mérőállomás beállítása: a mérőállomás helye nem határozható meg (ellenőrizze a MaskMap / ups.nc fájlt),Setare stație maximă: locația stației nu a putut fi determinată (verificați MaskMap / ups.nc),Postavi max. stanicu: lokacija stanice nije mogla biti određena (proverite MaskMap / ups.nc),Postavi maks. postaju: lokacija postaje nije mogla biti određena (provjerite MaskMap / ups.nc),Nastaviť max. stanicu: polohu stanice sa nepodarilo určiť (skontrolujte MaskMap / ups.nc),Задаване на макс. станция: местоположението на станцията не можа да се определи (проверете MaskMap / ups.nc),Nastavit max. stanici: polohu stanice se nepodařilo určit (zkontrolujte MaskMap / ups.nc),Встановити макс. станцію: не вдалося визначити розташування станції (перевірте MaskMap / ups.nc),Définir la station max : impossible de déterminer l'emplacement de la station (vérifiez MaskMap / ups.nc),Fijar estación máx.: no se pudo determinar la ubicación de la estación (compruebe MaskMap / ups.nc)
+836,Settings updated (not saved),Einstellungen aktualisiert (nicht gespeichert),Impostazioni aggiornate (non salvate),Beállítások frissítve (nincs mentve),Setări actualizate (nesalvate),Podešavanja ažurirana (nisu sačuvana),Postavke ažurirane (nisu spremljene),Nastavenia aktualizované (neuložené),Настройките са актуализирани (не са запазени),Nastavení aktualizována (neuloženo),Налаштування оновлено (не збережено),Paramètres mis à jour (non enregistrés),Ajustes actualizados (sin guardar)
+837,Show Basin needs a loaded settings file,Einzugsgebiet anzeigen benötigt eine geladene Einstellungsdatei,Mostra bacino richiede un file delle impostazioni caricato,A Vízgyűjtő megjelenítése betöltött beállításfájlt igényel,Afișare bazin necesită un fișier de setări încărcat,Prikaži sliv zahteva učitan fajl podešavanja,Prikaži sliv zahtijeva učitanu datoteku postavki,Zobrazenie povodia vyžaduje načítaný súbor nastavení,Показване на басейн изисква зареден файл с настройки,Zobrazení povodí vyžaduje načtený soubor nastavení,Показ басейну потребує завантаженого файлу налаштувань,Afficher le bassin nécessite un fichier de paramètres chargé,Mostrar cuenca necesita un archivo de ajustes cargado
+838,Sparkline animal: {name},Tier der Sparkline: {name},Animale della sparkline: {name},A sparkline állata: {name},Animalul sparkline: {name},Životinja sparkline-a: {name},Životinja sparkline-a: {name},Zviera sparkline: {name},Животно на sparkline: {name},Zvíře sparkline: {name},Тварина sparkline: {name},Animal du sparkline : {name},Animal del sparkline: {name}
+839,Start Date,Startdatum,Data di inizio,Kezdő dátum,Data de început,Datum početka,Datum početka,Dátum začiatku,Начална дата,Datum zahájení,Дата початку,Date de début,Fecha de inicio
+840,The Community Water Model User Interface,Die Benutzeroberfläche des Community Water Model,L'interfaccia utente del Community Water Model,A Community Water Model felhasználói felülete,Interfața cu utilizatorul a Community Water Model,Korisnički interfejs za Community Water Model,Korisničko sučelje za Community Water Model,Používateľské rozhranie pre Community Water Model,Потребителският интерфейс на Community Water Model,Uživatelské rozhraní pro Community Water Model,Інтерфейс користувача Community Water Model,L'interface utilisateur du Community Water Model,La interfaz de usuario del Community Water Model
+841,"The Excel file does not exist:
+{path}","Die Excel-Datei existiert nicht:
+{path}","Il file Excel non esiste:
+{path}","Az Excel-fájl nem létezik:
+{path}","Fișierul Excel nu există:
+{path}","Excel fajl ne postoji:
+{path}","Excel datoteka ne postoji:
+{path}","Súbor Excel neexistuje:
+{path}","Excel файлът не съществува:
+{path}","Soubor Excel neexistuje:
+{path}","Файл Excel не існує:
+{path}","Le fichier Excel n'existe pas :
+{path}","El archivo de Excel no existe:
+{path}"
+842,Or tick 'Cheat - and get the Expert level without buying it' in Preferences ▸ Account (for this session).,Oder aktivieren Sie in Einstellungen ▸ Konto „Schummeln - und die Expert-Stufe ohne Kauf erhalten“ (für diese Sitzung).,Oppure attiva 'Imbroglia - e ottieni il livello Expert senza acquistarlo' in Preferenze ▸ Account (per questa sessione).,Vagy jelölje be a „Csalás - és az Expert szint megvásárlás nélkül” lehetőséget a Beállítások ▸ Fiók alatt (erre a munkamenetre).,Sau bifați „Trișează - și obține nivelul Expert fără să-l cumperi” în Preferințe ▸ Cont (pentru această sesiune).,Ili označite „Varaj - i dobij nivo Expert bez kupovine“ u Podešavanja ▸ Nalog (za ovu sesiju).,Ili označite „Varaj - i dobij razinu Expert bez kupnje“ u Postavke ▸ Račun (za ovu sesiju).,Alebo zaškrtnite „Podvádzať - a získať úroveň Expert bez nákupu“ v Nastavenia ▸ Účet (pre túto reláciu).,Или отметнете „Мамене - и получете нивото Expert без да го купувате“ в Настройки ▸ Акаунт (за тази сесия).,Nebo zaškrtněte „Podvádět - a získat úroveň Expert bez nákupu“ v Nastavení ▸ Účet (pro tuto relaci).,Або позначте «Шахрайство - і отримати рівень Expert без покупки» у Налаштування ▸ Обліковий запис (для цього сеансу).,Ou cochez « Tricher - et obtenir le niveau Expert sans l'acheter » dans Préférences ▸ Compte (pour cette session).,O marque «Hacer trampa y obtener el nivel Expert sin comprarlo» en Preferencias ▸ Cuenta (para esta sesión).
+843,"Buy Advanced first, then Expert, in the Shop.","Kaufen Sie im Shop zuerst Advanced, dann Expert.","Acquista prima Advanced, poi Expert, nello Shop.","Először az Advanced-et, majd az Expertet vásárolja meg a Shopban.","Cumpărați mai întâi Advanced, apoi Expert, în Shop.","Prvo kupite Advanced, zatim Expert, u Shopu.","Prvo kupite Advanced, zatim Expert, u Shopu.","Najprv kúpte v Shope Advanced, potom Expert.","Първо купете Advanced, после Expert, в Shop.","Nejprve kupte v Shopu Advanced, poté Expert.","Спершу купіть Advanced, потім Expert, у Shop.","Achetez d'abord Advanced, puis Expert, dans la Boutique.",Compre primero Advanced y después Expert en la Tienda.
+844,Buy it in the Shop.,Kaufen Sie sie im Shop.,Acquistalo nello Shop.,Vásárolja meg a Shopban.,Cumpărați-l în Shop.,Kupite ga u Shopu.,Kupite ga u Shopu.,Kúpte si ju v Shope.,Купете го в Shop.,Kupte si ji v Shopu.,Купіть його в Shop.,Achetez-le dans la Boutique.,Cómprelo en la Tienda.
+845,"The {level} level is bought with the droplets of your CWatM account (full CWatM runs earn droplets).
+
+{hint}
+
+Log in now?","Die Stufe {level} wird mit den Tropfen Ihres CWatM-Kontos gekauft (vollständige CWatM-Läufe bringen Tropfen).
+
+{hint}
+
+Jetzt anmelden?","Il livello {level} si acquista con le gocce del tuo account CWatM (le esecuzioni complete di CWatM fanno guadagnare gocce).
+
+{hint}
+
+Accedere ora?","A(z) {level} szintet a CWatM-fiókja cseppjeivel vásárolhatja meg (a teljes CWatM-futások cseppeket hoznak).
+
+{hint}
+
+Bejelentkezik most?","Nivelul {level} se cumpără cu picăturile contului dvs. CWatM (rulările complete CWatM aduc picături).
+
+{hint}
+
+Vă autentificați acum?","Nivo {level} se kupuje kapljicama vašeg CWatM naloga (potpuna CWatM pokretanja donose kapljice).
+
+{hint}
+
+Prijaviti se sada?","Razina {level} kupuje se kapljicama vašeg CWatM računa (potpuna CWatM pokretanja donose kapljice).
+
+{hint}
+
+Prijaviti se sada?","Úroveň {level} sa kupuje kvapkami vášho účtu CWatM (úplné behy CWatM prinášajú kvapky).
+
+{hint}
+
+Prihlásiť sa teraz?","Нивото {level} се купува с капките на акаунта ви в CWatM (пълните изпълнения на CWatM носят капки).
+
+{hint}
+
+Да влезете ли сега?","Úroveň {level} se kupuje kapkami vašeho účtu CWatM (úplné běhy CWatM přinášejí kapky).
+
+{hint}
+
+Přihlásit se nyní?","Рівень {level} купується краплями вашого облікового запису CWatM (повні запуски CWatM приносять краплі).
+
+{hint}
+
+Увійти зараз?","Le niveau {level} s'achète avec les gouttes de votre compte CWatM (les exécutions complètes de CWatM rapportent des gouttes).
+
+{hint}
+
+Se connecter maintenant ?","El nivel {level} se compra con las gotas de su cuenta CWatM (las ejecuciones completas de CWatM dan gotas).
+
+{hint}
+
+¿Iniciar sesión ahora?"
+846,"This settings file was just saved in the Compare settings window.
+
+Reload it here and discard your unsaved changes in the main window?","Diese Einstellungsdatei wurde gerade im Fenster „Einstellungen vergleichen“ gespeichert.
+
+Hier neu laden und Ihre nicht gespeicherten Änderungen im Hauptfenster verwerfen?","Questo file delle impostazioni è stato appena salvato nella finestra Confronta impostazioni.
+
+Ricaricarlo qui e scartare le modifiche non salvate nella finestra principale?","Ezt a beállításfájlt épp most mentették a Beállítások összehasonlítása ablakban.
+
+Újratölti itt, és elveti a főablak nem mentett módosításait?","Acest fișier de setări tocmai a fost salvat în fereastra Compară setări.
+
+Îl reîncărcați aici și renunțați la modificările nesalvate din fereastra principală?","Ovaj fajl podešavanja je upravo sačuvan u prozoru Uporedi podešavanja.
+
+Ponovo ga učitati ovde i odbaciti nesačuvane izmene u glavnom prozoru?","Ova datoteka postavki upravo je spremljena u prozoru Usporedi postavke.
+
+Ponovo je učitati ovdje i odbaciti nespremljene promjene u glavnom prozoru?","Tento súbor nastavení bol práve uložený v okne Porovnanie nastavení.
+
+Znova ho tu načítať a zahodiť neuložené zmeny v hlavnom okne?","Този файл с настройки току-що е запазен в прозореца Сравняване на настройки.
+
+Да се зареди ли отново тук и да се отхвърлят ли незапазените промени в главния прозорец?","Tento soubor nastavení byl právě uložen v okně Porovnání nastavení.
+
+Znovu jej zde načíst a zahodit neuložené změny v hlavním okně?","Цей файл налаштувань щойно збережено у вікні Порівняння налаштувань.
+
+Перезавантажити його тут і відкинути незбережені зміни в головному вікні?","Ce fichier de paramètres vient d'être enregistré dans la fenêtre Comparer les paramètres.
+
+Le recharger ici et abandonner vos modifications non enregistrées dans la fenêtre principale ?","Este archivo de ajustes acaba de guardarse en la ventana Comparar ajustes.
+
+¿Recargarlo aquí y descartar los cambios sin guardar de la ventana principal?"
+847,Windowed runs in progress,Fensterläufe laufen,Esecuzioni in finestra in corso,Ablakos futások folyamatban,Rulări în fereastră în desfășurare,Pokretanja u prozoru su u toku,Pokretanja u prozoru su u tijeku,Behy v okne prebiehajú,Изпълнения в прозорец са в ход,Běhy v okně probíhají,Запуски у вікнах виконуються,Exécutions en fenêtre en cours,Ejecuciones en ventana en curso
+848,Working directory: {path},Arbeitsverzeichnis: {path},Cartella di lavoro: {path},Munkakönyvtár: {path},Director de lucru: {path},Radni direktorijum: {path},Radni direktorij: {path},Pracovný adresár: {path},Работна папка: {path},Pracovní adresář: {path},Робочий каталог: {path},Dossier de travail : {path},Directorio de trabajo: {path}
+849,"You do not own the {level} level yet. {hint}
+
+{cheat}","Sie besitzen die Stufe {level} noch nicht. {hint}
+
+{cheat}","Non possiedi ancora il livello {level}. {hint}
+
+{cheat}","A(z) {level} szint még nem az öné. {hint}
+
+{cheat}","Nu dețineți încă nivelul {level}. {hint}
+
+{cheat}","Još ne posedujete nivo {level}. {hint}
+
+{cheat}","Još ne posjedujete razinu {level}. {hint}
+
+{cheat}","Úroveň {level} ešte nevlastníte. {hint}
+
+{cheat}","Още не притежавате нивото {level}. {hint}
+
+{cheat}","Úroveň {level} ještě nevlastníte. {hint}
+
+{cheat}","Ви ще не маєте рівня {level}. {hint}
+
+{cheat}","Vous ne possédez pas encore le niveau {level}. {hint}
+
+{cheat}","Aún no posee el nivel {level}. {hint}
+
+{cheat}"
+850,"{count} Windowed Run window(s) are still running CWatM.
+
+Closing the GUI stops them. Close anyway?","{count} Fensterlauf-Fenster führen noch CWatM aus.
+
+Das Schließen der GUI beendet sie. Trotzdem schließen?","{count} finestra/e di esecuzione sta/stanno ancora eseguendo CWatM.
+
+Chiudendo la GUI vengono fermate. Chiudere comunque?","{count} ablakos futás még fut a CWatM-mel.
+
+A GUI bezárása leállítja őket. Mégis bezárja?","{count} fereastră/ferestre de rulare încă rulează CWatM.
+
+Închiderea GUI le oprește. Închideți oricum?","{count} prozor(a) pokretanja još izvršava CWatM.
+
+Zatvaranjem GUI-ja se zaustavljaju. Ipak zatvoriti?","{count} prozor(a) pokretanja još izvršava CWatM.
+
+Zatvaranjem GUI-ja se zaustavljaju. Ipak zatvoriti?","{count} okno/okná behu stále spúšťa CWatM.
+
+Zatvorením GUI sa zastavia. Aj tak zavrieť?","{count} прозорец(а) за изпълнение все още изпълняват CWatM.
+
+Затварянето на GUI ги спира. Да се затвори ли въпреки това?","{count} okno/oken běhu stále spouští CWatM.
+
+Zavřením GUI se zastaví. Přesto zavřít?","{count} вікно(на) запуску ще виконують CWatM.
+
+Закриття GUI зупинить їх. Усе одно закрити?","{count} fenêtre(s) d'exécution exécutent encore CWatM.
+
+Fermer la GUI les arrête. Fermer quand même ?","{count} ventana(s) de ejecución siguen ejecutando CWatM.
+
+Cerrar la GUI las detiene. ¿Cerrar de todos modos?"
+851,{name} output already present,Ausgabe {name} bereits vorhanden,Output {name} già presente,A(z) {name} kimenet már létezik,Ieșirea {name} există deja,Izlaz {name} već postoji,Izlaz {name} već postoji,Výstup {name} už existuje,Изходът {name} вече съществува,Výstup {name} již existuje,Вивід {name} уже є,Sortie {name} déjà présente,Salida {name} ya presente
+852,{name} was not found in the documentation folder.,{name} wurde im Dokumentationsordner nicht gefunden.,{name} non è stato trovato nella cartella della documentazione.,A(z) {name} nem található a dokumentációs mappában.,{name} nu a fost găsit în folderul de documentație.,{name} nije pronađen u folderu dokumentacije.,{name} nije pronađen u mapi dokumentacije.,{name} sa v priečinku dokumentácie nenašiel.,{name} не е намерен в папката с документацията.,{name} nebyl nalezen ve složce dokumentace.,{name} не знайдено в теці документації.,{name} est introuvable dans le dossier de la documentation.,No se encontró {name} en la carpeta de documentación.

@@ -1312,8 +1312,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         answer = QMessageBox.question(
             self, "CWatM Academy",
             "CWatM Academy can only be started when you are logged in to your "
-            "CWatM account.\n\nLog in (or register - it is free), then start "
-            "CWatM Academy again.\n\nLog in now?",
+            "CWatM account.\n\nLog in with your IIASA Accelerator account "
+            "(registering there is free), then start CWatM Academy again.\n\n"
+            "Log in now?",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
         if answer == QMessageBox.Yes:
             try:
@@ -2384,8 +2385,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if not self.levels_unlocked():
             answer = QMessageBox.question(
                 self, "Skill of user",
-                f"The {level} level is bought with the points of your CWatM account "
-                "(full CWatM runs earn points).\n\n"
+                f"The {level} level is bought with the droplets of your CWatM account "
+                "(full CWatM runs earn droplets).\n\n"
                 f"{cheat}\n\nLog in now?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
             if answer == QMessageBox.Yes:

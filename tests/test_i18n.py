@@ -152,3 +152,18 @@ def test_window_titles_and_placeholders_are_translated_live(qapp, isolated_qsett
     finally:
         i18n.set_language("en")
         dialog.close()
+
+
+@pytest.mark.qt
+def test_status_bar_messages_are_translated(qapp, isolated_qsettings):
+    from PySide6.QtWidgets import QStatusBar
+    bar = QStatusBar()
+    try:
+        i18n.set_language("de")
+        bar.showMessage("Save")
+        assert bar.currentMessage() == "Speichern"
+        i18n.set_language("en")
+        bar.showMessage("Save")
+        assert bar.currentMessage() == "Save"
+    finally:
+        i18n.set_language("en")

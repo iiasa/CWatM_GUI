@@ -33,6 +33,10 @@ CALLS = {
 }
 
 
+LOGGERS = {"log", "logger", "logging", "_log"}
+MSGBOX = {"information", "warning", "critical", "question", "about", "getText"}
+
+
 def _text(node):
     """The string a literal / f-string / ``"a" + "b"`` argument evaluates to; a value that
     is only known at run time becomes ``{}``."""
@@ -76,7 +80,17 @@ def found_texts():
                 called = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", None)
                 if called not in CALLS:
                     continue
-                for arg in node.args[:4]:
+                if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) \
+                        and fn.value.id in LOGGERS:
+                    continue                      # log.warning(...) is not on screen
+                args = node.args[:4]
+                if called in MSGBOX:
+                    # QMessageBox.warning(parent, title, text): the parent is not a string;
+                    # log.warning("text", ...) starts with one and is not on screen
+                    if not node.args or _text(node.args[0]) is not None:
+                        continue
+                    args = node.args[1:4]
+                for arg in args:
                     t = _text(arg)
                     if t and _looks_like_ui_text(t):
                         found.setdefault(t, rel)
@@ -94,10 +108,16 @@ def template_matches(text, keys):
     return any(re.sub(r"\{[^}]*\}", "{}", k) == shape for k in keys if "{" in k)
 
 
+# product names, settings-file key names and the like: the same in every language
+NO_TRANSLATION = {"CWatM GUI", "CWatM Version", "CWatM Academy", "IIASA", "PathOut:", "MaskMap:",
+                  "Gauges:", "CWatM - Community Water Model", "Community Water Model by IIASA"}
+
+
 def gaps():
-    keys = table_keys()
+    keys = table_keys() | NO_TRANSLATION
     return {t: f for t, f in found_texts().items()
-            if t not in keys and not template_matches(t, keys)}
+            if t not in keys and not (t.endswith(":") and t[:-1] in keys)
+            and not template_matches(t, keys)}
 
 
 def read_baseline():
