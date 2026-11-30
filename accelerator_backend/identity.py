@@ -23,7 +23,7 @@ _cache = {}          # sha256(token) -> (expires_at, identity)
 
 class IdentityError(Exception):
     """``code``: ``unauthorized`` (token refused) or ``unavailable`` (Accelerator unreachable).
-    ``reason`` says why, without any token: no_token | accelerator_<http status> |
+    ``reason`` says why, without any token: no_token | accelerator_<http status> <its text> |
     bad_uid | unreachable:<error class> (shown to the caller, so keep it harmless)."""
 
     def __init__(self, code, reason=""):
@@ -41,14 +41,21 @@ def verify(token, now=time.monotonic):
     if hit and hit[0] > now():
         return hit[1]
 
+    # an explicit User-Agent: Python's default one is refused by some web firewalls
     req = urllib.request.Request(f"{config.ATERM_BASE}/user/me/",
-                                 headers={"x-authorization": token})
+                                 headers={"x-authorization": token,
+                                          "User-Agent": "CWatM-points-service/1",
+                                          "Accept": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=_TIMEOUT_SECONDS) as res:
             data = json.loads(res.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
+        try:                                    # Accelerator's own explanation (no token in it)
+            detail = exc.read(160).decode("utf-8", "replace").replace("\n", " ")
+        except Exception:
+            detail = ""
         raise IdentityError("unauthorized" if exc.code in (401, 403) else "unavailable",
-                            f"accelerator_{exc.code}") from exc
+                            f"accelerator_{exc.code} {detail}".strip()) from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
         raise IdentityError("unavailable", f"unreachable:{type(exc).__name__}") from exc
 

@@ -186,11 +186,23 @@ class TestIdentity:
 
     def test_the_reason_says_why_without_a_token(self, monkeypatch):
         def fake(req, timeout=None):
-            raise urllib.error.HTTPError(req.full_url, 403, "x", {}, io.BytesIO(b""))
+            raise urllib.error.HTTPError(req.full_url, 403, "x", {},
+                                         io.BytesIO(b'{"detail":"Forbidden"}'))
         monkeypatch.setattr(ID.urllib.request, "urlopen", fake)
         with pytest.raises(ID.IdentityError) as exc:
             ID.verify("secret-token")
-        assert exc.value.reason == "accelerator_403" and "secret" not in exc.value.reason
+        assert exc.value.reason == 'accelerator_403 {"detail":"Forbidden"}'
+        assert "secret" not in exc.value.reason
+
+    def test_the_request_has_its_own_user_agent(self, monkeypatch):
+        seen = {}
+
+        def fake(req, timeout=None):
+            seen.update(dict(req.header_items()))
+            return self._Resp({"uid": 7})
+        monkeypatch.setattr(ID.urllib.request, "urlopen", fake)
+        ID.verify("tok")
+        assert seen["User-agent"] == "CWatM-points-service/1" and seen["X-authorization"] == "tok"
 
 
 class TestHttp:
