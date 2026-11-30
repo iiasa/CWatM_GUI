@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtGui import QIcon
 
-from src.gui.utils import theme
+from src.gui.utils import i18n, theme
 from src.gui.utils.assets import asset_path
 from src.gui.utils.window_geometry import scaled_default_size
 from src.gui.widgets.analysis_plot_base import PlotlyWindowBase
@@ -309,8 +309,8 @@ class FullWaterbalanceWindow(PlotlyWindowBase):
         self._scroll = scroll
 
         self.header_label.setText(res["title"])
-        station = (f"Station {res['station'] + 1}/{self._nstations}: "
-                   if self._nstations > 1 else "Station: ")
+        station = (i18n.tr(f"Station {res['station'] + 1}/{self._nstations}: ")
+                   if self._nstations > 1 else i18n.tr("Station: "))
         self.sub_label.setText(
             f"{station}lon: {res['lon']:.4f}, lat: {res['lat']:.4f}  |  "
             f"{res['area_km2']:.1f} km²  |  {res['period']} ({res['nyears']:.2f} years)")

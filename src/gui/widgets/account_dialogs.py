@@ -154,8 +154,8 @@ class BadgeViewer(QDialog):
             self.points_note.setVisible(False)
             return
         n = int(points_required)
-        self.points_note.setText(
-            f"{n} point{'s' if n != 1 else ''} needed for this badge")
+        self.points_note.setText(f"{n} point needed for this badge" if n == 1
+                                 else f"{n} points needed for this badge")
         self.points_note.setVisible(True)
 
     def mousePressEvent(self, event):

@@ -585,7 +585,7 @@ class AccountMixin:
                     + (f" - the gold badge comes at {account_shop.MOLEFLOW_GOLD} runs."
                        if tier == "silver" else f" - the highest {name} badge."))
         box = QMessageBox(self)
-        box.setWindowTitle(f"The {tier} {name} badge")
+        box.setWindowTitle(f"{name} badge: {tier.capitalize()}")
         box.setText(text + "\n\nSee it in the account window ▸ Addition.")
         pm = badge_pixmap(account_shop.feature_badge_image(feature, tier), 128,
                           dpr=self.devicePixelRatioF())

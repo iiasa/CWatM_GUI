@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QTimer, QPointF, Signal
 from PySide6.QtGui import QIcon, QPainter, QColor, QPen, QBrush
 
-from src.gui.utils import theme
+from src.gui.utils import i18n, theme
 from src.gui.utils.window_geometry import scaled_default_size
 from src.gui.widgets.analysis_plot_base import PlotlyWindowBase
 
@@ -448,8 +448,8 @@ class WatercycleWindow(PlotlyWindowBase):
     def _station_label(self):
         """Subtitle prefix — includes the station number when there are several."""
         if getattr(self, "_nstations", 1) > 1:
-            return f"Station {self._station_idx + 1}/{self._nstations}: "
-        return "Station: "
+            return i18n.tr(f"Station {self._station_idx + 1}/{self._nstations}: ")
+        return i18n.tr("Station: ")
 
     def _refresh_figure(self):
         """Rebuild the plot (sunburst here; overridden to the Sankey in FlowDiagram)."""

@@ -52,6 +52,8 @@ def _text(node):
 
 
 def _looks_like_ui_text(t):
+    if t.lstrip().startswith("<a "):          # a link wrapper whose words go through i18n.tr()
+        return False
     if not re.search(r"[A-Za-z]{3}", t):
         return False
     if " " in t.strip():
