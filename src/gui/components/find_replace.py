@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtGui import QTextCursor, QTextDocument
 
+from src.gui.utils import i18n
 from src.gui.utils.gui_log import get_logger
 
 log = get_logger("find_replace")
@@ -73,7 +74,7 @@ class FindReplaceMixin:
         fgrid.addWidget(next_btn, 0, 0)
         fgrid.addWidget(count_btn, 0, 1)
         fgrid.addWidget(close_btn, 0, 2)
-        tabs.addTab(find_tab, "Find")
+        tabs.addTab(find_tab, i18n.tr("Find"))
 
         # --- Replace tab: the former Replace window (minus its own Find box)
         rep_tab = QWidget()
@@ -95,7 +96,7 @@ class FindReplaceMixin:
         sel_check.setToolTip(
             "Replace all only inside the current editor selection")
         rgrid.addWidget(sel_check, 2, 0, 1, 4)
-        tabs.addTab(rep_tab, "Replace")
+        tabs.addTab(rep_tab, i18n.tr("Replace"))
 
         # The window's own status bar (match counts, "not found", replace results).
         status = QLabel("")

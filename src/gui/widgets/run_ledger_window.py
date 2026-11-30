@@ -48,6 +48,7 @@ class _SortItem(QTableWidgetItem):
         except TypeError:
             return str(mine) < str(theirs)
 
+from src.gui.utils import i18n
 from src.gui.utils.window_geometry import GeometryMemoryMixin, scaled_default_size
 from src.gui.utils import theme
 from src.gui.utils import run_ledger
@@ -150,7 +151,7 @@ class RunLedgerWindow(GeometryMemoryMixin, QDialog):
         layout.addLayout(filter_row)
 
         self.table = QTableWidget(0, len(self._COLS))
-        self.table.setHorizontalHeaderLabels(self._COLS)
+        self.table.setHorizontalHeaderLabels([i18n.tr(c) for c in self._COLS])
         self.table.verticalHeader().setVisible(False)
         # Only the Note column is editable (the per-item flags decide; the view has to
         # allow editing at all for that to work).

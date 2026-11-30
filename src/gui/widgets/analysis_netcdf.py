@@ -48,6 +48,7 @@ from PySide6.QtCore import Qt, QUrl, QTimer, QThread, Signal
 from PySide6.QtGui import QIcon, QImage
 from PySide6.QtCore import QByteArray, QBuffer
 
+from src.gui.utils import i18n
 from src.gui.utils import theme
 from src.gui.utils.gui_log import get_logger
 from src.gui.utils.window_geometry import scaled_default_size
@@ -442,9 +443,10 @@ class NetcdfWindow(NetcdfDataBase):
         row1.addWidget(speed_label)
         self.speed_combo = QComboBox()
         for name in _PLAY_SPEEDS:
-            self.speed_combo.addItem(name)
-        self.speed_combo.setCurrentText(_DEFAULT_PLAY_SPEED)
-        self.speed_combo.currentTextChanged.connect(self._on_play_speed)
+            self.speed_combo.addItem(i18n.tr(name), name)      # the English name is the key
+        self.speed_combo.setCurrentIndex(self.speed_combo.findData(_DEFAULT_PLAY_SPEED))
+        self.speed_combo.currentIndexChanged.connect(
+            lambda i: self._on_play_speed(self.speed_combo.itemData(i)))
         self.speed_combo.setVisible(self._multi)
         row1.addWidget(self.speed_combo)
 
@@ -516,13 +518,14 @@ class NetcdfWindow(NetcdfDataBase):
         # to `layout`.
         self.colorscale_combo = QComboBox()
         for name in _COLORSCALES:
-            self.colorscale_combo.addItem(name)
-        self.colorscale_combo.setCurrentText(_DEFAULT_COLORSCALE)
-        self.colorscale_combo.currentTextChanged.connect(self._on_colorscale)
+            self.colorscale_combo.addItem(i18n.tr(name), name)  # the English name is the key
+        self.colorscale_combo.setCurrentIndex(self.colorscale_combo.findData(_DEFAULT_COLORSCALE))
+        self.colorscale_combo.currentIndexChanged.connect(
+            lambda i: self._on_colorscale(self.colorscale_combo.itemData(i)))
 
         self.basemap_combo = QComboBox()
         for label, key in _B2_PROVIDERS:
-            self.basemap_combo.addItem(label, key)
+            self.basemap_combo.addItem(i18n.tr(label), key)
         _i = self.basemap_combo.findData(self._basemap_key)
         if _i >= 0:
             self.basemap_combo.setCurrentIndex(_i)
@@ -910,7 +913,7 @@ class NetcdfWindow(NetcdfDataBase):
             self._play_timer.stop()
             self.play_button.setText("▶ Play")
         else:
-            self._play_timer.start(_PLAY_SPEEDS.get(self.speed_combo.currentText(), 400))
+            self._play_timer.start(_PLAY_SPEEDS.get(self.speed_combo.currentData(), 400))
             self.play_button.setText("⏸ Pause")
 
     def _play_tick(self):
@@ -1062,7 +1065,8 @@ class NetcdfWindow(NetcdfDataBase):
         self.time_slider.setValue(self._ti)
         self.time_slider.blockSignals(False)
         self.colorscale_combo.blockSignals(True)
-        self.colorscale_combo.setCurrentText(self._colorscale_name)
+        self.colorscale_combo.setCurrentIndex(
+            self.colorscale_combo.findData(self._colorscale_name))
         self.colorscale_combo.blockSignals(False)
         self.log_button.blockSignals(True)
         self.log_button.setChecked(self._log_scale)

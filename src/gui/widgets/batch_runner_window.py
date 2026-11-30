@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QSettings, QTimer, QRect
 from PySide6.QtGui import QIcon, QColor, QPainter, QTextCursor
 
+from src.gui.utils import i18n
 from src.gui.utils.window_geometry import GeometryMemoryMixin, scaled_default_size
 from src.gui.utils import theme
 from src.gui.utils import run_ledger
@@ -502,7 +503,8 @@ class BatchRunnerWindow(GeometryMemoryMixin, QDialog):
     def _refresh_headers(self):
         headers = self._FIXED + self._key_cols + self._TRAILING
         self.table.setColumnCount(len(headers))
-        self.table.setHorizontalHeaderLabels(headers)
+        self.table.setHorizontalHeaderLabels(
+            [i18n.tr(h) if h in self._FIXED + self._TRAILING else h for h in headers])
         # The Progress column moves when an override column is added, so the bar
         # delegate has to move with it.
         delegate = getattr(self, "_progress_delegate", None)

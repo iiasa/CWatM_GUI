@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QUrl, QTimer
 from PySide6.QtGui import QIcon
 
+from src.gui.utils import i18n
 from src.gui.utils.window_geometry import GeometryMemoryMixin, scaled_default_size
 from src.gui.utils import display_format
 from src.gui.utils import theme
@@ -422,7 +423,7 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         row2.addWidget(bl)
         self.basemap_combo = QComboBox()
         for label, key in _B2_PROVIDERS:
-            self.basemap_combo.addItem(label, key)
+            self.basemap_combo.addItem(i18n.tr(label), key)
         idx = self.basemap_combo.findData(self._basemap_key)
         if idx >= 0:
             self.basemap_combo.setCurrentIndex(idx)

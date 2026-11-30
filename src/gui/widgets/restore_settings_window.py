@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QColor
 
+from src.gui.utils import i18n
 from src.gui.utils import theme
 from src.gui.utils.window_geometry import GeometryMemoryMixin, scaled_default_size
 from src.gui.utils.gui_log import get_logger
@@ -482,7 +483,7 @@ class RestoreSettingsWindow(GeometryMemoryMixin, QDialog):
         layout.addWidget(self.summary_frame)
 
         self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels(["Attribute", "Value"])
+        self.table.setHorizontalHeaderLabels([i18n.tr("Attribute"), i18n.tr("Value")])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -1011,7 +1012,7 @@ class InputFilesWindow(GeometryMemoryMixin, QDialog):
         layout.addWidget(self.status_label)
 
         self.table = QTableWidget(len(rows), len(self._COLS))
-        self.table.setHorizontalHeaderLabels(self._COLS)
+        self.table.setHorizontalHeaderLabels([i18n.tr(c) for c in self._COLS])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)

@@ -25,6 +25,7 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QLayout,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
+from src.gui.utils import i18n
 from src.gui.utils import account_shop as S
 from src.gui.utils.gui_log import get_logger
 from src.gui.widgets.account_dialogs import _AccountDialogBase, _open_single
@@ -235,7 +236,7 @@ class ShopWindow(_AccountDialogBase):
         self.btn_animal.setAutoDefault(False)
         self.btn_animal.clicked.connect(self._buy_selected_animal)
         if not for_sale:
-            self.cmb_animal.addItem("No animal you can afford right now", None)
+            self.cmb_animal.addItem(i18n.tr("No animal you can afford right now"), None)
             self.cmb_animal.setEnabled(False)
             self.btn_animal.setEnabled(False)
         row.addWidget(self.cmb_animal, 1)

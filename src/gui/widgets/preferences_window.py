@@ -239,7 +239,7 @@ class PreferencesWindow(QDialog):
                   "remembered for the next start")
         self.cmb_theme = QComboBox()
         for label, key in theme.THEME_CHOICES:
-            self.cmb_theme.addItem(label, key)
+            self.cmb_theme.addItem(i18n.tr(label), key)
         self._row(lay, "Mode:", self.cmb_theme,
                   "Colour mode of the whole GUI")
         self.cb_show_header = self._check(
@@ -277,7 +277,7 @@ class PreferencesWindow(QDialog):
 
         self.cmb_basemap = QComboBox()
         for label, key in BASEMAPS:
-            self.cmb_basemap.addItem(label, key)
+            self.cmb_basemap.addItem(i18n.tr(label), key)
         self._row(lay, "Default openstreet map:", self.cmb_basemap,
                   "Basemap Show Basin opens with")
 
@@ -312,7 +312,7 @@ class PreferencesWindow(QDialog):
         from src.gui.components.main_window import _EXPERIENCE_LEVELS
         self.cmb_level = QComboBox()
         for lvl in _EXPERIENCE_LEVELS:
-            self.cmb_level.addItem(lvl, lvl)
+            self.cmb_level.addItem(i18n.tr(lvl), lvl)
         self._row(lay, "Skill of user:", self.cmb_level,
                   "The skill of the user determines how much of the settingsfile "
                   "is presented")
@@ -481,7 +481,7 @@ class PreferencesWindow(QDialog):
                 self.cmb_animal.addItem(f"{emoji.get(name, '')}  {name}", name)
         self.cmb_animal.setEnabled(bool(usable))
         if not usable:
-            self.cmb_animal.addItem("None – buy one in the Shop", None)
+            self.cmb_animal.addItem(i18n.tr("None – buy one in the Shop"), None)
         elif current is not None:
             self._select_data(self.cmb_animal, current)
         self._show_animal_preview()

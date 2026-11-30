@@ -3271,3 +3271,28 @@ Clic derecho para elegir en su lugar el tipo de salida.
 1164,CWatM world map,CWatM-Weltkarte,Mappa del mondo CWatM,CWatM világtérkép,Harta lumii CWatM,CWatM mapa sveta,CWatM karta svijeta,Svetová mapa CWatM,Световна карта на CWatM,Světová mapa CWatM,Карта світу CWatM,Carte du monde CWatM,Mapa mundial de CWatM
 1165,The world map could not be built: {error},Die Weltkarte konnte nicht erstellt werden: {error},Impossibile creare la mappa del mondo: {error},A világtérkép nem építhető fel: {error},Harta lumii nu a putut fi construită: {error},Mapu sveta nije moguće napraviti: {error},Kartu svijeta nije moguće izraditi: {error},Mapu sveta sa nepodarilo vytvoriť: {error},Картата на света не можа да се изгради: {error},Mapu světa se nepodařilo vytvořit: {error},Не вдалося побудувати карту світу: {error},Impossible de construire la carte du monde : {error},No se pudo construir el mapa mundial: {error}
 1166,These locations could not be loaded (see gui.log).,Diese Orte konnten nicht geladen werden (siehe gui.log).,Impossibile caricare queste posizioni (vedi gui.log).,Ezek a helyek nem tölthetők be (lásd gui.log).,Aceste locații nu au putut fi încărcate (vezi gui.log).,Ove lokacije nije moguće učitati (pogledajte gui.log).,Ove lokacije nije moguće učitati (pogledajte gui.log).,Tieto miesta sa nepodarilo načítať (pozrite gui.log).,Тези места не можаха да се заредят (вижте gui.log).,Tato místa se nepodařilo načíst (viz gui.log).,Не вдалося завантажити ці місця (див. gui.log).,Ces emplacements n'ont pas pu être chargés (voir gui.log).,No se pudieron cargar estas ubicaciones (vea gui.log).
+1167,Attribute,Attribut,Attributo,Attribútum,Atribut,Atribut,Atribut,Atribút,Атрибут,Atribut,Атрибут,Attribut,Atributo
+1168,When,Wann,Quando,Mikor,Când,Kada,Kada,Kedy,Кога,Kdy,Коли,Quand,Cuándo
+1169,Title,Titel,Titolo,Cím,Titlu,Naslov,Naslov,Názov,Заглавие,Název,Назва,Titre,Título
+1170,Duration,Dauer,Durata,Időtartam,Durată,Trajanje,Trajanje,Trvanie,Продължителност,Trvání,Тривалість,Durée,Duración
+1171,OK,OK,OK,OK,OK,U redu,U redu,OK,ОК,OK,ОК,OK,OK
+1172,Last dis,Letzter Abfl.,Ultima port.,Utolsó lef.,Ultim deb.,Posl. protok,Posl. protok,Posl. prietok,Посл. отток,Posl. průtok,Ост. стік,Dern. débit,Últ. caudal
+1173,Note,Notiz,Nota,Megjegyzés,Notă,Beleška,Bilješka,Poznámka,Бележка,Poznámka,Примітка,Note,Nota
+1174,Date at run time,Datum zur Laufzeit,Data al momento dell'esecuzione,Dátum futtatáskor,Data la momentul rulării,Datum u vreme pokretanja,Datum u vrijeme pokretanja,Dátum v čase behu,Дата към момента на изпълнение,Datum v době běhu,Дата під час запуску,Date au moment de l'exécution,Fecha en el momento de la ejecución
+1175,Status,Status,Stato,Állapot,Stare,Status,Status,Stav,Състояние,Stav,Стан,Statut,Estado
+1176,Found at,Gefunden unter,Trovato in,Megtalálva itt,Găsit la,Pronađeno u,Pronađeno u,Nájdené v,Намерено в,Nalezeno v,Знайдено в,Trouvé à,Encontrado en
+1177,Scenario,Szenario,Scenario,Forgatókönyv,Scenariu,Scenario,Scenarij,Scenár,Сценарий,Scénář,Сценарій,Scénario,Escenario
+1178,Progress,Fortschritt,Avanzamento,Haladás,Progres,Napredak,Napredak,Priebeh,Напредък,Průběh,Прогрес,Progression,Progreso
+1179,User,Benutzer,Utente,Felhasználó,Utilizator,Korisnik,Korisnik,Používateľ,Потребител,Uživatel,Користувач,Utilisateur,Usuario
+1180,Country,Land,Paese,Ország,Țară,Zemlja,Zemlja,Krajina,Държава,Země,Країна,Pays,País
+1181,Highest badge,Höchstes Abzeichen,Distintivo più alto,Legmagasabb jelvény,Cea mai înaltă insignă,Najviša značka,Najviša značka,Najvyšší odznak,Най-висока значка,Nejvyšší odznak,Найвищий значок,Badge le plus élevé,Insignia más alta
+1182,Normal,Normal,Normale,Normál,Normal,Normalno,Normalno,Normálne,Нормален,Normální,Звичайний,Normal,Normal
+1183,Dark Mode,Dunkler Modus,Modalità scura,Sötét mód,Mod întunecat,Tamni režim,Tamni način,Tmavý režim,Тъмен режим,Tmavý režim,Темний режим,Mode sombre,Modo oscuro
+1184,Beginner,Anfänger,Principiante,Kezdő,Începător,Početnik,Početnik,Začiatočník,Начинаещ,Začátečník,Початківець,Débutant,Principiante
+1185,Topographic,Topografisch,Topografica,Topográfiai,Topografică,Topografska,Topografska,Topografická,Топографска,Topografická,Топографічна,Topographique,Topográfico
+1186,Terrain,Gelände,Rilievo,Domborzat,Relief,Reljef,Reljef,Terén,Релеф,Terén,Рельєф,Relief,Terreno
+1187,Dark,Dunkel,Scuro,Sötét,Întunecat,Tamno,Tamno,Tmavé,Тъмно,Tmavé,Темно,Sombre,Oscuro
+1188,Light gray → dark blue,Hellgrau → Dunkelblau,Grigio chiaro → blu scuro,Világosszürke → sötétkék,Gri deschis → albastru închis,Svetlosiva → tamnoplava,Svijetlosiva → tamnoplava,Svetlosivá → tmavomodrá,Светлосиво → тъмносиньо,Světle šedá → tmavě modrá,Світло-сірий → темно-синій,Gris clair → bleu foncé,Gris claro → azul oscuro
+1189,Slow,Langsam,Lento,Lassú,Lent,Sporo,Sporo,Pomaly,Бавно,Pomalu,Повільно,Lent,Lento
+1190,Fast,Schnell,Veloce,Gyors,Rapid,Brzo,Brzo,Rýchlo,Бързо,Rychle,Швидко,Rapide,Rápido
+1191,Very fast,Sehr schnell,Molto veloce,Nagyon gyors,Foarte rapid,Veoma brzo,Vrlo brzo,Veľmi rýchlo,Много бързо,Velmi rychle,Дуже швидко,Très rapide,Muy rápido
