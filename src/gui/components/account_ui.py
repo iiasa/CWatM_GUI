@@ -732,7 +732,7 @@ class AccountMixin:
             "stored without your name or account or a date, only as 'one more run in "
             "this area'. This helps IIASA see where CWatM is used.\n\n"
             "You can change this at any time in your account window. Details: "
-            "Help ▸ CWatM account privacy.",
+            "Help ▸ Privacy policy.",
             # no preselected Yes: consent must be an active choice (security.md #4)
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:

@@ -10,7 +10,7 @@ cutover).
 the same event-log design extends naturally to broader usage data beyond
 points - anything that helps understand or improve the model, not just
 gamification. Respecting the project's existing privacy stance matters
-here: `CWatM_Account_Privacy.md`/`account_config.PRIVACY_VERSION` already
+here: `CWatM_GUI_Privacy.md`/`account_config.PRIVACY_VERSION` already
 spell out exactly what's collected today, and any new category of data
 would need that notice updated and consent asked for, not just quietly
 added. Revisit once the login/points migration itself is done.
@@ -75,8 +75,8 @@ fingerprint (the file name). Badges follow the earned points (`badges.py`).
 service (`award_run`, `get_status`, `touch_activity`; address from
 `accelerator_config.points_service_url()`, override `CWATM_GUI_POINTS_URL`, default
 `https://cwatm-points.wkube.iiasa.ac.at` - the name must match the `TUNNEL_NAME` used when
-dispatching). Everything the old account did is built except the user-location map layer. The privacy notice (`documentation/CWatM_Account_Privacy.md`)
-still describes the old Supabase account and must be rewritten before release.
+dispatching). Everything the old account did is built except the user-location map layer. The privacy policy (`documentation/CWatM_GUI_Privacy.md`, Part B) describes
+exactly what this service stores; the tests tie them together.
 
 The earlier GitHub-Actions validator, job-dispatch writer and manual probes were removed:
 users cannot read or write the ledger project, and a refresh token is single-use.

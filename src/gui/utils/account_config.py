@@ -7,11 +7,12 @@ The account is the Accelerator login plus the CWatM points service
 
 from src.gui.utils import accelerator_config
 
-# The privacy notice the account is described by (documentation/CWatM_Account_Privacy.md).
+# The privacy policy the application and the account are described by
+# (documentation/CWatM_GUI_Privacy.md; Part B is the account).
 # Keep it equal to the "Version ..." line of that file (tests/test_account_privacy.py
 # checks), and change both whenever the notice changes in a way that matters.
-PRIVACY_VERSION = "2026-11-30-draft6"
-PRIVACY_DOC = "CWatM_Account_Privacy.md"
+PRIVACY_VERSION = "2026-11-30-draft7"
+PRIVACY_DOC = "CWatM_GUI_Privacy.md"
 
 
 def is_configured():

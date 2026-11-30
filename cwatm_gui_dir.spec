@@ -312,8 +312,8 @@ datas = [
     (os.path.join(spec_root, 'documentation', 'CWatM_GUI_Documentation.md'), 'documentation'),
     (os.path.join(spec_root, 'documentation', 'CWatM_GUI_Features.md'), 'documentation'),
     (os.path.join(spec_root, 'documentation', 'CWatM_GUI_FAQ.md'), 'documentation'),
-    # CWatM account privacy notice (Help menu, login dialog, account window)
-    (os.path.join(spec_root, 'documentation', 'CWatM_Account_Privacy.md'), 'documentation'),
+    # privacy policy (Help menu, login dialog, account window)
+    (os.path.join(spec_root, 'documentation', 'CWatM_GUI_Privacy.md'), 'documentation'),
     # Screenshots referenced by the Help markdown (figures/*.png) - the Help viewer
     # sets its base URL to the documentation folder, so relative refs resolve here.
     (os.path.join(spec_root, 'documentation', 'figures', '*.png'), 'documentation/figures'),

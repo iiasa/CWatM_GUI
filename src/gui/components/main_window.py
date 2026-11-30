@@ -1779,10 +1779,10 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.show_documentation("CWatM_GUI_FAQ.md", "CWatM GUI — FAQ")
 
     def show_account_privacy(self):
-        """Help ▸ CWatM account privacy (also linked from the login dialog and the
-        account window): what the optional CWatM account stores."""
+        """Help ▸ Privacy policy (also linked from the login dialog and the account
+        window): what the application stores and sends, and Part B, the account."""
         from src.gui.utils.account_config import PRIVACY_DOC
-        self.show_documentation(PRIVACY_DOC, "CWatM account — Privacy notice")
+        self.show_documentation(PRIVACY_DOC, "CWatM GUI — Privacy policy")
 
     def show_info_dialog(self):
         """Show information dialog about CWatM"""

@@ -1,14 +1,88 @@
-# CWatM account - privacy notice
+# CWatM GUI - privacy policy
 
-**Version 2026-11-30 (DRAFT 6)** - the CWatM account now runs on IIASA's Accelerator
-login and a small points service; accounts of earlier drafts no longer exist
+**Version 2026-11-30 (DRAFT 7)** - covers the whole application (Part A) and the optional
+CWatM account (Part B)
 
-> **Draft - not yet approved.** This notice describes what the CWatM GUI and the CWatM
-> points service actually store. It must be reviewed and completed by IIASA (legal / data
-> protection) before the account is opened to users. Parts in *[brackets]* still need to
-> be filled in.
+> **Draft - not yet approved.** This policy describes what the CWatM GUI and the CWatM points
+> service actually do. It must be reviewed and completed by IIASA (legal / data protection)
+> before the application is published, also in the Microsoft Store. Parts in *[brackets]* still
+> need to be filled in. **Public address of this policy:** *[URL to be published by IIASA]*.
+
+## Who is responsible
+
+International Institute for Applied Systems Analysis (IIASA),
+Schlossplatz 1, 2361 Laxenburg, Austria.
+Contact for questions about this policy and your data: *[contact address - to be filled in by
+IIASA]*.
+
+# Part A - the application
 
 ## In short
+
+- CWatM GUI is a program that runs **on your computer**. It has **no telemetry, no analytics,
+  no advertising, no tracking and no automatic crash reports**, and it does **not check for
+  updates** on its own.
+- Your settings files, input data, model results and run logs **stay on your computer**. Nothing
+  of them is sent anywhere by the application.
+- The application contacts the internet only for the things in *Connections the application
+  makes* below - map pictures, and, **only if you choose to use them**, the CWatM account and
+  CWatM AI.
+- It does not read your contacts, location, camera, microphone, files outside the folders you
+  open, or other programs' data.
+- It is a tool for scientists and water professionals and is **not directed at children**.
+
+## What the application stores on your computer
+
+| What | Where | Why |
+|------|-------|-----|
+| Window sizes and positions, Preferences, recent files, the tabs of the last session | the Windows registry (`HKEY_CURRENT_USER\Software\IIASA\CWatM_GUI`) | so the GUI looks as you left it |
+| A diagnostic log (`gui.log`, rotating, a few MB at most): swallowed errors and Qt messages - it can contain **file paths** of the files you opened | `%LOCALAPPDATA%\CWatM_GUI\` | to find out why "nothing happened". It is never sent anywhere; delete it any time |
+| The Journal of Runs (`run_ledger.json`) and a copy of the settings of every recorded run (`snapshots/`) | the Run History folder (Preferences ▸ Run History; default `%LOCALAPPDATA%\CWatM_GUI\`), kept for the number of days you set (default 60; 0 = forever) | the Journal of Runs window, Compare settings, re-run |
+| The output-box log of a run (`cwatm_out.txt`) | your PathOut folder, **only if** *Write output box* is ticked | your own record of the run |
+| The Accelerator login token, if you log in to the CWatM account and *Stay logged in* is on | the Windows Credential Manager (on Linux the desktop keyring) | to keep you logged in |
+| The CWatM AI Google session, if you use CWatM AI | `%USERPROFILE%\.notebooklm\` (a file that **acts like a password for your Google account** - delete it to end the session) | to ask NotebookLM with your own account |
+| Temporary map and plot pages, tile cache | per-user temporary folders, removed when the window closes | to show maps and plots |
+
+Uninstalling the application leaves these user folders and registry entries in place; delete
+them by hand if you want to remove everything.
+
+## Connections the application makes
+
+All connections use **HTTPS** (encrypted). The application contains no other web servers or
+listeners.
+
+| To | When | What is sent | Why |
+|----|------|--------------|-----|
+| Map servers: `tile.openstreetmap.org`, `tile.openstreetmap.fr`, `tile.opentopomap.org`, `basemaps.cartocdn.com`, `ows.terrestris.de` (the one you choose in Preferences ▸ Display ▸ Default openstreet map) | while a map window is open (Show Basin, NetCDF, World Map, CWatM Academy maps) | the picture area and zoom of the map tiles needed, your **IP address**, and what every web request carries (such as the program name). **Not** your settings, gauge positions, basin or model data - those are drawn on your computer | the background map. Each provider's own privacy policy applies to its server |
+| The Accelerator login `accelerator.iiasa.ac.at` and the CWatM points service `*.wkube.iiasa.ac.at` | **only if you log in** to the optional CWatM account | see Part B | points, badges, Shop |
+| Google NotebookLM (`notebooklm.google.com`), through your own Google account | **only if you open CWatM AI and ask a question** | your question and the id of the notebook you ask; the answer comes back. You sign in to Google in your own browser; CWatM GUI and IIASA never see your Google password. Google's privacy policy applies | CWatM AI answers questions about CWatM |
+| Your web browser, for links you click: `cwatm.iiasa.ac.at`, `github.com` | when you click Help ▸ CWatM Homepage or a link | nothing from the application - your browser opens the page | information |
+
+The map libraries (Leaflet) and the plotting library are **shipped with the application**;
+nothing is downloaded and run from the internet. The map page generator names the public
+address of Leaflet (`cdn.jsdelivr.net`), but the application replaces it with its own copy
+and **never contacts that address**; a script or style sheet it does not know is removed.
+
+## Security
+
+- Everything that leaves the computer goes over HTTPS.
+- The CWatM account never stores your Accelerator password; the login token is kept in the
+  operating system's credential store, not in a plain file.
+- The application has no server key or password built in.
+- Opening an output file hands it to your computer's normal program for that file type; programs
+  and scripts are never opened.
+
+## Children
+
+CWatM GUI is a scientific tool and is not directed at children. The CWatM account needs an
+IIASA Accelerator account. *[Minimum age and any parental-consent rule - to be confirmed by
+IIASA.]*
+
+---
+
+# Part B - the optional CWatM account
+
+## In short (the account)
 
 - The CWatM account is **optional**. The CWatM GUI and the CWatM model work fully without it.
 - You log in with your **IIASA Accelerator account**. The password, your email address and
@@ -26,12 +100,6 @@ login and a small points service; accounts of earlier drafts no longer exist
 - You can **see, export and reset** everything stored about you yourself in the account
   window. To delete the Accelerator account itself, contact Accelerator support.
 
-## Who is responsible
-
-International Institute for Applied Systems Analysis (IIASA),
-Schlossplatz 1, 2361 Laxenburg, Austria.
-Contact for questions about this notice and your data: *[contact address - to be filled in
-by IIASA]*.
 
 ## What is stored, and why
 
@@ -96,7 +164,7 @@ person** - nothing connects them to you, and they stay after you reset your hist
 *Count where my runs happen* in the account window or in Preferences ▸ Account to stop
 further reports. Your own location is **not** stored or shown anywhere.
 
-## What stays on your computer
+## What the account keeps on your computer
 
 - If *Stay logged in on this computer* is on: the Accelerator login token in the **Windows
   Credential Manager** (on Linux the desktop keyring) - never in a plain file.
@@ -154,7 +222,7 @@ copies for a short period *[number of days - to be confirmed by IIASA]*.
 | Withdraw your consent | Reset your CWatM history, then log out |
 | Complain | to the contact above, or to a data protection supervisory authority *[applicable authority - to be confirmed by IIASA]* |
 
-## Changes
+# Changes
 
-If this notice changes in a way that matters, the new version is shown with a new date, and
-you will be asked to agree again at your next login.
+If this policy changes in a way that matters, the new version is shown with a new date, and
+you will be asked to agree again at your next login to the CWatM account.

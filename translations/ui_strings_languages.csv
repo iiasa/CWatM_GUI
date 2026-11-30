@@ -1269,3 +1269,58 @@ Puede cambiarlo en cualquier momento en la ventana de su cuenta. Detalles: Ayuda
 774,Nile,Nil,Nilo,Nílus,Nil,Nil,Nil,Níl,Нил,Nil,Ніл,Nil,Nilo
 775,Amazonas,Amazonas,Rio delle Amazzoni,Amazonas,Amazon,Amazon,Amazona,Amazonka,Амазонка,Amazonka,Амазонка,Amazone,Amazonas
 776,CWatM account - Addition,CWatM-Konto - Zusätze,Account CWatM - Extra,CWatM-fiók - Kiegészítők,Cont CWatM - Suplimentar,CWatM nalog - Dodaci,CWatM račun - Dodaci,Účet CWatM - Doplnky,Акаунт в CWatM - Допълнения,Účet CWatM - Doplňky,Обліковий запис CWatM - Додатки,Compte CWatM - Suppléments,Cuenta CWatM - Extras
+777,Privacy policy,Datenschutzerklärung,Informativa sulla privacy,Adatvédelmi irányelvek,Politica de confidențialitate,Politika privatnosti,Pravila privatnosti,Zásady ochrany osobných údajov,Политика за поверителност,Zásady ochrany osobních údajů,Політика конфіденційності,Politique de confidentialité,Política de privacidad
+778,"What CWatM GUI stores and sends, and what the optional CWatM account stores","Was CWatM GUI speichert und sendet, und was das optionale CWatM-Konto speichert","Cosa CWatM GUI memorizza e invia, e cosa memorizza l'account CWatM facoltativo","Mit tárol és küld a CWatM GUI, és mit tárol a választható CWatM-fiók",Ce stochează și trimite CWatM GUI și ce stochează contul CWatM opțional,"Šta CWatM GUI čuva i šalje, i šta čuva opcioni CWatM nalog","Što CWatM GUI sprema i šalje, i što sprema neobavezni CWatM račun",Čo CWatM GUI ukladá a odosiela a čo ukladá voliteľný účet CWatM,Какво съхранява и изпраща CWatM GUI и какво съхранява незадължителният акаунт в CWatM,Co CWatM GUI ukládá a odesílá a co ukládá volitelný účet CWatM,Що CWatM GUI зберігає та надсилає і що зберігає необов'язковий обліковий запис CWatM,"Ce que CWatM GUI enregistre et envoie, et ce qu'enregistre le compte CWatM facultatif","Qué guarda y envía CWatM GUI, y qué guarda la cuenta CWatM opcional"
+779,"May CWatM record where it is run?
+
+For every run that earns a badge point, the location of the FIRST gauge is counted - rounded to a 0.5 degree cell (about 50 km) and anonymously: it is stored without your name or account or a date, only as 'one more run in this area'. This helps IIASA see where CWatM is used.
+
+You can change this at any time in your account window. Details: Help ▸ Privacy policy.","Darf CWatM aufzeichnen, wo es ausgeführt wird?
+
+Für jeden Lauf, der einen Abzeichen-Punkt bringt, wird der Ort des ERSTEN Pegels gezählt - auf eine 0,5-Grad-Zelle (etwa 50 km) gerundet und anonym: gespeichert ohne Ihren Namen, Ihr Konto oder ein Datum, nur als 'ein weiterer Lauf in diesem Gebiet'. Das hilft dem IIASA zu sehen, wo CWatM verwendet wird.
+
+Sie können dies jederzeit in Ihrem Kontofenster ändern. Details: Hilfe ▸ Datenschutzerklärung.","CWatM può registrare dove viene eseguito?
+
+Per ogni esecuzione che fa guadagnare un punto distintivo, viene conteggiata la posizione della PRIMA stazione - arrotondata a una cella di 0,5 gradi (circa 50 km) e in forma anonima: viene memorizzata senza il tuo nome, il tuo account o una data, solo come 'un'altra esecuzione in quest'area'. Aiuta l'IIASA a vedere dove viene usato CWatM.
+
+Puoi cambiarlo in qualsiasi momento nella finestra dell'account. Dettagli: Aiuto ▸ Informativa sulla privacy.","Rögzítheti a CWatM, hol futtatják?
+
+Minden jelvénypontot érő futásnál az ELSŐ mérőállomás helyét számolják - 0,5 fokos cellára (kb. 50 km) kerekítve és névtelenül: neve, fiókja és dátum nélkül tárolva, csak mint 'még egy futás ezen a területen'. Ez segít az IIASA-nak látni, hol használják a CWatM-et.
+
+Bármikor módosíthatja a fiókablakban. Részletek: Súgó ▸ Adatvédelmi irányelvek.","Poate CWatM să înregistreze unde este rulat?
+
+Pentru fiecare rulare care aduce un punct pentru insigne, se numără locația PRIMEI stații - rotunjită la o celulă de 0,5 grade (circa 50 km) și anonim: este stocată fără numele, contul sau data dvs., doar ca 'încă o rulare în această zonă'. Aceasta ajută IIASA să vadă unde este folosit CWatM.
+
+Puteți schimba acest lucru oricând în fereastra contului. Detalii: Ajutor ▸ Politica de confidențialitate.","Sme li CWatM da beleži gde se pokreće?
+
+Za svako pokretanje koje donosi bod za značku, broji se lokacija PRVE stanice - zaokružena na ćeliju od 0,5 stepeni (oko 50 km) i anonimno: čuva se bez vašeg imena, naloga ili datuma, samo kao 'još jedno pokretanje u ovoj oblasti'. Ovo pomaže IIASA-i da vidi gde se CWatM koristi.
+
+Ovo možete promeniti u bilo kom trenutku u prozoru naloga. Detalji: Pomoć ▸ Politika privatnosti.","Smije li CWatM bilježiti gdje se pokreće?
+
+Za svako pokretanje koje donosi bod za značku, broji se lokacija PRVE postaje - zaokružena na ćeliju od 0,5 stupnjeva (oko 50 km) i anonimno: sprema se bez vašeg imena, računa ili datuma, samo kao 'još jedno pokretanje u ovom području'. To pomaže IIASA-i vidjeti gdje se CWatM koristi.
+
+Ovo možete promijeniti bilo kada u prozoru računa. Detalji: Pomoć ▸ Pravila privatnosti.","Smie CWatM zaznamenávať, kde sa spúšťa?
+
+Pri každom behu, ktorý prinesie bod za odznak, sa započíta poloha PRVEJ stanice - zaokrúhlená na bunku 0,5 stupňa (asi 50 km) a anonymne: uloží sa bez vášho mena, účtu či dátumu, iba ako 'ešte jeden beh v tejto oblasti'. Pomáha to IIASA vidieť, kde sa CWatM používa.
+
+Toto môžete kedykoľvek zmeniť v okne účtu. Podrobnosti: Pomocník ▸ Zásady ochrany osobných údajov.","Може ли CWatM да записва къде се изпълнява?
+
+За всяко изпълнение, което носи точка за значка, се отчита местоположението на ПЪРВАТА станция - закръглено до клетка от 0,5 градуса (около 50 км) и анонимно: съхранява се без вашето име, акаунт или дата, само като 'още едно изпълнение в този район'. Това помага на IIASA да види къде се използва CWatM.
+
+Можете да промените това по всяко време в прозореца на акаунта. Подробности: Помощ ▸ Политика за поверителност.","Smí CWatM zaznamenávat, kde se spouští?
+
+U každého běhu, který přinese bod za odznak, se započítá poloha PRVNÍ stanice - zaokrouhlená na buňku 0,5 stupně (asi 50 km) a anonymně: uloží se bez vašeho jména, účtu či data, pouze jako 'další běh v této oblasti'. Pomáhá to IIASA vidět, kde se CWatM používá.
+
+Toto můžete kdykoli změnit v okně účtu. Podrobnosti: Nápověda ▸ Zásady ochrany osobních údajů.","Чи може CWatM записувати, де його запускають?
+
+Для кожного запуску, що приносить бал для значка, враховується місце ПЕРШОЇ станції - округлене до клітинки 0,5 градуса (приблизно 50 км) і анонімно: зберігається без вашого імені, облікового запису чи дати, лише як 'ще один запуск у цій області'. Це допомагає IIASA бачити, де використовується CWatM.
+
+Ви можете змінити це будь-коли у вікні облікового запису. Докладніше: Довідка ▸ Політика конфіденційності.","CWatM peut-il enregistrer où il est exécuté ?
+
+Pour chaque exécution qui rapporte un point de badge, la position de la PREMIÈRE station est comptée - arrondie à une cellule de 0,5 degré (environ 50 km) et anonymement : elle est enregistrée sans votre nom, votre compte ni date, seulement comme « une exécution de plus dans cette zone ». Cela aide l'IIASA à voir où CWatM est utilisé.
+
+Vous pouvez le modifier à tout moment dans la fenêtre du compte. Détails : Aide ▸ Politique de confidentialité.","¿Puede CWatM registrar dónde se ejecuta?
+
+Por cada ejecución que da un punto de insignia, se cuenta la ubicación de la PRIMERA estación - redondeada a una celda de 0,5 grados (unos 50 km) y de forma anónima: se guarda sin su nombre, su cuenta ni una fecha, solo como «una ejecución más en esta zona». Esto ayuda al IIASA a ver dónde se usa CWatM.
+
+Puede cambiarlo en cualquier momento en la ventana de su cuenta. Detalles: Ayuda ▸ Política de privacidad."

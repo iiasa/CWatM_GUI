@@ -336,9 +336,9 @@ class MenuBuilderMixin:
         faq_action = help_menu.addAction("FAQ")
         faq_action.setToolTip("Common questions & troubleshooting")
         faq_action.triggered.connect(lambda: self.show_faq())
-        privacy_action = help_menu.addAction("CWatM account privacy")
+        privacy_action = help_menu.addAction("Privacy policy")
         privacy_action.setToolTip(
-            "What the optional CWatM account stores, and how to export or delete it")
+            "What CWatM GUI stores and sends, and what the optional CWatM account stores")
         privacy_action.triggered.connect(lambda: self.show_account_privacy())
         homepage_action = help_menu.addAction("CWatM Homepage")
         homepage_action.setToolTip("Open the CWatM homepage in your web browser")

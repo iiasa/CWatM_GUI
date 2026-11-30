@@ -23,8 +23,10 @@ earlier test accounts is gone: this is a clean start.
   no date - **Info ▸ World Map**, open to everyone. The "where users are" layer is gone.
 - **Your data**: *Export my data…* and *Reset my CWatM history…* in the account window; to
   delete the Accelerator account itself, contact Accelerator support.
-- **Privacy notice rewritten** (Help ▸ CWatM account privacy): nothing is stored by third
-  parties any more, and the notice is checked against the code by the tests.
+- **Privacy policy** (Help ▸ Privacy policy, replaces *CWatM account privacy*): now covers the
+  whole application - what it stores on your computer and every connection it makes - as well as
+  the account; nothing is stored by third parties any more, and the policy is checked against the
+  code by the tests (every stored field, every outside host, no plain http).
 - **Translations**: the login, account, leaderboard, Shop and Preferences ▸ Account texts are
   translated into all 13 GUI languages, and window titles and input hints now follow the
   language too. A test now stops a new English text from being added without its translations.

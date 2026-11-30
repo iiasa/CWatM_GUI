@@ -175,7 +175,7 @@ the user stays logged in and starts from zero. The anonymous aggregates stay. De
 *contact Accelerator support*.
 
 ## Privacy (S6)
-The notice `documentation/CWatM_Account_Privacy.md` must describe what the code does —
+The policy `documentation/CWatM_GUI_Privacy.md` (Part B is the account) must describe what the code does —
 `tests/test_account_privacy.py` ties its version line, **every kind of data the service stores**
 (the export's keys, the profile's fields), the decay/tier/cell/cache numbers, the offline-queue
 facts and the run fields to the code, so changing what is stored or sent means changing the

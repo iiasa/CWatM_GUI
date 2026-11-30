@@ -118,7 +118,7 @@ button in the bar's **right corner** that opens the Preferences window.
 | Help | CWatM GUI Documentation | — | Render `documentation/CWatM_GUI_Documentation.md` as markdown |
 | Help | CWatM GUI Features | — | Render `documentation/CWatM_GUI_Features.md` (the user-facing feature tour) as markdown |
 | Help | FAQ | — | Render `documentation/CWatM_GUI_FAQ.md` (common questions & troubleshooting) as markdown |
-| Help | CWatM account privacy | — | Render `documentation/CWatM_Account_Privacy.md` (the CWatM account's privacy notice - **draft**, awaiting IIASA review) in the same viewer; also linked from the login dialog and the account window (`show_account_privacy`) |
+| Help | Privacy policy | — | Render `documentation/CWatM_GUI_Privacy.md` (**draft**, awaiting IIASA review: Part A the application - what it stores locally and the connections it makes, Part B the optional CWatM account) in the same viewer; also linked from the login dialog and the account window (`show_account_privacy`). The Microsoft Store checklist is `documentation/CWatM_GUI_Store.md` |
 | Help | CWatM Homepage | — | Open the CWatM website in the desktop browser |
 | Info | About CWatM | — | About dialog |
 | Info | World Map | — | Tooltip "Shows a world map with points where users applied CWatM". **Visible to everyone** (no login; hidden only with the account off). `world_map_window.py`: a zoomable folium EPSG:4326 map, basemap = Preferences ▸ Display ▸ Default openstreet map (WMS through the shared `osmtile://` handler, page `osmtile://worldmap/`), limited to **80°N–60°S** (beyond covered grey), first map area **1024×427 px** = −180…180° × 90°N…60°S at Leaflet zoom 1, then freely resizable; **maximise** button, **no Close/Refresh**. **CWatM runs** = blue circles of the anonymous run-location counts (`get_run_locations`, public route of the points service: one count per **0.5° cell**, no user, no date); the *User location* layer is not offered (`USER_LAYER = False`). Radius px = `4 + 3·√count` (area ∝ count), max 40; biggest drawn first; hover = count + lon/lat |
@@ -966,7 +966,7 @@ The invariants:
   without an agreement to the current version is logged out at start (`account/privacy_agreed`).
 - **The privacy notice must match the code** — `tests/test_account_privacy.py` ties them
   (every kind of stored data, the numbers, the processors); changing what is stored or sent
-  means changing `documentation/CWatM_Account_Privacy.md` and `PRIVACY_VERSION`.
+  means changing `documentation/CWatM_GUI_Privacy.md` and `PRIVACY_VERSION`; `tests/test_privacy_hosts.py` also fails for an outside host the policy does not name and for any plain `http://` URL.
 - **Deleting**: *Reset my CWatM history* removes everything the service stores for the user
   (the user stays logged in); the Accelerator account itself is Accelerator's — the GUI says
   *contact Accelerator support*. The anonymous aggregates (location counts, the Field Test

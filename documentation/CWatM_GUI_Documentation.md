@@ -846,7 +846,7 @@ bar, left of your name.
   100 droplets: 97 after one week, 92 after two, 88 after three. Logging in (also the automatic
   login at start) stops it; you are told in the output box when droplets were lost. Points and
   badges never shrink.
-- What you bought is stored in your account (see Help ▸ CWatM account privacy) and works on
+- What you bought is stored in your account (see Help ▸ Privacy policy) and works on
   any computer; a copy kept on your computer covers a missing connection.
 - **Your data.** The account window has **Export my data…** (everything stored about you) and
   **Reset my CWatM history…** (you stay logged in, starting from zero). To delete the

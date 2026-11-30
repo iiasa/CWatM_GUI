@@ -5,7 +5,7 @@
 > story in `CWatM_GUI_History.md`). Everything below about Supabase (row level security,
 > migrations, Edge Functions, the publishable key) is **kept as the record of the review** and
 > no longer describes running code; findings about the GUI itself still apply. The current
-> data and consent rules are `documentation/CWatM_Account_Privacy.md` and the tests tying it
+> data and consent rules are `documentation/CWatM_GUI_Privacy.md` and the tests tying it
 > to the code.
 
 *Reviewed 2026-10-01 by reading the code: `src/gui/**`, `cwatm_gui.py`,
