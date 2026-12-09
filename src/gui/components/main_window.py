@@ -93,7 +93,7 @@ class _LeftPanelFitter(QObject):
         try:
             self._window._fit_left_panel()
         except RuntimeError:           # window already gone
-            pass
+            log.debug("left panel fit skipped: window deleted", exc_info=True)
 
 
 class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
