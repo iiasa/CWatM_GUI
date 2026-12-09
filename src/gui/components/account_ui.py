@@ -391,6 +391,7 @@ class AccountMixin:
         self._check_modflow_reward(entry)
         self._check_feature_runs(entry)
         if not account_runs.qualifies(entry):
+            self._note_unqualified(entry)
             return
         if not self.account_count_runs():
             return
@@ -409,6 +410,15 @@ class AccountMixin:
                 account_runs.add_pending(entry["uid"], meta, user, gauge)
                 log.info("run kept for the CWatM account (offline)")
         # logged out: runs do not count
+
+    def _note_unqualified(self, entry):
+        """A successful full run of a logged-in user that cannot be counted at all says
+        so - a missing point must never be a silent one."""
+        if (entry.get("success") and entry.get("kind") in account_runs.COUNTED_KINDS
+                and not entry.get("settings_hash") and self.account_count_runs()
+                and self._account_state == "logged_in"):
+            self._account_note("CWatM account: this run is not counted - its settings "
+                               "could not be read.")
 
     # ---- the mole: reward for the first successful run with coupled MODFLOW ----------
     _REWARD_PENDING_KEY = "account/reward_pending/" + account_shop.MODFLOW_REWARD
@@ -816,15 +826,22 @@ class AccountMixin:
                 self._submit_award(item["uid"], item.get("meta") or {}, user,
                                    item.get("gauge"))
 
-    def _on_award_answer(self, result, code=None):
+    def _on_award_answer(self, result, code=None, message=""):
         """An award_run answer (result) or failure (code) for the oldest request."""
         if not self._award_fifo:
             return
         uid, meta, user, gauge = self._award_fifo.pop(0)
         if code is not None:                       # failed - keep it for later
-            if code in ("offline", "server_error", "session_expired",
-                        "not_logged_in", "rate_limited"):
+            kept = code in ("offline", "server_error", "session_expired",
+                            "not_logged_in", "rate_limited")
+            if kept:
                 account_runs.add_pending(uid, meta, user, gauge)
+            log.info("run not counted: %s %s", code, message)
+            reason = message or code
+            self._account_note(
+                f"CWatM account: this run could not be counted yet ({reason}) - it is kept "
+                f"and sent at the next login." if kept else
+                f"CWatM account: this run could not be counted ({reason}).")
             return
         status = (result or {}).get("status")
         if status in _AWARD_FINAL:
@@ -982,7 +999,7 @@ class AccountMixin:
                 self._clear_account()
             return
         if op == "award_run":
-            self._on_award_answer(None, code)
+            self._on_award_answer(None, code, message)
             if code in ("session_expired", "not_logged_in"):
                 self._clear_account()
             return

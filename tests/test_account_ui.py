@@ -1161,3 +1161,31 @@ class TestAcceleratorDialogs:
         assert mw_logged_in.worker.sent[-1] == ("logout", (), {})
         mw_logged_in.worker.succeeded.emit("logout", None)
         assert not d.isVisible()
+
+
+class TestSilentRunsSpeak:
+    """A missing point must never be silent."""
+
+    @pytest.fixture
+    def h(self, host, monkeypatch):
+        monkeypatch.setattr(account_ui.account_config, "is_configured", lambda: True)
+        host._init_account()
+        return host
+
+    def test_failed_award_says_why_and_keeps_the_run(self, h):
+        h._on_account_succeeded("login", STATUS)
+        h._award_fifo.append(("u1", {"timesteps": 60}, "Blabla", None))
+        h._on_award_answer(None, "offline", "no connection")
+        assert any("could not be counted yet (no connection)" in n for n in h.notes)
+
+    def test_non_retry_failure_is_not_promised_for_later(self, h):
+        h._on_account_succeeded("login", STATUS)
+        h._award_fifo.append(("u2", {}, "Blabla", None))
+        h._on_award_answer(None, "privacy_not_agreed", "agree first")
+        assert any("could not be counted (agree first)" in n for n in h.notes)
+        assert not any("sent at the next login" in n for n in h.notes)
+
+    def test_run_without_a_fingerprint_is_explained(self, h):
+        h._on_account_succeeded("login", STATUS)
+        h._on_run_recorded({"success": True, "kind": "run", "uid": "x", "settings_hash": ""})
+        assert any("settings could not be read" in n for n in h.notes)
