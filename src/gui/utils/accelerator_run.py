@@ -1,0 +1,258 @@
+"""Run CWatM on IIASA's Accelerator (RUN CWATM > Run CWatM on Accelerator).
+
+No Qt here. A port of the Tauri client's ``jobs.ts`` / ``jobStatus.ts`` /
+``outputs.ts`` (branch ``tauri-client``, verified live there): the GUI dispatches a
+"WKube" job that runs the headless CWatM image (``Dockerfile`` on branch
+``cwatm-docker-image``) on a settings file that already lies **in an Accelerator
+project** - the project is mounted as ``/mnt/wdrv`` inside the job, so no data is
+copied. The job patches ``PathOut`` to its own folder under ``/mnt/wdrv/output/`` (the
+only place Accelerator uploads results from), runs ``cwatm_model.py``, and prints
+``@@CWATM_GUI:...@@`` markers that :func:`parse_job_log` reads back from the job's log.
+
+Only the user's own Accelerator access token is used (``accelerator_auth``); nothing
+about the GUI user is sent in the job. ``requests`` is imported lazily (fast-startup
+rule).
+"""
+
+import json
+import re
+
+from src.gui.utils import accelerator_auth, accelerator_config
+
+# Where the CWatM execution image is built from (Accelerator builds it on the first
+# dispatch and caches it until the branch changes) - see the Dockerfile at the repo root.
+IMAGE_SOURCE = {
+    "repo_url": "https://github.com/iiasa/CWatM_GUI",
+    "repo_branch": "cwatm-docker-image",
+    "docker_filename": "Dockerfile",
+}
+
+DEFAULT_PROJECT = "cwatm-gui-dev"
+DEFAULT_CORES = 1
+DEFAULT_RAM_GB = 2
+DEFAULT_STORAGE_GB = 5
+DEFAULT_TIMEOUT_SECONDS = 3600
+# keep watching a little longer than the job's own timeout: build + queue time come first
+POLL_GRACE_SECONDS = 10 * 60
+POLL_INTERVAL_SECONDS = 15
+_REQUEST_TIMEOUT = 60
+_MAX_CHUNKS_PER_PAGE = 100          # the API's own maximum
+_MAX_BACKWARD_PAGES = 20
+
+_RESULT_RE = re.compile(r"@@CWATM_GUI:RESULT:(True|False):(None|[\d.eE+-]+)@@")
+_FILE_ERROR_RE = re.compile(r"={5,}\s*CWATM FILE ERROR\s*={5,}\s*\n([\s\S]*?)\n\s*\n")
+_OUTPUT_DIR_RE = re.compile(r"@@CWATM_GUI:OUTPUT_DIR:(\S+)@@")
+
+
+class AcceleratorRunError(Exception):
+    """A readable failure (not logged in, not allowed, unreachable, bad answer)."""
+
+
+# ---------------------------------------------------------------- paths and the job
+def project_relative_path(project, path):
+    """The settings file's path **inside the project**: ``inhale/x.ini``.
+
+    Accepts what a user is likely to type or copy: ``cwatm-gui-dev/inhale/x.ini``,
+    ``/mnt/wdrv/inhale/x.ini`` or the plain relative path."""
+    p = (path or "").strip().replace("\\", "/")
+    p = re.sub(r"^/mnt/wdrv/?", "", p)
+    p = p.lstrip("/")
+    if project and p.startswith(project + "/"):
+        p = p[len(project) + 1:]
+    return p
+
+
+def wdrv_path_to_project_path(project, absolute_path):
+    """``/mnt/wdrv/<rest>`` (inside the job) -> ``<project>/<rest>`` (project path)."""
+    rest = re.sub(r"^/mnt/wdrv/?", "", absolute_path or "")
+    return f"{project}/{rest}" if rest else project
+
+
+def shell_double_quote(text):
+    """``text`` as one double-quoted argument. Only backslash and ``"`` are escaped: a
+    real newline must stay a real newline (the script is multi-line Python)."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def job_script(project, settings_path):
+    """The Python the job runs: read the settings file from the mounted project,
+    point PathOut at a job-unique folder, run ``cwatm_model.py`` on the patched copy.
+    A failure before the model starts is reported through the same RESULT marker, so
+    the GUI never waits for ever on a job that already died."""
+    absolute = "/mnt/wdrv/" + project_relative_path(project, settings_path)
+    return "\n".join([
+        "import os, sys, re, runpy, time, traceback",
+        "try:",
+        f"    orig_path = {json.dumps(absolute)}",
+        "    content = open(orig_path).read()",
+        '    output_dir = f"/mnt/wdrv/output/run-{os.getpid()}-{int(time.time())}"',
+        '    print(f"@@CWATM_GUI:OUTPUT_DIR:{output_dir}@@")',
+        "    os.makedirs(output_dir, exist_ok=True)",
+        '    patched = re.sub(r"(?m)^PathOut\\s*=.*$", f"PathOut = {output_dir}", content, count=1)',
+        "    assert patched != content, 'No \"PathOut = ...\" line found to patch in ' + orig_path",
+        '    patched_path = output_dir + "/settings_run.ini"',
+        "    open(patched_path, 'w').write(patched)",
+        '    sys.argv = ["cwatm_model.py", patched_path]',
+        '    runpy.run_path("cwatm_model.py", run_name="__main__")',
+        "except SystemExit:",
+        "    raise",
+        "except BaseException:",
+        "    traceback.print_exc()",
+        '    print("@@CWATM_GUI:RESULT:False:None@@")',
+        "    sys.exit(1)",
+    ])
+
+
+def build_command(project, settings_path):
+    return "python -c " + shell_double_quote(job_script(project, settings_path))
+
+
+def build_dispatch_payload(project, name, settings_path, timeout=DEFAULT_TIMEOUT_SECONDS,
+                           cores=DEFAULT_CORES, ram=DEFAULT_RAM_GB,
+                           storage=DEFAULT_STORAGE_GB):
+    """The WKube dispatch body (the shape accli's JobDispatchModel produces)."""
+    return {
+        "is_holder_job": False,
+        "build_only_task": False,
+        "name": name,
+        "execute_cluster": "WKUBE",
+        "job_location": "acc_native_jobs.dispatch_wkube_task",
+        "job_args": [],
+        "job_kwargs": dict(IMAGE_SOURCE, command=build_command(project, settings_path)),
+        "required_cores": cores,
+        "required_ram": ram,
+        "required_storage_local": storage,
+        "required_storage_workflow": storage,
+        "job_secrets": {},
+        "timeout": timeout,
+        "ignore_duplicate_job": False,
+        "free_node": False,
+        "children": [],
+    }
+
+
+# ---------------------------------------------------------------- the job's log
+def parse_job_log(log_text, project, job_completed):
+    """Pure: what the job's log says. ``success`` is ``None`` while unresolved.
+    ``job_completed`` (Accelerator's own signal) decides how a missing RESULT marker
+    reads: still running, or a failure before any code ran (eviction, out of memory)."""
+    out_dir = None
+    m = _OUTPUT_DIR_RE.search(log_text or "")
+    if m:
+        out_dir = wdrv_path_to_project_path(project, m.group(1))
+    m = _RESULT_RE.search(log_text or "")
+    if not m:
+        return {"success": None if not job_completed else False,
+                "last_discharge": None, "error": None, "output_dir": out_dir}
+    success = m.group(1) == "True"
+    discharge = None if m.group(2) == "None" else float(m.group(2))
+    err = None
+    if not success:
+        e = _FILE_ERROR_RE.search(log_text)
+        if e:
+            err = e.group(1).strip()
+    return {"success": success, "last_discharge": discharge, "error": err,
+            "output_dir": out_dir}
+
+
+def summarize_events(events):
+    """Cluster events as readable lines - the only clue for a failure before any code ran."""
+    if not events:
+        return None
+    return "\n".join(f"{e.get('time', '')} {e.get('kind', '')}/{e.get('reason', '')}: "
+                     f"{e.get('message', '')}" for e in events)
+
+
+def pick_primary_source(sources):
+    """The log source that carries the job's stdout (``wkube``), else the first stream."""
+    streams = [s for s in sources or [] if s.get("kind") == "stream"]
+    for s in streams:
+        if s.get("name") == "wkube":
+            return s["name"]
+    return streams[0]["name"] if streams else None
+
+
+# ---------------------------------------------------------------- the network
+def _request(method, url, **kwargs):
+    import requests
+
+    try:
+        token = accelerator_auth.get_access_token()
+    except accelerator_auth.AcceleratorAuthError as exc:
+        raise AcceleratorRunError(str(exc)) from exc
+    headers = dict(kwargs.pop("headers", {}) or {})
+    headers["x-authorization"] = token
+    try:
+        res = requests.request(method, url, headers=headers, timeout=_REQUEST_TIMEOUT, **kwargs)
+    except requests.RequestException as exc:
+        raise AcceleratorRunError(
+            "Could not reach Accelerator - check your internet connection.") from exc
+    if res.status_code in (401, 403):
+        try:
+            detail = res.json().get("detail")
+        except ValueError:
+            detail = None
+        raise AcceleratorRunError(detail or "Not allowed for this Accelerator project.")
+    if not res.ok:
+        code = res.status_code
+        raise AcceleratorRunError(f"Accelerator answered with an error (HTTP {code}).")
+    return res
+
+
+def dispatch(project, name, settings_path, timeout=DEFAULT_TIMEOUT_SECONDS):
+    """Start the job; returns its Accelerator job id."""
+    if not project_relative_path(project, settings_path):
+        raise AcceleratorRunError("Enter the settings file's path inside the project.")
+    res = _request("POST", f"{accelerator_config.ATERM_BASE}/{project}/jobs/dispatch/",
+                   json=build_dispatch_payload(project, name, settings_path, timeout))
+    try:
+        return str(res.json()["job_id"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise AcceleratorRunError("Accelerator did not return a job id.") from exc
+
+
+def _manifest(project, job_id, sources=None, before=None):
+    params = {"limit": _MAX_CHUNKS_PER_PAGE}
+    if sources:
+        params["sources"] = sources
+    if before:
+        params["before"] = before
+    return _request("GET", f"{accelerator_config.ATERM_BASE}/{project}/jobs/{job_id}/logs/",
+                    params=params).json()
+
+
+def fetch_job_log(project, job_id):
+    """The job's current state: ``(parsed, log_text, job_completed)``."""
+    import requests
+
+    first = _manifest(project, job_id)
+    source = pick_primary_source(first.get("sources"))
+    completed = bool(first.get("job_completed"))
+    if not source:
+        return parse_job_log("", project, completed), "", completed
+    chunks = [c for c in first.get("chunks", []) if c.get("source") == source]
+    before = first.get("before") if first.get("has_more_before") else None
+    pages = 0
+    while before and pages < _MAX_BACKWARD_PAGES:
+        page = _manifest(project, job_id, sources=source, before=before)
+        chunks = list(page.get("chunks", [])) + chunks
+        before = page.get("before") if page.get("has_more_before") else None
+        pages += 1
+    chunks.sort(key=lambda c: c.get("seq", 0))
+    texts = []
+    for chunk in chunks:            # presigned URLs: no Accelerator header on these
+        try:
+            texts.append(requests.get(chunk["url"], timeout=_REQUEST_TIMEOUT).text)
+        except requests.RequestException as exc:
+            raise AcceleratorRunError("Could not read the job log.") from exc
+    text = "".join(texts)
+    parsed = parse_job_log(text, project, completed)
+    if parsed["success"] is False and not parsed["error"] and completed:
+        parsed["error"] = summarize_events(first.get("events"))
+    return parsed, text, completed
+
+
+def max_polls(timeout=DEFAULT_TIMEOUT_SECONDS, interval=POLL_INTERVAL_SECONDS):
+    """How many polls before giving up (the job's timeout plus the build/queue grace)."""
+    return int((timeout + POLL_GRACE_SECONDS) / interval) + 1
+

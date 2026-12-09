@@ -1738,4 +1738,27 @@ CDN), the summary table of cell no 07 and every sunburst below it of
   (`full_waterbalance.csv`), **Save HTML** the whole page. Geometry key
   `full_waterbalance`.
 
+## Run CWatM on Accelerator
+`RUN CWATM ▸ Run CWatM on Accelerator…` (`run_controller.open_accelerator_run`,
+`accelerator_run_window.py`, logic in `src/gui/utils/accelerator_run.py`). A port of the
+Tauri client (`tauri-app/src/lib/accelerator/jobs.ts`, `jobStatus.ts`, `outputs.ts` on branch
+`tauri-client`, verified live there: job 15631 full run, job 15699 status via the log manifest).
+
+- **Dispatch**: `POST {aterm-cli}/{project}/jobs/dispatch/` with a WKube payload
+  (`build_dispatch_payload`); the image is built by Accelerator from `IMAGE_SOURCE` (branch
+  `cwatm-docker-image`, `Dockerfile` at the repo root) on first use and cached until the branch
+  changes. Header `x-authorization` = the user's own access token (`accelerator_auth`), no
+  `Bearer`. **That branch carries the CWatM version it was built from** - update it when the
+  model in the GUI changes, or the remote run uses the older one.
+- **The job** (`job_script`, run as `python -c "…"`): reads the settings file from the mounted
+  project (`/mnt/wdrv/<path>`), points `PathOut` at `/mnt/wdrv/output/run-<pid>-<time>` (the only
+  place Accelerator uploads results from, per job), writes the patched copy there and runs
+  `cwatm_model.py` on it. A failure before the model starts still prints the RESULT marker.
+- **Status**: `GET …/jobs/<id>/logs/` (manifest, paged by `before`), source `wkube` carries the
+  stdout; chunks are presigned URLs (no Accelerator header). `parse_job_log` reads the
+  `OUTPUT_DIR` and `RESULT` markers; `job_completed` (Accelerator's own flag) tells "still running"
+  from "ended without a result" (eviction, out of memory) - the cluster events are then the reason.
+- **Limits**: no cancel call (Stop = stop watching); not in the Journal, no points; the project
+  and path are kept for the session only (nothing new is stored); results stay in the project
+  (`<project>/output/run-…`), downloading them is done in Accelerator or with `accli copy`.
 

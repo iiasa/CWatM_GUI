@@ -229,6 +229,11 @@ class MenuBuilderMixin:
             "Run many scenarios from the loaded settings file (base .ini + per-row "
             "key overrides), up to N in parallel")
         batch_action.triggered.connect(lambda: self.open_batch_runner())
+        accelerator_run_action = run_menu.addAction("Run CWatM on Accelerator…")
+        accelerator_run_action.setToolTip(
+            "Run CWatM on IIASA's Accelerator, on a settings file that is already in an "
+            "Accelerator project - nothing is copied")
+        accelerator_run_action.triggered.connect(lambda: self.open_accelerator_run())
         run_menu.addSeparator()
         create_batch_action = run_menu.addAction("Create batch")
         create_batch_action.setToolTip(
@@ -430,7 +435,7 @@ class MenuBuilderMixin:
         self._beginner_hidden_actions = [
             watercycle_action, waterbalance_action, options_action, workbook_action,
             check_action, restore_action, ledger_action,        # Tools
-            hidden_run_action, batch_action,                    # RUN CWATM
+            hidden_run_action, batch_action, accelerator_run_action,   # RUN CWATM
             flowdiagram_action, full_wb_action,                 # Analyse
             chord_action, mean_fluxes_action,                   # (tests, see above)
             annual_bars_action,

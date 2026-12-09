@@ -1,0 +1,256 @@
+"""RUN CWATM > Run CWatM on Accelerator.
+
+A non-modal window that runs CWatM **on IIASA's Accelerator**, on a settings file that
+already lies in an Accelerator project (mounted in the job as ``/mnt/wdrv`` - nothing is
+copied). Logic lives in ``src/gui/utils/accelerator_run.py`` (no Qt); this file is the
+window and the worker thread that dispatches the job and watches its log.
+
+Stop only stops *watching* - Accelerator offers no cancel call through the API used
+here, so the job itself runs to its end or its timeout.
+"""
+
+import time
+
+from PySide6.QtCore import QThread, Qt, Signal
+from PySide6.QtWidgets import (
+    QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QVBoxLayout, QApplication,
+)
+
+from src.gui.utils import accelerator_auth, accelerator_run, i18n, theme
+from src.gui.utils.gui_log import get_logger
+from src.gui.utils.window_geometry import GeometryMemoryMixin, scaled_default_size
+
+log = get_logger("accelerator_run_window")
+
+# What was typed last, kept for the session only (on the main window) - the project and
+# path are not written anywhere (no new stored data, see the privacy notice).
+_LAST_ATTR = "_accelerator_run_last"
+
+
+class AcceleratorRunWorker(QThread):
+    """Dispatch the job, then poll its log until Accelerator says it is done."""
+
+    dispatched = Signal(str)            # job id
+    update = Signal(object, str)        # parsed state (dict), log text
+    failed = Signal(str)                # readable reason
+    finished_run = Signal(object, str)  # final parsed state, log text
+
+    def __init__(self, project, settings_path, name, timeout, parent=None):
+        super().__init__(parent)
+        self._project, self._settings, self._name = project, settings_path, name
+        self._timeout = timeout
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        try:
+            job_id = accelerator_run.dispatch(self._project, self._name, self._settings,
+                                              self._timeout)
+        except accelerator_run.AcceleratorRunError as exc:
+            self.failed.emit(str(exc))
+            return
+        except Exception as exc:                    # never leave the window waiting
+            log.warning("dispatch failed", exc_info=True)
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            return
+        self.dispatched.emit(job_id)
+        polls = accelerator_run.max_polls(self._timeout)
+        parsed, text = None, ""
+        for i in range(polls):
+            if self._stop:
+                return
+            try:
+                parsed, text, completed = accelerator_run.fetch_job_log(self._project, job_id)
+            except accelerator_run.AcceleratorRunError as exc:
+                log.info("log poll failed (will retry): %s", exc)
+                completed = False                   # transient - keep watching
+            else:
+                self.update.emit(parsed, text)
+                if completed:
+                    self.finished_run.emit(parsed, text)
+                    return
+            for _ in range(accelerator_run.POLL_INTERVAL_SECONDS * 4):   # stoppable sleep
+                if self._stop:
+                    return
+                self.msleep(250)
+        self.failed.emit("Stopped watching: the job did not report an end in time. "
+                         "Check it in Accelerator.")
+
+
+class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
+    def __init__(self, main_window, settings_path=""):
+        super().__init__(main_window)
+        self._main = main_window
+        self._worker = None
+        self._started = None
+        self._output_dir = ""
+        self.setWindowTitle("Run CWatM on Accelerator")
+        self.setModal(False)
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.setWindowFlags(Qt.Dialog | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
+        if not self._init_geometry_memory("accelerator_run"):
+            self.resize(*scaled_default_size(self, 760, 520))
+        project, path = getattr(main_window, _LAST_ATTR, (accelerator_run.DEFAULT_PROJECT, ""))
+        self._build_ui(project or accelerator_run.DEFAULT_PROJECT, path)
+
+    # ------------------------------------------------------------------ UI
+    def _build_ui(self, project, path):
+        self.setStyleSheet(f"QDialog {{ background-color: {theme.c('window_bg')}; }}")
+        lay = QVBoxLayout(self)
+        intro = QLabel(
+            "Runs CWatM on Accelerator, on a settings file that is already in an "
+            "Accelerator project (the project is available to the job as /mnt/wdrv, so "
+            "nothing is copied). Results are written to the project, in a folder of "
+            "their own. Log in with the account button first.")
+        intro.setWordWrap(True)
+        intro.setStyleSheet(f"color: {theme.c('text_muted')};")
+        lay.addWidget(intro)
+        grid = QGridLayout()
+        grid.addWidget(QLabel("Accelerator project:"), 0, 0)
+        self.project_edit = QLineEdit(project)
+        grid.addWidget(self.project_edit, 0, 1)
+        grid.addWidget(QLabel("Settings file in the project:"), 1, 0)
+        self.settings_edit = QLineEdit(path)
+        self.settings_edit.setPlaceholderText("for example inhale/settings_CWatM_Danube_30min.ini")
+        self.settings_edit.setToolTip(
+            "The path of the settings .ini inside the project. The PathOut line of it is "
+            "replaced by a folder of the job; the other paths in the file must point to "
+            "data inside the project (as /mnt/wdrv/... or relative to it).")
+        grid.addWidget(self.settings_edit, 1, 1)
+        grid.setColumnStretch(1, 1)
+        lay.addLayout(grid)
+        row = QHBoxLayout()
+        self.run_btn = QPushButton("Run on Accelerator")
+        self.run_btn.clicked.connect(self._toggle)
+        row.addWidget(self.run_btn)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        row.addWidget(self.status, 1)
+        lay.addLayout(row)
+        self.log_box = QPlainTextEdit()
+        self.log_box.setReadOnly(True)
+        self.log_box.setMaximumBlockCount(5000)
+        self.log_box.setStyleSheet(
+            f"QPlainTextEdit {{ background-color: {theme.c('out_bg')}; "
+            f"color: {theme.c('out_text')}; border: 1px solid {theme.c('out_border')}; "
+            f"font-family: Consolas, monospace; }}")
+        lay.addWidget(self.log_box, 1)
+        out = QHBoxLayout()
+        self.out_label = QLabel("")
+        self.out_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        out.addWidget(self.out_label, 1)
+        self.copy_btn = QPushButton("Copy output folder")
+        self.copy_btn.clicked.connect(self._copy_output)
+        self.copy_btn.setVisible(False)
+        out.addWidget(self.copy_btn)
+        lay.addLayout(out)
+
+    # ------------------------------------------------------------------ run
+    def _toggle(self):
+        if self._worker is not None:
+            self._stop_watching()
+        else:
+            self._start()
+
+    def _start(self):
+        project = self.project_edit.text().strip()
+        path = self.settings_edit.text().strip()
+        if not project or not accelerator_run.project_relative_path(project, path):
+            self._set_status("Enter the project and the settings file's path in it.", error=True)
+            return
+        if not accelerator_auth.is_logged_in():
+            self._set_status("Log in first - the account button at the top right.", error=True)
+            return
+        try:
+            setattr(self._main, _LAST_ATTR, (project, path))
+        except AttributeError:
+            log.debug("could not remember the last project and path", exc_info=True)
+        self.log_box.clear()
+        self.out_label.setText("")
+        self.copy_btn.setVisible(False)
+        self._output_dir = ""
+        self._started = time.time()
+        name = "CWatM run " + accelerator_run.project_relative_path(project, path).rsplit("/", 1)[-1]
+        self._worker = AcceleratorRunWorker(project, path, name,
+                                            accelerator_run.DEFAULT_TIMEOUT_SECONDS, self)
+        self._worker.dispatched.connect(self._on_dispatched)
+        self._worker.update.connect(self._on_update)
+        self._worker.finished_run.connect(self._on_done)
+        self._worker.failed.connect(self._on_failed)
+        self._worker.finished.connect(self._worker_gone)
+        self.run_btn.setText("Stop watching")
+        self.project_edit.setEnabled(False)
+        self.settings_edit.setEnabled(False)
+        self._set_status("Starting the job on Accelerator…")
+        self._worker.start()
+
+    def _stop_watching(self):
+        if self._worker is not None:
+            self._worker.stop()
+        self._set_status("Stopped watching. The job itself keeps running on Accelerator "
+                         "until it ends.")
+
+    def _worker_gone(self):
+        self._worker = None
+        self.run_btn.setText("Run on Accelerator")
+        self.project_edit.setEnabled(True)
+        self.settings_edit.setEnabled(True)
+
+    def _on_dispatched(self, job_id):
+        self._set_status(f"Job {job_id} started on Accelerator - building and running, "
+                         f"this can take a few minutes.")
+
+    def _show_log(self, text):
+        if text != self.log_box.toPlainText():
+            self.log_box.setPlainText(text)
+            bar = self.log_box.verticalScrollBar()
+            bar.setValue(bar.maximum())
+
+    def _show_output(self, parsed):
+        out = parsed.get("output_dir") or ""
+        if out and out != self._output_dir:
+            self._output_dir = out
+            self.out_label.setText(f"Output folder in the project: {out}")
+            self.copy_btn.setVisible(True)
+
+    def _on_update(self, parsed, text):
+        self._show_log(text)
+        self._show_output(parsed)
+
+    def _elapsed(self):
+        s = int(time.time() - (self._started or time.time()))
+        return f"{s // 60}:{s % 60:02d}"
+
+    def _on_done(self, parsed, text):
+        self._show_log(text)
+        self._show_output(parsed)
+        if parsed.get("success"):
+            dis = parsed.get("last_discharge")
+            elapsed = self._elapsed()
+            if dis is not None:
+                self._set_status(f"Finished successfully ({elapsed}) - last discharge {dis:g}.")
+            else:
+                self._set_status(f"Finished successfully ({elapsed}).")
+        else:
+            why = parsed.get("error") or i18n.tr("The job ended without a result.")
+            self._set_status(f"The run failed ({self._elapsed()}): {why}", error=True)
+
+    def _on_failed(self, reason):
+        self._set_status(i18n.tr(reason), error=True)
+
+    def _copy_output(self):
+        QApplication.clipboard().setText(self._output_dir)
+
+    def _set_status(self, text, error=False):
+        self.status.setText(text)
+        color = theme.c("out_error") if error else theme.c("text")
+        self.status.setStyleSheet(f"color: {color};")
+
+    def closeEvent(self, event):
+        if self._worker is not None:
+            self._worker.stop()
+            self._worker.wait(2000)
+        super().closeEvent(event)

@@ -90,6 +90,22 @@ class RunControllerMixin:
         win.raise_()
         win.activateWindow()
 
+    def open_accelerator_run(self):
+        """RUN CWATM > Run CWatM on Accelerator: a non-modal window that dispatches the
+        headless CWatM image as an Accelerator job on a settings file already in an
+        Accelerator project (mounted in the job - nothing is copied)."""
+        from src.gui.widgets.accelerator_run_window import AcceleratorRunWindow
+        if not hasattr(self, "_accelerator_run_windows"):
+            self._accelerator_run_windows = []
+        win = AcceleratorRunWindow(self)
+        win.destroyed.connect(
+            lambda *_: self._accelerator_run_windows.remove(win)
+            if win in self._accelerator_run_windows else None)
+        self._accelerator_run_windows.append(win)
+        win.show()
+        win.raise_()
+        win.activateWindow()
+
     def _run_guard_ok(self, file_path, title, what):
         """run_guard on the settings file on disk (what the model reads); True = the
         model may be started with it - i.e. CWatM would accept every output entry."""

@@ -1,0 +1,158 @@
+"""Run CWatM on Accelerator: the pure logic (job script, payload, log parsing, paths)."""
+import pytest
+
+from src.gui.utils import accelerator_run as ar
+
+
+class TestPaths:
+    @pytest.mark.parametrize("given", [
+        "inhale/s.ini", "cwatm-gui-dev/inhale/s.ini", "/mnt/wdrv/inhale/s.ini",
+        "\\inhale\\s.ini", "  inhale/s.ini  "])
+    def test_project_relative_path(self, given):
+        assert ar.project_relative_path("cwatm-gui-dev", given) == "inhale/s.ini"
+
+    def test_empty_stays_empty(self):
+        assert ar.project_relative_path("p", "") == ""
+
+    def test_wdrv_to_project_path(self):
+        assert ar.wdrv_path_to_project_path("p", "/mnt/wdrv/output/run-1") == "p/output/run-1"
+        assert ar.wdrv_path_to_project_path("p", "/mnt/wdrv") == "p"
+
+
+class TestJobScript:
+    def test_the_script_is_valid_python(self):
+        compile(ar.job_script("p", "p/inhale/s.ini"), "<job>", "exec")
+
+    def test_it_reads_the_mounted_file_and_patches_pathout(self):
+        script = ar.job_script("p", "p/inhale/s.ini")
+        assert '"/mnt/wdrv/inhale/s.ini"' in script
+        assert "PathOut" in script and "/mnt/wdrv/output/run-" in script
+        assert "@@CWATM_GUI:RESULT:False:None@@" in script   # a failure before the model
+
+    def test_command_is_one_quoted_python_c_argument(self):
+        cmd = ar.build_command("p", "inhale/s.ini")
+        assert cmd.startswith('python -c "') and cmd.endswith('"')
+        assert "\n" in cmd                               # real newlines survive the quoting
+
+    def test_quote_escapes_only_backslash_and_quote(self):
+        assert ar.shell_double_quote('a\\b"c\nd') == '"a\\\\b\\"c\nd"'
+
+
+class TestPayload:
+    def test_shape(self):
+        p = ar.build_dispatch_payload("p", "n", "inhale/s.ini", timeout=100)
+        assert p["execute_cluster"] == "WKUBE" and p["timeout"] == 100
+        assert p["job_location"] == "acc_native_jobs.dispatch_wkube_task"
+        assert p["job_kwargs"]["docker_filename"] == "Dockerfile"
+        assert p["job_kwargs"]["repo_url"].endswith("CWatM_GUI")
+        assert p["job_secrets"] == {} and p["children"] == []
+
+
+class TestParseLog:
+    OUT = "@@CWATM_GUI:OUTPUT_DIR:/mnt/wdrv/output/run-9-1@@"
+
+    def test_still_running(self):
+        r = ar.parse_job_log("working…", "p", False)
+        assert r["success"] is None and r["output_dir"] is None
+
+    def test_success(self):
+        r = ar.parse_job_log(self.OUT + "\n@@CWATM_GUI:RESULT:True:12.5@@", "p", True)
+        assert r["success"] is True and r["last_discharge"] == 12.5
+        assert r["output_dir"] == "p/output/run-9-1"
+
+    def test_failure_with_none_discharge(self):
+        r = ar.parse_job_log("@@CWATM_GUI:RESULT:False:None@@", "p", True)
+        assert r["success"] is False and r["last_discharge"] is None
+
+    def test_file_error_block_is_the_reason(self):
+        log = ("======= CWATM FILE ERROR =======\nfile x missing\n\n"
+               "@@CWATM_GUI:RESULT:False:None@@")
+        assert ar.parse_job_log(log, "p", True)["error"] == "file x missing"
+
+    def test_completed_without_a_result_is_a_failure(self):
+        assert ar.parse_job_log("", "p", True)["success"] is False
+
+    def test_markers_inside_timestamped_lines_are_found(self):
+        r = ar.parse_job_log("2026-11-02T10:00:00Z @@CWATM_GUI:RESULT:True:1e3@@", "p", True)
+        assert r["success"] is True and r["last_discharge"] == 1000.0
+
+
+class TestLogSources:
+    def test_primary_source_prefers_wkube(self):
+        src = [{"name": "celery", "kind": "stream"}, {"name": "wkube", "kind": "stream"},
+               {"name": "podevents", "kind": "events"}]
+        assert ar.pick_primary_source(src) == "wkube"
+        assert ar.pick_primary_source([{"name": "a", "kind": "stream"}]) == "a"
+        assert ar.pick_primary_source([{"name": "e", "kind": "events"}]) is None
+
+    def test_events_summary(self):
+        assert ar.summarize_events([]) is None
+        s = ar.summarize_events([{"time": "t", "kind": "Pod", "reason": "Evicted", "message": "m"}])
+        assert "Pod/Evicted: m" in s
+
+    def test_polls_cover_the_timeout_plus_grace(self):
+        assert ar.max_polls(3600, 15) * 15 >= 3600 + ar.POLL_GRACE_SECONDS
+
+
+class TestWindow:
+    """The window end to end, the network replaced by fakes."""
+
+    @pytest.fixture
+    def win(self, monkeypatch):
+        import os, time
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QWidget
+        from src.gui.utils import accelerator_auth
+        from src.gui.widgets import accelerator_run_window as w
+        app = QApplication.instance() or QApplication([])
+        win = w.AcceleratorRunWindow(QWidget())
+        yield app, win
+        win.close()
+
+    def _wait(self, app, win):
+        import time
+        t = time.time()
+        while win._worker is not None and time.time() - t < 10:
+            app.processEvents()
+            time.sleep(0.02)
+        for _ in range(5):
+            app.processEvents()
+
+    def test_a_run_from_dispatch_to_result(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_auth
+        monkeypatch.setattr(accelerator_auth, "is_logged_in", lambda: True)
+        monkeypatch.setattr(ar, "dispatch", lambda *a, **k: "26290")
+        monkeypatch.setattr(ar, "POLL_INTERVAL_SECONDS", 0)
+        states = [({"success": None, "output_dir": "p/output/run-1", "last_discharge": None,
+                    "error": None}, "a", False),
+                  ({"success": True, "output_dir": "p/output/run-1", "last_discharge": 3.5,
+                    "error": None}, "a\nb", True)]
+        monkeypatch.setattr(ar, "fetch_job_log", lambda *a: states.pop(0))
+        w.settings_edit.setText("inhale/s.ini")
+        w._start()
+        self._wait(app, w)
+        assert "Finished successfully" in w.status.text() and "3.5" in w.status.text()
+        assert w._output_dir == "p/output/run-1" and w.log_box.toPlainText() == "a\nb"
+        assert w.run_btn.text() == "Run on Accelerator"        # ready for the next run
+
+    def test_not_logged_in_says_so_and_starts_nothing(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_auth
+        monkeypatch.setattr(accelerator_auth, "is_logged_in", lambda: False)
+        w.settings_edit.setText("inhale/s.ini")
+        w._start()
+        assert w._worker is None and "Log in first" in w.status.text()
+
+    def test_a_dispatch_failure_is_shown(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_auth
+        monkeypatch.setattr(accelerator_auth, "is_logged_in", lambda: True)
+
+        def boom(*a, **k):
+            raise ar.AcceleratorRunError("Not allowed for this Accelerator project.")
+        monkeypatch.setattr(ar, "dispatch", boom)
+        w.settings_edit.setText("inhale/s.ini")
+        w._start()
+        self._wait(app, w)
+        assert "Not allowed" in w.status.text()
