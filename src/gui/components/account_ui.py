@@ -874,8 +874,18 @@ class AccountMixin:
         try:
             btn.setText(account_button_text(self._account_state, self._account_status,
                                             self._waiting_runs()))
+            self._resize_menu_corner()
         except RuntimeError:
             log.debug("account button already gone", exc_info=True)
+
+    def _resize_menu_corner(self):
+        """QMenuBar sizes its corner widget only when it is set or shown/hidden (its
+        event filter reacts to Show/HideToParent, not to a new size hint) - without
+        this the label stays as wide as the first text and is elided ("Mikh...pt")."""
+        corner = getattr(self, "_menu_corner", None)
+        if corner is not None and corner.isVisible():
+            corner.hide()
+            corner.show()
 
     def _waiting_runs(self):
         """Runs finished but not yet counted by the service (queued or in flight)."""
@@ -1072,14 +1082,7 @@ class AccountMixin:
                                              self._waiting_runs()))
             btn.setToolTip(account_button_tooltip(self._account_state,
                                                   self._account_status))
-            # QMenuBar sizes its corner widget only when it is set or shown/hidden
-            # (its event filter reacts to Show/HideToParent, not to a new size
-            # hint) - without this the label stays as wide as the first text and
-            # "Blabla · 1 pt" is elided to "Bla… pt".
-            corner = getattr(self, "_menu_corner", None)
-            if corner is not None and corner.isVisible():
-                corner.hide()
-                corner.show()
+            self._resize_menu_corner()
         except RuntimeError:
             log.debug("account button already gone", exc_info=True)
 
