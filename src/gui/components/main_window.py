@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QMessageBox, QDialog, QInputDialog, QFileDialog,
     QSplitter, QTextBrowser, QTabWidget, QCheckBox
 )
-from PySide6.QtCore import Qt, QEvent, QTimer, QSettings, QUrl, QDate
+from PySide6.QtCore import Qt, QEvent, QObject, QTimer, QSettings, QUrl, QDate
 from PySide6.QtGui import QFont, QPixmap, QIcon, QTextCursor, QTextDocument, QImage
 import re
 import sys
@@ -69,6 +69,31 @@ _LEVEL_ALLOWED = {
     "Advanced": _ADVANCED_SECTIONS,
     "Expert": None,
 }
+
+
+class _LeftPanelFitter(QObject):
+    """Re-fits the left panel when its content wants a different size (a language with
+    longer words, a bigger theme font): ``LayoutRequest`` is what a child's changed size
+    hint raises, so no language/theme hook has to remember to call the fit."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self._window = window
+        self._pending = False
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.LayoutRequest, QEvent.FontChange, QEvent.Polish) \
+                and not self._pending:
+            self._pending = True
+            QTimer.singleShot(0, self._run)
+        return False
+
+    def _run(self):
+        self._pending = False
+        try:
+            self._window._fit_left_panel()
+        except RuntimeError:           # window already gone
+            pass
 
 
 class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
@@ -292,7 +317,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # can hide it (setVisible(False)) and everything below moves up.
         banner_widget = QWidget()
         header_layout = QHBoxLayout(banner_widget)
-        header_layout.setContentsMargins(0, 0, 0, 0)
+        # right margin: the IIASA logo must not touch the window edge
+        header_layout.setContentsMargins(0, 0, 18, 0)
 
         # CWatM icon (dark-theme variant swapped in by _retheme)
         try:
@@ -500,6 +526,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         left_container = QWidget()
         # Floor width so the splitter cannot drag the control panel away entirely
         left_container.setMinimumWidth(320)
+        self._left_container = left_container
         left_container_layout = QVBoxLayout(left_container)
         left_container_layout.setContentsMargins(0, -15, 0, 0)  # Shift content up by 15 pixels
 
@@ -515,6 +542,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         left_panel.setStyleSheet(self._left_panel_style())
         self._left_panel = left_panel
         left_layout = QVBoxLayout(left_panel)
+        self._left_layout = left_layout
+        self._left_base_min = 0
         left_layout.setSpacing(0)  # Minimal vertical spacing between elements
         left_layout.setContentsMargins(8, 0, 8, 8)  # Ultra-minimal margins
         
@@ -522,6 +551,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         screen_width = QApplication.primaryScreen().availableGeometry().width()
         min_panel_width = max(360, min(480, int(screen_width // 4 * 1.2)))  # 20% wider: 300-400px → 360-480px
         left_panel.setMinimumWidth(min_panel_width)
+        self._left_base_min = min_panel_width
         
         # Set size policy to allow expansion but prefer minimum size
         left_panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
@@ -592,6 +622,40 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         left_container_layout.addWidget(left_scroll)
         
         parent_layout.addWidget(left_container)
+        # Words get longer in other languages and bigger with a theme's font: the panel
+        # fits itself to its content instead of squeezing the labels (see _fit_left_panel)
+        self._left_fitter = _LeftPanelFitter(self)
+        left_panel.installEventFilter(self._left_fitter)
+        QTimer.singleShot(0, self._fit_left_panel)
+
+    def _fit_left_panel(self):
+        """Give the left panel the width its content needs, so no label is cut off.
+
+        Two explicit widths used to override the layout's own minimum and squeeze the
+        children: the panel's screen-based minimum and the PathOut / MaskMap / Gauges
+        labels' fixed widths. Both are now floors that grow with the content."""
+        panel = getattr(self, "_left_panel", None)
+        layout = getattr(self, "_left_layout", None)
+        if panel is None or layout is None:
+            return
+        for label, base in getattr(self, "_path_labels", []):
+            want = max(base, label.sizeHint().width() + 6)
+            if label.width() != want or label.minimumWidth() != want:
+                label.setFixedWidth(want)
+        need = layout.totalMinimumSize().width()
+        screen_w = QApplication.primaryScreen().availableGeometry().width()
+        panel.setMinimumWidth(max(getattr(self, "_left_base_min", 0), need))
+        container = getattr(self, "_left_container", None)
+        if container is not None:
+            # never force more than 60 % of the screen; beyond that the panel scrolls
+            container.setMinimumWidth(max(320, min(need + 24, int(screen_w * 0.6))))
+        splitter = getattr(self, "content_splitter", None)
+        if splitter is not None and container is not None and container.width() < need + 24:
+            sizes = splitter.sizes()
+            if len(sizes) == 2 and sum(sizes) > 0:
+                total = sum(sizes)
+                left = min(need + 24, int(total * 0.6))
+                splitter.setSizes([left, total - left])
         
     def create_file_controls(self, parent_layout):
         """Create file loading controls"""
@@ -810,6 +874,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
 
         # Set PathOut label to same width as "Start Date:" label
         pathout_label.setFixedWidth(90)
+        self._path_labels = [(pathout_label, 90)]
         pathout_layout.addWidget(pathout_label)
         pathout_layout.addSpacing(2)  # Ultra-minimal spacing
         
@@ -847,6 +912,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         
         # Set MaskMap label to same width as "Start Date:" label
         maskmap_label.setFixedWidth(100)
+        self._path_labels.append((maskmap_label, 100))
         maskmap_layout.addWidget(maskmap_label)
         
         # Add 30 pixel spacing to shift MaskMap field to the right
@@ -879,6 +945,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # Gauges label (same fixed width as the MaskMap label for alignment)
         gauges_label = QLabel("Gauges:")
         gauges_label.setFixedWidth(100)
+        self._path_labels.append((gauges_label, 100))
         gauges_layout.addWidget(gauges_label)
 
         # Gauges field (editable, styled like the MaskMap field), linked to the
