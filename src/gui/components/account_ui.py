@@ -837,7 +837,7 @@ class AccountMixin:
             if kept:
                 account_runs.add_pending(uid, meta, user, gauge)
             log.info("run not counted: %s %s", code, message)
-            reason = message or code
+            reason = i18n.tr(message) if message else code
             self._account_note(
                 f"CWatM account: this run could not be counted yet ({reason}) - it is kept "
                 f"and sent at the next login." if kept else
