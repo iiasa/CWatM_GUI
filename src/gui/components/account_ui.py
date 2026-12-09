@@ -994,6 +994,13 @@ class AccountMixin:
             if kept:
                 account_runs.add_pending(uid, meta, user, gauge)
             log.info("run not counted: %s %s", code, message)
+            if quiet and not getattr(self, "_quiet_failure_said", False):
+                # a recovery stays quiet per run, but a failure is said ONCE - with its reason
+                self._quiet_failure_said = True
+                reason = i18n.tr(message) if message else code
+                self._account_note(
+                    f"CWatM account: runs are waiting, the service did not count them yet "
+                    f"({reason}) - they are kept and sent again.")
             if uid not in self._award_noted and not quiet:   # said once, not at every retry
                 self._award_noted.add(uid)
                 reason = i18n.tr(message) if message else code
@@ -1006,6 +1013,7 @@ class AccountMixin:
             self._refresh_waiting()
             return
         status = (result or {}).get("status")
+        self._quiet_failure_said = False                  # the service answers again
         if status in ("awarded", "same_settings"):
             account_runs.record_confirmed(user, meta, gauge)   # the durable memory
         if status in _AWARD_FINAL:
