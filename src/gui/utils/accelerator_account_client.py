@@ -120,17 +120,24 @@ class AcceleratorAccountClient:
                                    headers={"x-authorization": token} if token else {})
         except requests.RequestException as exc:           # unreachable / still waking up
             raise AccountError("offline", detail=repr(exc)) from exc
+        try:
+            data = res.json()
+        except ValueError:
+            data = None                 # e.g. the "starting your app" page, not an answer
         if res.status_code == 401:
             raise AccountError("session_expired")
         if res.status_code == 429:
             raise AccountError("rate_limited")
+        if isinstance(data, dict) and data.get("error") in ("identity_unavailable", "internal"):
+            # the service answered: say what it says instead of "waking up"
+            reason = str(data.get("reason") or "?")[:120]
+            code = "offline" if data["error"] == "identity_unavailable" else "server_error"
+            raise AccountError(code, MESSAGES[data["error"]].format(reason=reason),
+                               detail=f"HTTP {res.status_code} {data['error']}: {reason}")
         if res.status_code >= 500 and res.status_code != 500:
             raise AccountError("offline", MESSAGES["waking"], detail=f"HTTP {res.status_code}")
-        try:
-            data = res.json()
-        except ValueError as exc:       # e.g. the "waking up" page instead of an answer
-            raise AccountError("offline", MESSAGES["waking"],
-                               detail="not a JSON answer") from exc
+        if data is None:
+            raise AccountError("offline", MESSAGES["waking"], detail="not a JSON answer")
         if not res.ok or not isinstance(data, dict):
             raise AccountError("server_error", detail=f"HTTP {res.status_code}")
         return data

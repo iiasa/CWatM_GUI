@@ -14,6 +14,10 @@ MESSAGES = {
     # code "offline" (kept and retried), but it says so instead of blaming the internet
     "waking": "The CWatM points service is waking up - this can take 1-2 minutes. "
               "Please try again shortly.",
+    # the service itself answered 503/500 with a reason (it is up, something behind it is not)
+    "identity_unavailable": "The CWatM points service is running but cannot check your "
+                            "login with Accelerator ({reason}).",
+    "internal": "The CWatM points service hit an internal error ({reason}).",
     "invalid_input": "Please check your input.",
     "invalid_code": "The code is wrong or has expired. Request a new one.",
     "rate_limited": "Too many requests. Please wait a moment and try again.",

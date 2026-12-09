@@ -574,10 +574,30 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
                 result["name"] = who["name"]
             return self._send(200, result)
 
+        def _guarded(self, fn):
+            """An error inside a route must answer, not drop the connection: a dropped
+            connection reaches the caller as the tunnel's 520, with no hint what broke."""
+            try:
+                return fn()
+            except (BrokenPipeError, ConnectionResetError):
+                return None
+            except Exception as exc:  # noqa: BLE001 - reported, never crashes the thread
+                import traceback
+                print(f"ERROR {self.command} {self.path.split('?')[0]}: "
+                      f"{type(exc).__name__}: {exc}", flush=True)
+                traceback.print_exc()
+                try:
+                    return self._send(500, {"error": "internal", "reason": type(exc).__name__})
+                except Exception:  # noqa: BLE001 - the client is gone
+                    return None
+
         def do_GET(self):
-            return self._dispatch(self._routes()[0], {})
+            return self._guarded(lambda: self._dispatch(self._routes()[0], {}))
 
         def do_POST(self):
+            return self._guarded(self._do_post)
+
+        def _do_post(self):
             path = self.path.split("?")[0]
             if path not in self._routes()[1]:
                 return self._send(404, {"error": "not_found"})

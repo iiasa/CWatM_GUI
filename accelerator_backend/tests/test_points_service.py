@@ -660,6 +660,23 @@ class TestHttp:
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read())
 
+    def test_a_crashing_route_answers_500_not_a_dropped_connection(self, store):
+        """An unexpected error inside a route must reach the caller as a JSON 500 (the
+        tunnel turns a dropped connection into an opaque 520)."""
+        def boom(token):
+            raise PermissionError("read-only folder")
+        server = PS.make_server(store, "127.0.0.1", 0, verify=boom, now=lambda: NOW)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            for url, body in ((base + "/me", None), (base + "/claim", {"settings_hash": "a" * 64})):
+                status, answer = self.call(url, "t", body)
+                assert status == 500 and answer == {"error": "internal",
+                                                    "reason": "PermissionError"}
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_health_needs_no_token(self, base):
         assert self.call(base + "/health") == (200, {"ok": True})
 

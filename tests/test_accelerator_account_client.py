@@ -302,6 +302,29 @@ class TestPointsService:
             AAC.AcceleratorAccountClient().get_status()
         assert exc.value.code == code
 
+    def test_a_503_that_names_its_reason_is_not_called_waking_up(self, service):
+        service(FakeResponse(503, {"error": "identity_unavailable",
+                                   "reason": "unreachable:URLError"}))
+        with pytest.raises(AccountError) as exc:
+            AAC.AcceleratorAccountClient().get_status()
+        assert exc.value.code == "offline"                  # still kept and retried
+        assert "cannot check your login with Accelerator (unreachable:URLError)" \
+            in exc.value.message
+        assert "waking up" not in exc.value.message
+
+    def test_an_internal_error_of_the_service_is_a_server_error(self, service):
+        service(FakeResponse(500, {"error": "internal", "reason": "PermissionError"}))
+        with pytest.raises(AccountError) as exc:
+            AAC.AcceleratorAccountClient().get_status()
+        assert exc.value.code == "server_error"
+        assert "PermissionError" in exc.value.message
+
+    def test_a_non_json_503_is_the_waking_page(self, service):
+        service(FakeResponse(503, text_only=True))
+        with pytest.raises(AccountError) as exc:
+            AAC.AcceleratorAccountClient().get_status()
+        assert "waking up" in exc.value.message
+
     def test_unreachable_service_is_offline(self, service):
         service(error=FakeRequests.Timeout("slow"))
         with pytest.raises(AccountError) as exc:
