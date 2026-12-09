@@ -24,7 +24,7 @@ Synchronous, network I/O - used from the ``AccountWorker`` thread only.
 
 from src.gui.utils import accelerator_auth as auth
 from src.gui.utils import accelerator_config as config
-from src.gui.utils.account_errors import AccountError, shop_refusal
+from src.gui.utils.account_errors import MESSAGES, AccountError, shop_refusal
 from src.gui.utils.gui_log import get_logger
 
 log = get_logger("accelerator_account_client")
@@ -125,11 +125,12 @@ class AcceleratorAccountClient:
         if res.status_code == 429:
             raise AccountError("rate_limited")
         if res.status_code >= 500 and res.status_code != 500:
-            raise AccountError("offline", detail=f"HTTP {res.status_code}")
+            raise AccountError("offline", MESSAGES["waking"], detail=f"HTTP {res.status_code}")
         try:
             data = res.json()
         except ValueError as exc:       # e.g. the "waking up" page instead of an answer
-            raise AccountError("offline", detail="not a JSON answer") from exc
+            raise AccountError("offline", MESSAGES["waking"],
+                               detail="not a JSON answer") from exc
         if not res.ok or not isinstance(data, dict):
             raise AccountError("server_error", detail=f"HTTP {res.status_code}")
         return data

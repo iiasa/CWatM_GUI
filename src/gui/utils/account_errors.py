@@ -10,6 +10,10 @@ MESSAGES = {
     "not_available": "This part of the CWatM account is not available.",
     "offline": "No connection to the CWatM points service. "
                "Check your internet connection and try again.",
+    # the service answers with a "starting your app" page while it wakes up: still
+    # code "offline" (kept and retried), but it says so instead of blaming the internet
+    "waking": "The CWatM points service is waking up - this can take 1-2 minutes. "
+              "Please try again shortly.",
     "invalid_input": "Please check your input.",
     "invalid_code": "The code is wrong or has expired. Request a new one.",
     "rate_limited": "Too many requests. Please wait a moment and try again.",
