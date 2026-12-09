@@ -189,3 +189,13 @@ its code. No image → 🏅 + name. 88 px in the account window (earned + next f
 leaderboard (the row carries `top_badge_code`). Present: amazon, breg, danube, drava, elbe,
 ganges, inn, mekong, morava, nile, rhine, thames; feature and Field Test badges as
 `<prefix>_<tier>_badge.png`.
+
+## Points the service forgot
+The service's folder is saved by Accelerator only when the app sleeps, so a restart can lose
+recent points. After every login (once per start) `AccountMixin._heal_lost_points` compares
+the service's counted runs with what this computer remembers - the durable list
+`account_points_log.json` plus the qualifying runs of the Journal of Runs - and, when the
+service shows fewer, sends the missing setups again (one point per distinct setup, daily limit
+applies, so a long backlog finishes over the following starts). **Preferences ▸ Account ▸
+Re-send my runs from the Journal** does the same on demand. Purchases, profile and Academy
+progress are not healed this way.

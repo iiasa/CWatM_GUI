@@ -1300,6 +1300,23 @@ class TestNoPointIsLost:
         assert len(sent) == 3 and all(a[1]["timesteps"] == 40 for a in sent)
         assert any("sending them again: 3" in n for n in h.notes)
 
+    def test_the_journal_is_memory_too_after_a_login(self, h, monkeypatch):
+        good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
+                "timesteps": 60}
+        entries = [good, dict(good, uid="r2", settings_hash="b" * 64)]
+        monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: entries)
+        h._on_account_succeeded("login", dict(STATUS, earned_points=0))      # service forgot all
+        sent = [a for op, a, _k in h.fake.sent if op == "award_run"]
+        assert sorted(a[0] for a in sent) == ["r1", "r2"]
+        assert any("sending them again: 2" in n for n in h.notes)
+
+    def test_a_journal_the_service_already_has_is_not_sent(self, h, monkeypatch):
+        good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
+                "timesteps": 60}
+        monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: [good])
+        h._on_account_succeeded("login", dict(STATUS, earned_points=1))
+        assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
+
     def test_nothing_is_sent_when_the_service_has_them(self, h):
         for x in ("a", "b"):
             account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": x * 64})

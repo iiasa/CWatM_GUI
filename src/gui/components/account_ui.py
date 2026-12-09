@@ -890,7 +890,8 @@ class AccountMixin:
         """After a login: if the points service shows FEWER counted runs than this
         computer remembers (it was restarted before it saved), send the remembered
         setups again - the service counts each once. Once per start, and only when the
-        service really answered with its points."""
+        service really answered with its points. The Journal of Runs counts as memory too,
+        so the older runs come back without pressing Preferences ▸ Account ▸ Re-send."""
         user = self._account_username()
         if not user or "earned_points" not in (status or {}) \
                 or getattr(self, "_healed_for", None) == user:
@@ -899,7 +900,16 @@ class AccountMixin:
         academy = len((status.get("profile") or {}).get("academy_completed") or [])
         server_runs = max(0, int(status.get("earned_points") or 0) - 5 * academy)
         known = account_runs.confirmed_for(user)
-        if len(known) <= server_runs:
+        # the Journal of Runs knows the older runs, from before the durable list existed
+        journal = []
+        for entry in run_ledger.load_entries():          # newest first
+            if account_runs.qualifies(entry):
+                journal.append(entry)
+        hashes = {i["settings_hash"] for i in known}
+        for entry in journal:
+            hashes.add(account_runs.run_meta(entry, GUI_VERSION).get("settings_hash"))
+        hashes.discard(None)
+        if len(hashes) <= server_runs:
             return
         for item in known[-account_runs.MAX_PENDING:]:
             meta = {"settings_hash": item["settings_hash"]}
@@ -907,8 +917,11 @@ class AccountMixin:
                 meta["timesteps"] = item["timesteps"]
             account_runs.add_pending("restore-" + item["settings_hash"][:32], meta, user,
                                      item.get("gauge"))
+        for entry in journal[:account_runs.MAX_PENDING]:
+            account_runs.add_pending(entry["uid"], account_runs.run_meta(entry, GUI_VERSION),
+                                     user, account_runs.location_of(entry))
         self._account_note(f"CWatM account: the service shows fewer counted runs than this "
-                           f"computer remembers - sending them again: {len(known)}.")
+                           f"computer remembers - sending them again: {len(hashes)}.")
 
     def _schedule_award_retry(self):
         """Try the kept runs again in a while (a waking service needs no new login)."""
