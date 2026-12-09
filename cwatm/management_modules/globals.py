@@ -47,6 +47,8 @@ dateVar : dict
     Date and time variable management
 outDir, outMap, outTss : dict
     Output directory and file specifications
+outSuffix : list
+    OUT_suffix of the settings file: [suffix] or empty (no suffix)
 meteofiles : dict
     Meteorological input file tracking
 domain, indexes : dict
@@ -96,6 +98,7 @@ def globalclear():
     binding.clear()
     option.clear()
     metaNetcdfVar.clear()
+    gaugesNetcdf.clear()
 
     inputcounter.clear()
     flagmeteo.clear()
@@ -108,6 +111,7 @@ def globalclear():
     dateVar.clear()
 
     outDir.clear()
+    outSuffix.clear()
     outMap.clear()
     outTss.clear()
     outsection.clear()
@@ -166,6 +170,7 @@ def calibclear():
     # metadataNCDF, domain, indexes
     outTss.clear()
     outsection.clear()
+    outSuffix.clear()
     outputDir.clear()
     binding.clear()
     option.clear()
@@ -233,6 +238,7 @@ versioning = {}
 binding = KeyTrackDict()
 option = KeyTrackDict()
 metaNetcdfVar = {}
+gaugesNetcdf = []  # gauges for the netCDF attribute "Gauges": [name, x, y, upstream area km2] (output.py)
 
 inputcounter = {}
 flagmeteo = {}
@@ -249,6 +255,7 @@ dateVar = {}
 
 # Output variables
 outDir = {}
+outSuffix = []  # OUT_suffix: [suffix] -> output files e.g. discharge_daily_<suffix>.csv
 outMap = {}
 outTss = {}
 outsection = []
@@ -263,9 +270,10 @@ outputTypTss = ['daily', 'monthtot', 'monthavg', 'monthend', 'annualtot', 'annua
 """list: Valid output types for time series outputs.
 Similar to outputTypMap but without spatial-only options like 'once' and '12month'."""
 
-outputTypTss2 = ['tss', 'areasum', 'areaavg']
+outputTypTss2 = ['tss', 'areasum', 'areaavg', 'res0', 'res1', 'res2', 'res3', 'res4', 'res5', 'res6']
 """list: Valid aggregation methods for time series outputs.
-Defines whether time series should be point values, area sums, or area averages."""
+Defines whether time series should be point values, area sums, area averages or values at the outlets of the
+water bodies of type n (res<n>: 0 = all, 1 = lakes, 2 = reservoirs ... 6 = wetlands; key OUT_RES<n>_<type>)."""
 
 reportTimeSerieAct = {}
 reportMapsAll = {}

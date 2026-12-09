@@ -27,7 +27,7 @@ def renamed_key(name, old_name):
     if name in binding:
         return name
     if old_name in binding:
-        print(CWATMWarning("Warning: " + old_name + " is a former name - please use " + name))
+        print_cwatm_warning("Warning: " + old_name + " is a former name - please use " + name)
         return old_name
     return None
 
@@ -119,7 +119,8 @@ class groundwater_modflow:
     gwlayer1_drain                       Array         Drain flow (baseflow + capillary rise) of layer 1 per MODFLOW run       m    
     gw_lateral                           Array         Lateral flow of all layers per MODFLOW run (WaterBalance)               m    
     gw_rechargeMoved                     Array         Recharge moved between CWatM cells by the ModFlow grid per MODFLOW run  m    
-    depth_to_water                       Array         Topography (topo_modflow) minus the head of layer 1                     m    
+    depth_to_water                       Array         Topography minus the head of layer 1 (= depth_to_water1)                m    
+    depth_to_water<n>                    Array         Depth of the water level in a well in layer n: topography - head n      m    
     firstout                             Number        Discharge of the first gauge (0 for the steady state run)               m3/s 
     modflow_seepage                      Flag          Seepage scheme with MODFLOW: modflow_seepage in settings, default True  bool 
     modflow_cover                        Array         Share of the CWatM cell covered by active ModFlow cells                 --   
@@ -218,12 +219,18 @@ class groundwater_modflow:
     def layer_outputs(self, head):
         """
         Head and groundwater depth below the top of each layer n at CWatM resolution: head<n>, gwdepth<n>, and the
-        groundwater depth of layer 1 (gwdepth, compared to observations) - at the start and after each MODFLOW run
+        groundwater depth of layer 1 (gwdepth, compared to observations) - at the start and after each MODFLOW run.
+        depth_to_water<n>: topography - head of layer n, the depth of the water level in a well in layer n (also
+        under confined conditions; < 0: artesian); depth_to_water = depth_to_water1 (capillarRise.py). A dry layer
+        keeps the head of MODFLOW (at or below its bottom), as head<n>
         """
         for n in range(1, self.nlay + 1):
             head_n = self.var.head if n == 1 else self.grid.to_cwatm(head[n - 1], mean=True)
             setattr(self.var, 'head' + str(n), head_n)
             setattr(self.var, 'gwdepth' + str(n), self.layer_top_cwatm[n - 1] - head_n)
+            # area mean of topography - head at ModFlow resolution (layer 1 as before: bit-identical)
+            setattr(self.var, 'depth_to_water' + str(n), self.grid.to_cwatm(self.topography - head[n - 1], mean=True))
+        self.var.depth_to_water = self.var.depth_to_water1
         self.var.gwdepth = self.top_cwatm - self.var.head
 
         if 'gw_depth_observations' in binding:
@@ -247,6 +254,8 @@ class groundwater_modflow:
         self.load_from_disk = setting_bool('load_modflow_from_disk', True)
         # MODFLOW input files: binary (default) or text (modflow_text_input = True)
         self.binary = not setting_bool('modflow_text_input')
+        # MODFLOW prints the volume budget of each MODFLOW time step into TRANSIENT.lst (default True)
+        self.print_budget = setting_bool('modflow_print_budget', True)
 
         # Define the size of the ModFlow time step - means that ModFlow is called each "modflow_timestep"
         self.var.modflow_timestep = int(loadmap('modflow_timestep'))
@@ -280,12 +289,11 @@ class groundwater_modflow:
         for old, solver in [('use_super_complex_solver_for_modflow', 'super_complex'),
                             ('use_complex_solver_for_modflow', 'complex')]:
             if old in option:
-                msg = ("Warning: " + old + " in [OPTIONS] is not used any more - use modflow_solver = " + solver +
-                       " in [GROUNDWATER_MODFLOW]")
+                msg = "Warning: " + old + " in [OPTIONS] is not used any more"
                 if option_bool(old) and 'modflow_solver' not in binding:
                     self.solver = solver
                     msg += " (" + solver + " is used for this run)"
-                print(CWATMWarning(msg))
+                print_cwatm_warning(msg)
         # water balance check of the CWatM - ModFlow exchange: written to ModFlow_DiscrepancyError.txt
         self.var.writeerror = setting_bool('writeModflowError')
         if self.verbose:
@@ -362,8 +370,8 @@ class groundwater_modflow:
 
         if restart_head is not None:
             if self.var.load_init_water_table:
-                print(CWATMWarning("Warning: init_water_table is not used - the MODFLOW head saved with the "
-                                   "init file is used: " + restart_head))
+                print_cwatm_warning("Warning: init_water_table is not used - the MODFLOW head saved with the "
+                                    "init file is used: " + restart_head)
             head_modflow = self.grid.read_map(restart_head, self.nlay)
             # CWatM works with float32 heads (as after each MODFLOW step), MODFLOW gets the float64 head
             return head_modflow.astype(np.float32), head_modflow
@@ -405,8 +413,8 @@ class groundwater_modflow:
         # correctPumpingDiscrepancy (Dor's version) removed 2026-10-10: the pumping split gives ModFlow exactly the
         # CWatM abstraction (difference < 1e-8), there is nothing left to scale
         if 'correctPumpingDiscrepancy' in binding:
-            print(CWATMWarning("Warning: correctPumpingDiscrepancy is not used any more - MODFLOW gets the CWatM "
-                               "pumping without scaling"))
+            print_cwatm_warning("Warning: correctPumpingDiscrepancy is not used any more - MODFLOW gets the CWatM "
+                                "pumping without scaling")
         if not self.var.GW_pumping:
             return None
         # wells_index: flat index (row * ncol + col) of each well (in the order of the MODFLOW wells: layer by layer)
@@ -464,10 +472,13 @@ class groundwater_modflow:
 
     def river_drains(self):
         """
-        Drain elevation with the water depth of the main rivers (Dor's version, formula as in waterquality1.py):
-        drains + water depth from the discharge (no flood plain), at most the top of the aquifer
+        Drain elevation with the water depth of the main rivers (Dor's version, formula of van Vliet et al. 2012):
+        drains + water depth from the discharge (no flood plain), at most the top of the aquifer.
+        Above the discharge which fills the cross section the depth stays the same: the width of the formula grows with
+        the discharge, with a fixed cross section the depth would fall with rising discharge
         """
         discharge = np.maximum(self.var.discharge, 0.0001)
+        discharge = np.minimum(discharge, (self.var.totalCrossSectionArea / 0.4148) ** (1 / 0.898))
         width = 1.22 * discharge ** 0.557
         cross_section = np.minimum(0.4148 * discharge ** 0.898, self.var.totalCrossSectionArea)
         depth = self.grid.to_modflow(np.where(self.river_main, cross_section / width, 0.), nanvalue=0)
@@ -588,7 +599,8 @@ class groundwater_modflow:
             pumpingloc=pumpingloc,
             verbose=self.verbose,
             solver=self.solver,
-            binary=self.binary)
+            binary=self.binary,
+            print_budget=self.print_budget)
 
         # top of the aquifer at CWatM resolution (constant) for the groundwater depth, top of each layer for gwdepth<n>
         self.top_cwatm = self.grid.to_cwatm(self.layer_boundaries[0], mean=True)
@@ -607,6 +619,13 @@ class groundwater_modflow:
         self.var.modflow_compteur = 0  # number of the MODFLOW run (water balance check file)
         # percentage discrepancy error of each MODFLOW run: (number of the MODFLOW run, date, error in %)
         self.var.modflowdiscrepancy = []
+
+        # observed groundwater depth and depth adjuster for layer_outputs (before 2026-11 read in soil.initial)
+        if 'gw_depth_observations' in binding:
+            self.var.gwdepth_observations = readnetcdfWithoutTime(cbinding('gw_depth_observations'),
+                                                                  value='Groundwater depth')
+        if 'gw_depth_sim_obs' in binding:
+            self.var.gwdepth_adjuster = loadmap('gw_depth_sim_obs')
 
         # water table (layer 1) at ModFlow resolution and converted into CWatM map; head<n>, gwdepth<n> of each layer
         self.var.modflow_watertable = np.copy(head[0])
@@ -648,7 +667,6 @@ class groundwater_modflow:
         self.var.sum_gwRechargeExported = globals.inZero.copy()
         self.var.balance_gw = globals.inZero.copy()
         self.var.groundwater_storage_total = self.grid.to_cwatm(self.storage_total)
-        self.var.depth_to_water = self.grid.to_cwatm(self.topography - head[0], mean=True)
         # share of each CWatM cell covered by active ModFlow cells (seepage scheme: saturated share, capillarRise.py)
         self.var.modflow_cover = self.grid.covered_area / self.grid.cwatm_cell_area
         if self.var.modflow_seepage:
@@ -812,9 +830,9 @@ class groundwater_modflow:
         self.modflow.step()
         # outer iterations at MXITER without convergence (before 2026-10-11 only noticed if the head was nan, Error 152)
         if not self.modflow.converged:
-            print(CWATMWarning("Warning: MODFLOW did not converge on " + dateVar['currDatestr'] + " (MODFLOW run " +
-                               str(self.var.modflow_compteur) + ") - results of this step are not reliable; use "
-                               "another modflow_solver (cooley, complex, super_complex) or a smaller modflow_timestep"))
+            print_cwatm_warning("Warning: MODFLOW did not converge on " + dateVar['currDatestr'] + " (MODFLOW run " +
+                                str(self.var.modflow_compteur) + ") - results of this step are not reliable; use "
+                                "another modflow_solver (cooley, complex, super_complex) or a smaller modflow_timestep")
 
         # extracting the new simulated hydraulic head of each layer (nlay, nrow, ncol)
         head = self.modflow.decompress(self.modflow.head.astype(np.float32)).reshape(
@@ -875,9 +893,9 @@ class groundwater_modflow:
         error = self.water_balance(groundwater_recharge_modflow, (capillar + baseflow) * self.var.modflow_timestep,
                                    self.storage_total - storage_total0, actual_pumping_modflow_array)
         if abs(error) > 1:
-            print(CWATMWarning("Warning: MODFLOW budget error of " + str(error) + " % on " + dateVar['currDatestr'] +
-                               " (MODFLOW run " + str(self.var.modflow_compteur) + ") - results of this step are not "
-                               "reliable; use a smaller modflow_timestep or another modflow_solver"))
+            print_cwatm_warning("Warning: MODFLOW budget error of " + str(error) + " % on " + dateVar['currDatestr'] +
+                                " (MODFLOW run " + str(self.var.modflow_compteur) + ") - results of this step are not "
+                                "reliable; use a smaller modflow_timestep or another modflow_solver")
         if self.var.writeerror:
             self.var.modflowdiscrepancy.append((self.var.modflow_compteur, dateVar['currDatestr'], error))
 
@@ -905,7 +923,6 @@ class groundwater_modflow:
         balance = (groundwater_recharge_modflow - (capillar + baseflow) * self.var.modflow_timestep
                    - (self.storage_total - storage_total0) + actual_pumping_modflow_array / self.grid.cell_area)
         self.var.balance_gw = self.grid.to_cwatm(balance) * self.var.cellArea
-        self.var.depth_to_water = self.grid.to_cwatm(self.topography - head[0], mean=True)
 
         # fraction of saturated ModFlow cells in each CWatM cell (water table >= top of the aquifer)
         self.var.capriseindex = self.grid.fraction_to_cwatm(groundwater_outflow2)

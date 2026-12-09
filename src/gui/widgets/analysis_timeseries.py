@@ -197,10 +197,12 @@ class TimeseriesWindow(PlotlyWindowBase):
 
     @classmethod
     def from_point(cls, dates, values, name, varname, settings_title,
-                   lon, lat, parent=None):
+                   lon, lat, parent=None, unit=None, long_name=None):
         """Build a Timeseries window from an in-memory series (e.g. a NetCDF grid point)
         instead of a CSV, rendered exactly like a CSV time series but with a **legend**
-        labelled with the point location ``name``."""
+        labelled with the point location ``name``. ``unit`` / ``long_name``: what the
+        caller knows (the NetCDF variable's own attributes); empty or None = the
+        metaNetcdf lookup by ``varname``."""
         preloaded = dict(
             label=f"{varname} @ {name}",
             dates=list(dates),
@@ -210,6 +212,9 @@ class TimeseriesWindow(PlotlyWindowBase):
             settings_title=settings_title or "",
             legend_name=name,
         )
+        if unit:
+            preloaded["unit"] = unit
+            preloaded["long_name"] = long_name or ""
         return cls(None, parent=parent, preloaded=preloaded)
 
     # ------------------------------------------------------------------ parsing
@@ -447,6 +452,9 @@ class TimeseriesWindow(PlotlyWindowBase):
         act = file_menu.addAction("Save HTML", self._save_html)
         act.setToolTip(
             "Save the plot as a self-contained HTML file (opens in any browser)")
+        act = file_menu.addAction("Save PNG", self._save_png)
+        act.setToolTip("Save the plot as a PNG image (resolution: Preferences ▸ "
+                       "Editor & Dates ▸ PNG dpi, default 150)")
 
         action_menu = mbar.addMenu("Action")
         act = action_menu.addAction("Compare", self._compare)
@@ -582,6 +590,16 @@ class TimeseriesWindow(PlotlyWindowBase):
             if len(m) >= 2:
                 return m[0], m[1]
         return None, None
+
+    def _city_for(self, lon, lat):
+        """``"12 km from <city> (CC)"`` for a lon/lat station, else ``""``; cached
+        per coordinate pair, since the title is redrawn on every switch."""
+        cache = self.__dict__.setdefault("_city_cache", {})
+        key = (str(lon), str(lat))
+        if key not in cache:
+            from src.gui.utils.nearest_city import city_label
+            cache[key] = city_label(lon, lat)
+        return cache[key]
 
     def _dates_ddmmyyyy(self, dates):
         """Reformat the date axis to ``DD/MM/YYYY`` (CWatM's timeseries date format);
@@ -856,6 +874,13 @@ class TimeseriesWindow(PlotlyWindowBase):
             # Point (NetCDF) window: header = the "<var> @ lon.., lat.." label, which is
             # also used verbatim as the legend entry for this series.
             head = str(self.csv_path)
+            # "<var> @ lon.., lat.." -> add the nearest city (not for an "x.., y.."
+            # point of a projected grid).
+            if "@ lon" in head:
+                lon_s, lat_s = self._lonlat_from_name(head.split("@", 1)[1])
+                city = self._city_for(lon_s, lat_s)
+                if city:
+                    head += f"  -  {city}"
         elif n > 1:
             head = f"{os.path.basename(self.csv_path)}  —  {name}  ({self.index + 1} / {n})"
         else:
@@ -878,6 +903,9 @@ class TimeseriesWindow(PlotlyWindowBase):
             lon = self.xlocs[i] if i < len(self.xlocs) else ""
             lat = self.ylocs[i] if i < len(self.ylocs) else ""
             station = f"Station: {name} - lon: {lon} lat:{lat}"
+            city = self._city_for(lon, lat)           # "" for a projected x/y station
+            if city:
+                station += f"  -  {city}"
             _sub = theme.c('text_gray') if theme.is_dark() else '#555'
             title = f"{title}<br><span style='font-size:13px;color:{_sub}'>{station}</span>"
         yaxis_title = f"{long_name} [{self.unit}]" if self.unit else long_name

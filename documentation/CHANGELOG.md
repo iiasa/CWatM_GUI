@@ -27,8 +27,12 @@ earlier test accounts is gone: this is a clean start.
   whole application - what it stores on your computer and every connection it makes - as well as
   the account; nothing is stored by third parties any more, and the policy is checked against the
   code by the tests (every stored field, every outside host, no plain http).
+- **Skill levels and animals** (changed from 1.14): **Advanced** and **Expert** are bought in the
+  Shop with droplets again (or ticked free for the session with *Cheat* in Preferences ▸
+  Account), CWatM Academy needs a login from Level 4, and no animal is free - the Shop sells
+  levels and animals.
 - **Translations**: the login, account, leaderboard, Shop and Preferences ▸ Account texts are
-  translated into all 13 GUI languages, and window titles and input hints now follow the
+  translated into all 14 GUI languages, and window titles and input hints now follow the
   language too. A test now stops a new English text from being added without its translations.
   Every text of the GUI is now translated, including combo boxes, table headers and tab titles.
 - **Uninstalling**: the uninstaller asks whether to also remove your settings, run journal and
@@ -36,6 +40,111 @@ earlier test accounts is gone: this is a clean start.
   results are never touched.
 
 ---
+
+## CWatM GUI 1.15 — what is new
+
+*Released 19 November 2026. Previous release: 1.14 (2 November 2026).*
+
+This release brings a much newer bundled CWatM model, a reorganised Analyse menu with a
+new water-balance view, PNG export of every plot, and a way to run your own CWatM.
+
+---
+
+### 1. CWatM model (bundled)
+
+- Updated to CWatM **develop eb32b3a** (19 November 2026). **Info ▸ About CWatM** now
+  shows the GitHub branch and commit of the CWatM inside the GUI.
+- Lakes, reservoirs, wetlands and reservoir transfers are now in one routing/reservoir
+  module. Water demand is split into sector demand, surface-water and groundwater
+  abstraction, and irrigation agents. Soil, snow, evaporation, routing, output and data
+  handling were updated as well.
+- **Scenario names in output files**: the new key `OUT_suffix` is appended to every
+  output file name. The GUI's pre-run check and Check settingsfile accept it.
+- **Station names**: CWatM writes the gauges with their names (`GaugesNames`) and
+  upstream area into the output NetCDF. The NetCDF and Show Basin gauge pins show them.
+- Frozen (installed) MODFLOW runs work again. Before, they stopped because
+  `modflow6.py` could not be found.
+
+### 2. Running CWatM
+
+- **RUN CWATM ▸ Run CWatM + error message**: the same run with CWatM's `-e` flag. An
+  error also names the code lines where it happened.
+- **Use your own CWatM** (Windowed Run ▸ ⚙ gear): *User defined* runs another CWatM, such
+  as a `CWatM_model.exe`, a CWatM folder or a command like `python …\run_cwatm.py`. Experts
+  can also use it for the main RUN CWATM after ticking a red warning box. The main window
+  then shows **⚠ User-defined CWatM** next to the RUN button.
+
+### 3. Analyse
+
+- **Analyse ▸ Watercycle ▸** is now a submenu. It holds Watercycle, Flow Diagram, Chord
+  Analysis, Mean Weekly Fluxes and the new **Annual bars**.
+- **Annual bars**: one stacked column per complete year, for example how runoff splits
+  into surface runoff, interflow and baseflow. The ⚙ gear picks the components.
+- **Mean Weekly Fluxes**: new Surface Runoff and Interflow panels. Runoff is now the
+  total runoff.
+- **Fossil groundwater**: with `limitAbstraction = False`, Watercycle and Flow Diagram
+  count the demand the model could not meet as an input (*Fossil groundwater* / *Other
+  source*) and the part of it that is lost as an output. The Flow Diagram no longer
+  subtracts that loss twice from return flow.
+- **Save PNG** in Watercycle, Flow Diagram, Chord, Mean Weekly Fluxes, Annual bars, Flow
+  duration, Flow regime, Timeseries and NetCDF. Preferences ▸ Editor & Dates ▸ **PNG dpi**
+  sets the resolution (default 150).
+- **NetCDF**:
+  - Units and long names come from the file itself, so derived files such as
+    `discharge_mean.nc` show their unit too.
+  - Time axes in "Months since …" and "Years since …" (older CWatM and ISIMIP output)
+    show real dates.
+  - The title comes from the NetCDF file, not from the settings loaded in the main
+    window.
+  - **Log scale on a Compare A−B map** no longer paints the whole basin red.
+
+### 4. Fixes and more
+
+- **Basin from a MaskMap point** (a coordinate MaskMap) works again in the gauge check
+  and Show Basin. Before, it failed with "tuple index out of range".
+- **CWatM AI**: the login works with notebooklm-py 0.8.
+- **Language**: the GUI is now also available in **简体中文 (Simplified Chinese)**.
+- Updated user documentation, with new screenshots and a guide to the Analyse menu.
+
+---
+
+
+## CWatM GUI 1.14 — what is new
+
+*Released 2 November 2026. Previous release: 1.13 (20 October 2026).*
+
+This release opens the GUI up: every skill level and the whole CWatM Academy are
+free and work without a CWatM account.
+
+---
+
+### 1. Everything open without a login
+
+- **Advanced and Expert are free** for everyone, logged in or not. The level button
+  and Preferences ▸ Editor & Dates ▸ Skill of user switch freely between Beginner,
+  Advanced and Expert.
+- The **Cheat** tick (*Cheat - and get the Expert level without buying it*) in
+  Preferences ▸ Account is gone; it is no longer needed.
+- **CWatM Academy** starts and runs **all ten levels** without a login. Logged in, your
+  progress is still kept in your account and every finished level still earns points.
+
+### 2. Animals and the Shop
+
+- The **Trout** and the **Bottle** are **free** for everyone and can be chosen in
+  Preferences ▸ Display ▸ Select animal without logging in.
+- The other animals are still bought in the **Shop** with the points of your CWatM
+  account (a login is needed to buy). The Shop now sells animals only.
+
+### 3. Analysis
+
+- **Nearest city next to a station**: the Analyse windows (Timeseries, NetCDF,
+  Watercycle, Flow Diagram, Chord, Mean fluxes, Full Waterbalance) show the nearest city
+  and its distance right of a station's lon/lat, e.g. *lon: 16.61, lat: 48.91 - 26 km
+  from Břeclav (CZ)*. Offline, from GeoNames' list of cities over 15,000 people (credited
+  in Info ▸ About CWatM). Not shown for a projected (x/y) station.
+
+---
+
 
 ## CWatM GUI 1.13 — what is new
 
