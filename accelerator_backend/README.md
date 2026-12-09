@@ -63,6 +63,11 @@ API call wakes it when it sleeps).
   `TUNNEL_NAME` so the address stays the same). A project admin must enable interactive
   routines first. Not build-tested yet (no Docker daemon where it was written); the same
   file set was run in an isolated folder.
+- **The project folder `ledger` must exist** in the project's Files (create it once, empty, in
+  the Accelerator web UI) *before* the routine is dispatched: Accelerator mounts only an
+  existing folder at `/mnt/wdrv/ledger`. Without it the service writes to the container's own
+  disk and **every point vanishes when the app restarts or sleeps**. The job log says at
+  start whether `ledger` is a mounted project folder (`report_data_folder`).
 - A sleeping app needs about 1-2 minutes to wake; a job ends after 7 days at the latest -
   the GUI's offline queue retries.
 

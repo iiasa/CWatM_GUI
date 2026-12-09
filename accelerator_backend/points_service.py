@@ -627,11 +627,32 @@ def make_server(store, host="0.0.0.0", port=8000, verify=identity.verify, now=_u
     return server
 
 
+def report_data_folder(root):
+    """Say in the job log whether the data folder is the project's (saved by Accelerator
+    when the app stops) or only the container's own disk (gone at the next start). The
+    project folder ``ledger`` must EXIST in the project files: Accelerator mounts only an
+    existing folder at <root>/ledger - without it every point is lost on a restart."""
+    ledger = os.path.join(root, "ledger")
+    try:
+        entries = sorted(os.listdir(root))
+    except OSError as exc:
+        print(f"WARNING data folder {root} cannot be read: {exc}", flush=True)
+        return
+    mounted = os.path.ismount(ledger)
+    print(f"data folder {root}: {entries or 'empty'}; {ledger} is "
+          f"{'a mounted project folder' if mounted else 'NOT a mount'}", flush=True)
+    if not mounted:
+        print("WARNING: if 'ledger' does not exist in the project's Files, create it and "
+              "dispatch again - otherwise the points are NOT saved and vanish when the "
+              "app restarts.", flush=True)
+
+
 def main():
     root = os.environ.get("LEDGER_DIR", "/mnt/wdrv")
     port = int(os.environ.get("PORT", "8000"))
     server = make_server(event_store.EventStore(root), "0.0.0.0", port)
     print(f"CWatM points service on :{port}, data in {root}", flush=True)
+    report_data_folder(root)
     server.serve_forever()
 
 
