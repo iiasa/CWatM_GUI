@@ -136,11 +136,14 @@ def parse_job_log(log_text, project, job_completed):
     """Pure: what the job's log says. ``success`` is ``None`` while unresolved.
     ``job_completed`` (Accelerator's own signal) decides how a missing RESULT marker
     reads: still running, or a failure before any code ran (eviction, out of memory)."""
+    # Accelerator may run the script again (a missing mount file is retried up to 12
+    # times): the LAST output folder and the LAST result are the ones that count.
     out_dir = None
-    m = _OUTPUT_DIR_RE.search(log_text or "")
-    if m:
-        out_dir = wdrv_path_to_project_path(project, m.group(1))
-    m = _RESULT_RE.search(log_text or "")
+    dirs = _OUTPUT_DIR_RE.findall(log_text or "")
+    if dirs:
+        out_dir = wdrv_path_to_project_path(project, dirs[-1])
+    results = list(_RESULT_RE.finditer(log_text or ""))
+    m = results[-1] if results else None
     if not m:
         return {"success": None if not job_completed else False,
                 "last_discharge": None, "error": None, "output_dir": out_dir}
@@ -148,9 +151,9 @@ def parse_job_log(log_text, project, job_completed):
     discharge = None if m.group(2) == "None" else float(m.group(2))
     err = None
     if not success:
-        e = _FILE_ERROR_RE.search(log_text)
-        if e:
-            err = e.group(1).strip()
+        errors = _FILE_ERROR_RE.findall(log_text)
+        if errors:
+            err = errors[-1].strip()
     return {"success": success, "last_discharge": discharge, "error": err,
             "output_dir": out_dir}
 

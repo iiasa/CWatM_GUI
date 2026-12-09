@@ -72,6 +72,13 @@ class TestParseLog:
     def test_completed_without_a_result_is_a_failure(self):
         assert ar.parse_job_log("", "p", True)["success"] is False
 
+    def test_a_retry_that_succeeds_wins_over_the_first_failure(self):
+        log = ("@@CWATM_GUI:OUTPUT_DIR:/mnt/wdrv/output/run-1-1@@\n@@CWATM_GUI:RESULT:False:None@@\n"
+               "[Agent] Refreshing the mount and retrying\n"
+               "@@CWATM_GUI:OUTPUT_DIR:/mnt/wdrv/output/run-2-2@@\n@@CWATM_GUI:RESULT:True:7.0@@")
+        r = ar.parse_job_log(log, "p", True)
+        assert r["success"] is True and r["output_dir"] == "p/output/run-2-2"
+
     def test_markers_inside_timestamped_lines_are_found(self):
         r = ar.parse_job_log("2026-11-02T10:00:00Z @@CWATM_GUI:RESULT:True:1e3@@", "p", True)
         assert r["success"] is True and r["last_discharge"] == 1000.0
