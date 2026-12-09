@@ -1264,3 +1264,62 @@ class TestResendJournalRuns:
         h.fake.sent.clear()
         h.resend_journal_runs()
         assert sum(1 for op, _a, _k in h.fake.sent if op == "award_run") == 0   # still in flight
+
+
+class TestNoPointIsLost:
+    """The GUI remembers every counted setup and sends them again when the service forgot."""
+
+    @pytest.fixture
+    def h(self, host, monkeypatch, tmp_path):
+        monkeypatch.setattr(account_ui.account_config, "is_configured", lambda: True)
+        monkeypatch.setattr(account_ui.run_ledger, "history_dir", lambda: str(tmp_path))
+        monkeypatch.setattr(account_ui.account_runs.run_ledger, "history_dir", lambda: str(tmp_path))
+        host._init_account()
+        return host
+
+    def test_a_confirmed_setup_is_remembered_once(self, h):
+        h._on_account_succeeded("login", STATUS)
+        for uid in ("u1", "u2"):                      # two runs of the same setup
+            h._award_fifo.append((uid, {"settings_hash": "a" * 64, "timesteps": 60},
+                                  "Blabla", (1.0, 2.0)))
+            h._on_award_answer({"status": "awarded" if uid == "u1" else "same_settings"})
+        known = account_ui.account_runs.confirmed_for("Blabla")
+        assert [k["settings_hash"] for k in known] == ["a" * 64]
+        assert known[0]["timesteps"] == 60 and known[0]["gauge"] == [1.0, 2.0]
+
+    def test_other_users_do_not_share_the_memory(self, h):
+        account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
+        assert account_ui.account_runs.confirmed_for("someone else") == []
+
+    def test_a_service_that_forgot_gets_the_setups_again(self, h):
+        for x in ("a", "b", "c"):
+            account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": x * 64,
+                                                               "timesteps": 40})
+        h._on_account_succeeded("login", dict(STATUS, earned_points=1))     # service shows 1 < 3
+        sent = [a for op, a, _k in h.fake.sent if op == "award_run"]
+        assert len(sent) == 3 and all(a[1]["timesteps"] == 40 for a in sent)
+        assert any("sending them again: 3" in n for n in h.notes)
+
+    def test_nothing_is_sent_when_the_service_has_them(self, h):
+        for x in ("a", "b"):
+            account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": x * 64})
+        h._on_account_succeeded("login", dict(STATUS, earned_points=2))
+        assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
+
+    def test_academy_points_are_not_counted_as_runs(self, h):
+        account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
+        status = dict(STATUS, earned_points=6,
+                      profile=dict(STATUS["profile"], academy_completed=[1]))   # 5 + 1 run
+        h._on_account_succeeded("login", status)
+        assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
+
+    def test_healing_happens_once_per_start(self, h):
+        account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
+        h._on_account_succeeded("login", dict(STATUS, earned_points=0))
+        h.fake.sent.clear()
+        h._on_account_succeeded("restore", dict(STATUS, earned_points=0))
+        assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
+
+    def test_waiting_runs_show_on_the_button(self):
+        assert account_button_text("logged_in", STATUS, waiting=2) == "Blabla · 1 pt (+2) · 💧1"
+        assert account_button_text("logged_in", STATUS, waiting=0) == "Blabla · 1 pt · 💧1"

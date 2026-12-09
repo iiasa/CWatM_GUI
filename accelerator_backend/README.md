@@ -72,7 +72,7 @@ API call wakes it when it sleeps).
   - a periodic sync is being considered, not available yet. So points earned since the last
   sleep live only in the running container: a crash, a kill or a re-dispatch of the job before
   it slept loses them. Keeping the app awake forever (possible now, harder later when many
-  jobs run) therefore also means *never* syncing; `IDLE_TIMEOUT_MINUTES` (wkube.py) is the
+  jobs run) therefore also means *never* syncing - which is why the GUI keeps its own durable list of counted setups (`account_points_log.json`) and, after a login, sends them again when the service shows fewer runs (`account_ui._heal_lost_points`; purchases, profile and Academy progress are *not* healed this way). The job is re-dispatched at least every 7 days; `IDLE_TIMEOUT_MINUTES` (wkube.py) is the
   trade-off between wake-up delay and how long data stays unsynced. Accelerator is working on
   the wake-up time.
 - A sleeping app needs about 1-2 minutes to wake; a job ends after 7 days at the latest -

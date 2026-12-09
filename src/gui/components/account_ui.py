@@ -96,12 +96,16 @@ def decay_message(result):
             "Log in at least once a week to keep your droplets.")
 
 
-def account_button_text(state, status):
-    """Label of the menu-bar account button (pure - tested)."""
+def account_button_text(state, status, waiting=0):
+    """Label of the menu-bar account button (pure - tested). ``waiting`` = runs finished
+    but not yet counted by the service (it may be waking up): shown as ``+n``, so nobody
+    has to wait to see that a run is not lost."""
     if state == "logged_in" and status:
         name = (status.get("profile") or {}).get("username") or "Account"
         # the points earned (ranks, badges) and the droplets to spend
-        return f"{name} · {account_shop.earned(status)} pt · 💧{account_shop.balance(status)}"
+        more = f" (+{waiting})" if waiting else ""
+        return (f"{name} · {account_shop.earned(status)} pt{more} · "
+                f"💧{account_shop.balance(status)}")
     if state == "restoring":
         return "Logging in…"
     if state == "offline":
@@ -851,6 +855,7 @@ class AccountMixin:
         # the gauge is NOT sent - it waits here for the "awarded" answer
         self._award_fifo.append((uid, meta, user, gauge))
         self.account_worker().submit("award_run", uid, meta)
+        self._refresh_waiting()
 
     def _send_pending_awards(self):
         """After a login: send the runs this user finished while offline."""
@@ -860,6 +865,50 @@ class AccountMixin:
             if item["uid"] not in queued:
                 self._submit_award(item["uid"], item.get("meta") or {}, user,
                                    item.get("gauge"))
+
+    def _refresh_waiting(self):
+        """The ``+n`` on the account button follows the runs waiting to be counted."""
+        btn = getattr(self, "_account_button", None)
+        if btn is None or self._account_state != "logged_in":
+            return
+        try:
+            btn.setText(account_button_text(self._account_state, self._account_status,
+                                            self._waiting_runs()))
+        except RuntimeError:
+            log.debug("account button already gone", exc_info=True)
+
+    def _waiting_runs(self):
+        """Runs finished but not yet counted by the service (queued or in flight)."""
+        user = self._account_username()
+        if not user:
+            return 0
+        queued = {i["uid"] for i in account_runs.pending_for(user)}
+        queued |= {item[0] for item in self._award_fifo}
+        return len(queued)
+
+    def _heal_lost_points(self, status):
+        """After a login: if the points service shows FEWER counted runs than this
+        computer remembers (it was restarted before it saved), send the remembered
+        setups again - the service counts each once. Once per start, and only when the
+        service really answered with its points."""
+        user = self._account_username()
+        if not user or "earned_points" not in (status or {}) \
+                or getattr(self, "_healed_for", None) == user:
+            return
+        self._healed_for = user
+        academy = len((status.get("profile") or {}).get("academy_completed") or [])
+        server_runs = max(0, int(status.get("earned_points") or 0) - 5 * academy)
+        known = account_runs.confirmed_for(user)
+        if len(known) <= server_runs:
+            return
+        for item in known[-account_runs.MAX_PENDING:]:
+            meta = {"settings_hash": item["settings_hash"]}
+            if item.get("timesteps"):
+                meta["timesteps"] = item["timesteps"]
+            account_runs.add_pending("restore-" + item["settings_hash"][:32], meta, user,
+                                     item.get("gauge"))
+        self._account_note(f"CWatM account: the service shows fewer counted runs than this "
+                           f"computer remembers - sending them again: {len(known)}.")
 
     def _schedule_award_retry(self):
         """Try the kept runs again in a while (a waking service needs no new login)."""
@@ -904,12 +953,16 @@ class AccountMixin:
                     f"CWatM account: this run could not be counted ({reason}).")
             if kept:
                 self._schedule_award_retry()
+            self._refresh_waiting()
             return
         status = (result or {}).get("status")
+        if status in ("awarded", "same_settings"):
+            account_runs.record_confirmed(user, meta, gauge)   # the durable memory
         if status in _AWARD_FINAL:
             self._award_noted.discard(uid)
             self._award_retry_left = _AWARD_RETRY_MAX     # the service answers again
             account_runs.remove_pending(uid)
+            self._refresh_waiting()
             # The server answers again: send what an earlier outage left queued
             # (requests already in flight are skipped, so nothing goes twice).
             if self._account_state == "logged_in":
@@ -970,7 +1023,8 @@ class AccountMixin:
         if btn is None:
             return
         try:
-            btn.setText(account_button_text(self._account_state, self._account_status))
+            btn.setText(account_button_text(self._account_state, self._account_status,
+                                             self._waiting_runs()))
             btn.setToolTip(account_button_tooltip(self._account_state,
                                                   self._account_status))
             # QMenuBar sizes its corner widget only when it is set or shown/hidden
@@ -1008,6 +1062,7 @@ class AccountMixin:
                                        "please log in again to agree to it.")
                     self.account_worker().submit("logout")
                     return
+                self._heal_lost_points(result)
                 self._send_pending_awards()
                 self._claim_pending_reward()
                 # a login = CWatM GUI is used: record the point decay due, restart the

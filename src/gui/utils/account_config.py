@@ -11,7 +11,7 @@ from src.gui.utils import accelerator_config
 # (documentation/CWatM_GUI_Privacy.md; Part B is the account).
 # Keep it equal to the "Version ..." line of that file (tests/test_account_privacy.py
 # checks), and change both whenever the notice changes in a way that matters.
-PRIVACY_VERSION = "2026-11-30-draft7"
+PRIVACY_VERSION = "2026-12-09-draft8"
 PRIVACY_DOC = "CWatM_GUI_Privacy.md"
 
 

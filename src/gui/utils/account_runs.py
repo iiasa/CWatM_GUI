@@ -75,6 +75,60 @@ def location_of(entry):
     return (lon, lat)
 
 
+# ---- the durable list of counted setups ---------------------------------------------------
+# The points service keeps its data in a container that Accelerator saves only when the app
+# sleeps, so a restart can lose points. This list is the GUI's own memory of every setup the
+# service confirmed for a user (the one-way fingerprint, the timesteps, the gauge - what was
+# sent anyway), kept for good in the Run History folder: after a login, if the service shows
+# fewer counted runs than this list, the list is sent again (account_ui._heal_lost_points).
+_CONFIRMED_NAME = "account_points_log.json"
+_CONFIRMED_MAX = 5000
+
+
+def confirmed_path():
+    return os.path.join(run_ledger.history_dir(), _CONFIRMED_NAME)
+
+
+def load_confirmed():
+    try:
+        with open(confirmed_path(), encoding="utf-8") as f:
+            data = json.load(f)
+        return [i for i in data if isinstance(i, dict) and i.get("settings_hash")] \
+            if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def record_confirmed(username, meta, gauge=None):
+    """Remember that the service counted this setup for ``username`` (once per setup)."""
+    key, h = user_key(username), (meta or {}).get("settings_hash")
+    if not key or not h:
+        return
+    items = load_confirmed()
+    if any(i.get("user") == key and i.get("settings_hash") == h for i in items):
+        return
+    item = {"user": key, "settings_hash": h, "ts": time.time()}
+    if (meta or {}).get("timesteps"):
+        item["timesteps"] = int(meta["timesteps"])
+    if gauge:
+        item["gauge"] = list(gauge)
+    items.append(item)
+    items = items[-_CONFIRMED_MAX:]
+    try:
+        os.makedirs(run_ledger.history_dir(), exist_ok=True)
+        tmp = confirmed_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(items, f)
+        os.replace(tmp, confirmed_path())
+    except OSError:
+        log.warning("could not write the counted-runs list", exc_info=True)
+
+
+def confirmed_for(username):
+    key = user_key(username)
+    return [i for i in load_confirmed() if i.get("user") == key]
+
+
 def user_key(username):
     return (username or "").strip().lower()
 

@@ -1,6 +1,6 @@
 # CWatM GUI - privacy policy
 
-**Version 2026-11-30 (DRAFT 7)** - covers the whole application (Part A) and the optional
+**Version 2026-12-09 (DRAFT 8)** - covers the whole application (Part A) and the optional
 CWatM account (Part B)
 
 > **Draft - not yet approved.** This policy describes what the CWatM GUI and the CWatM points
@@ -38,6 +38,7 @@ IIASA]*.
 | Window sizes and positions, Preferences, recent files, the tabs of the last session | the Windows registry (`HKEY_CURRENT_USER\Software\IIASA\CWatM_GUI`) | so the GUI looks as you left it |
 | A diagnostic log (`gui.log`, rotating, a few MB at most): swallowed errors and Qt messages - it can contain **file paths** of the files you opened | `%LOCALAPPDATA%\CWatM_GUI\` | to find out why "nothing happened". It is never sent anywhere; delete it any time |
 | The Journal of Runs (`run_ledger.json`) and a copy of the settings of every recorded run (`snapshots/`) | the Run History folder (Preferences ▸ Run History; default `%LOCALAPPDATA%\CWatM_GUI\`), kept for the number of days you set (default 60; 0 = forever) | the Journal of Runs window, Compare settings, re-run |
+| A list of the model setups your CWatM account has counted (`account_points_log.json`): per setup the one-way settings fingerprint, the number of timesteps, the first gauge's coordinate and the time - what was sent to the points service anyway; **no paths, titles or settings** | the Run History folder, kept until you delete the file | so that points lost on the server (for example after a restart) can be sent again automatically |
 | The output-box log of a run (`cwatm_out.txt`) | your PathOut folder, **only if** *Write output box* is ticked | your own record of the run |
 | The Accelerator login token, if you log in to the CWatM account and *Stay logged in* is on | the Windows Credential Manager (on Linux the desktop keyring) | to keep you logged in |
 | The CWatM AI Google session, if you use CWatM AI | `%USERPROFILE%\.notebooklm\` (a file that **acts like a password for your Google account** - delete it to end the session) | to ask NotebookLM with your own account |
@@ -185,6 +186,10 @@ further reports. Your own location is **not** stored or shown anywhere.
   (`account_pending.json` in the Run History folder): a random run number (only on your
   computer, to keep the list in order), the number of timesteps and the settings
   fingerprint. Removed when sent, at the latest after 30 days.
+- Your own computer keeps a list of the setups the service counted for you
+  (`account_points_log.json`, see the table above). It never leaves your computer by itself;
+  after a login, if the service shows fewer counted runs than the list, the fingerprints and
+  timesteps in it are sent again - the same data as when each run was first counted.
 
 ## Legal basis
 
