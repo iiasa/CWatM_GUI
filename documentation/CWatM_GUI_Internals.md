@@ -1750,10 +1750,13 @@ Tauri client (`tauri-app/src/lib/accelerator/jobs.ts`, `jobStatus.ts`, `outputs.
   changes. Header `x-authorization` = the user's own access token (`accelerator_auth`), no
   `Bearer`. **That branch carries the CWatM version it was built from** - update it when the
   model in the GUI changes, or the remote run uses the older one.
-- **The job** (`job_script`, run as `python -c "…"`): reads the settings file from the mounted
+- **The job** (`job_script`, run as `python -c "…"`): takes the settings text - sent compressed inside
+  the command (`content=`, the default when a file is loaded in the GUI) or read from the mounted
   project (`/mnt/wdrv/<path>`), points `PathOut` at `/mnt/wdrv/output/run-<pid>-<time>` (the only
   place Accelerator uploads results from, per job), writes the patched copy there and runs
   `cwatm_model.py` on it. A failure before the model starts still prints the RESULT marker.
+- **Retries**: Accelerator reruns the script when a `/mnt/wdrv` file is missing (up to 12 times, "Refreshing
+  the mount"), so `parse_job_log` takes the **last** `RESULT` / `OUTPUT_DIR` marker.
 - **Status**: `GET …/jobs/<id>/logs/` (manifest, paged by `before`), source `wkube` carries the
   stdout; chunks are presigned URLs (no Accelerator header). `parse_job_log` reads the
   `OUTPUT_DIR` and `RESULT` markers; `job_completed` (Accelerator's own flag) tells "still running"

@@ -13,7 +13,7 @@ import time
 
 from PySide6.QtCore import QThread, Qt, Signal
 from PySide6.QtWidgets import (
-    QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QCheckBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QVBoxLayout, QApplication,
 )
 
@@ -36,10 +36,11 @@ class AcceleratorRunWorker(QThread):
     failed = Signal(str)                # readable reason
     finished_run = Signal(object, str)  # final parsed state, log text
 
-    def __init__(self, project, settings_path, name, timeout, parent=None):
+    def __init__(self, project, settings_path, name, timeout, content=None, parent=None):
         super().__init__(parent)
         self._project, self._settings, self._name = project, settings_path, name
         self._timeout = timeout
+        self._content = content
         self._stop = False
 
     def stop(self):
@@ -48,7 +49,7 @@ class AcceleratorRunWorker(QThread):
     def run(self):
         try:
             job_id = accelerator_run.dispatch(self._project, self._name, self._settings,
-                                              self._timeout)
+                                              self._timeout, content=self._content)
         except accelerator_run.AcceleratorRunError as exc:
             self.failed.emit(str(exc))
             return
@@ -112,6 +113,14 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         grid.addWidget(QLabel("Accelerator project:"), 0, 0)
         self.project_edit = QLineEdit(project)
         grid.addWidget(self.project_edit, 0, 1)
+        self.use_editor = QCheckBox("Use the settings open in the GUI (nothing to upload)")
+        self.use_editor.setToolTip(
+            "Sends the settings text of the active tab together with the job, so the file "
+            "need not lie in the project. Its paths must point to data inside the project "
+            "(/mnt/wdrv/...).")
+        self.use_editor.setChecked(bool(self._editor_text()))
+        self.use_editor.toggled.connect(self._sync_source)
+        grid.addWidget(self.use_editor, 2, 1)
         grid.addWidget(QLabel("Settings file in the project:"), 1, 0)
         self.settings_edit = QLineEdit(path)
         self.settings_edit.setPlaceholderText("for example inhale/settings_CWatM_Danube_30min.ini")
@@ -122,6 +131,7 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         grid.addWidget(self.settings_edit, 1, 1)
         grid.setColumnStretch(1, 1)
         lay.addLayout(grid)
+        self._sync_source()
         row = QHBoxLayout()
         self.run_btn = QPushButton("Run on Accelerator")
         self.run_btn.clicked.connect(self._toggle)
@@ -148,6 +158,16 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         out.addWidget(self.copy_btn)
         lay.addLayout(out)
 
+    def _editor_text(self):
+        """The settings text of the main window's active tab ("" when none is loaded)."""
+        try:
+            return self._main.text_area.toPlainText() or ""
+        except AttributeError:
+            return ""
+
+    def _sync_source(self):
+        self.settings_edit.setEnabled(not self.use_editor.isChecked() and self._worker is None)
+
     # ------------------------------------------------------------------ run
     def _toggle(self):
         if self._worker is not None:
@@ -158,7 +178,14 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def _start(self):
         project = self.project_edit.text().strip()
         path = self.settings_edit.text().strip()
-        if not project or not accelerator_run.project_relative_path(project, path):
+        content = None
+        if self.use_editor.isChecked():
+            content = self._editor_text()
+            if not content.strip():
+                self._set_status("No settings are open in the GUI.", error=True)
+                return
+        if not project or (content is None
+                           and not accelerator_run.project_relative_path(project, path)):
             self._set_status("Enter the project and the settings file's path in it.", error=True)
             return
         if not accelerator_auth.is_logged_in():
@@ -173,9 +200,12 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.copy_btn.setVisible(False)
         self._output_dir = ""
         self._started = time.time()
-        name = "CWatM run " + accelerator_run.project_relative_path(project, path).rsplit("/", 1)[-1]
+        shown = (self._title() if content is not None
+                 else accelerator_run.project_relative_path(project, path).rsplit("/", 1)[-1])
+        name = "CWatM run " + shown
         self._worker = AcceleratorRunWorker(project, path, name,
-                                            accelerator_run.DEFAULT_TIMEOUT_SECONDS, self)
+                                            accelerator_run.DEFAULT_TIMEOUT_SECONDS,
+                                            content, self)
         self._worker.dispatched.connect(self._on_dispatched)
         self._worker.update.connect(self._on_update)
         self._worker.finished_run.connect(self._on_done)
@@ -184,8 +214,17 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.run_btn.setText("Stop watching")
         self.project_edit.setEnabled(False)
         self.settings_edit.setEnabled(False)
+        self.use_editor.setEnabled(False)
         self._set_status("Starting the job on Accelerator…")
         self._worker.start()
+
+    def _title(self):
+        try:
+            import os
+            return os.path.basename(self._main.file_manager.get_current_file_path() or "") \
+                or "settings"
+        except AttributeError:
+            return "settings"
 
     def _stop_watching(self):
         if self._worker is not None:
@@ -197,7 +236,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self._worker = None
         self.run_btn.setText("Run on Accelerator")
         self.project_edit.setEnabled(True)
-        self.settings_edit.setEnabled(True)
+        self.use_editor.setEnabled(True)
+        self._sync_source()
 
     def _on_dispatched(self, job_id):
         self._set_status(f"Job {job_id} started on Accelerator - building and running, "

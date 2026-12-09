@@ -14,8 +14,10 @@ about the GUI user is sent in the job. ``requests`` is imported lazily (fast-sta
 rule).
 """
 
+import base64
 import json
 import re
+import zlib
 
 from src.gui.utils import accelerator_auth, accelerator_config
 
@@ -74,17 +76,27 @@ def shell_double_quote(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def job_script(project, settings_path):
-    """The Python the job runs: read the settings file from the mounted project,
-    point PathOut at a job-unique folder, run ``cwatm_model.py`` on the patched copy.
-    A failure before the model starts is reported through the same RESULT marker, so
-    the GUI never waits for ever on a job that already died."""
-    absolute = "/mnt/wdrv/" + project_relative_path(project, settings_path)
+def job_script(project, settings_path="", content=None):
+    """The Python the job runs: take the settings (the file from the mounted project, or
+    ``content`` sent with the job), point PathOut at a job-unique folder, run
+    ``cwatm_model.py`` on the patched copy. A failure before the model starts still
+    prints the RESULT marker, so the GUI never waits for ever on a job that already died.
+
+    ``content`` (the settings text open in the GUI) travels compressed inside the
+    command - nothing has to be uploaded to the project first."""
+    if content is not None:
+        packed = base64.b64encode(zlib.compress(content.encode("utf-8"), 9)).decode("ascii")
+        source = ["    import zlib, base64",
+                  f"    content = zlib.decompress(base64.b64decode({json.dumps(packed)})).decode('utf-8')",
+                  "    orig_path = 'the settings sent by the GUI'"]
+    else:
+        absolute = "/mnt/wdrv/" + project_relative_path(project, settings_path)
+        source = [f"    orig_path = {json.dumps(absolute)}",
+                  "    content = open(orig_path).read()"]
     return "\n".join([
         "import os, sys, re, runpy, time, traceback",
         "try:",
-        f"    orig_path = {json.dumps(absolute)}",
-        "    content = open(orig_path).read()",
+        *source,
         '    output_dir = f"/mnt/wdrv/output/run-{os.getpid()}-{int(time.time())}"',
         '    print(f"@@CWATM_GUI:OUTPUT_DIR:{output_dir}@@")',
         "    os.makedirs(output_dir, exist_ok=True)",
@@ -103,13 +115,13 @@ def job_script(project, settings_path):
     ])
 
 
-def build_command(project, settings_path):
-    return "python -c " + shell_double_quote(job_script(project, settings_path))
+def build_command(project, settings_path="", content=None):
+    return "python -c " + shell_double_quote(job_script(project, settings_path, content))
 
 
 def build_dispatch_payload(project, name, settings_path, timeout=DEFAULT_TIMEOUT_SECONDS,
                            cores=DEFAULT_CORES, ram=DEFAULT_RAM_GB,
-                           storage=DEFAULT_STORAGE_GB):
+                           storage=DEFAULT_STORAGE_GB, content=None):
     """The WKube dispatch body (the shape accli's JobDispatchModel produces)."""
     return {
         "is_holder_job": False,
@@ -118,7 +130,7 @@ def build_dispatch_payload(project, name, settings_path, timeout=DEFAULT_TIMEOUT
         "execute_cluster": "WKUBE",
         "job_location": "acc_native_jobs.dispatch_wkube_task",
         "job_args": [],
-        "job_kwargs": dict(IMAGE_SOURCE, command=build_command(project, settings_path)),
+        "job_kwargs": dict(IMAGE_SOURCE, command=build_command(project, settings_path, content)),
         "required_cores": cores,
         "required_ram": ram,
         "required_storage_local": storage,
@@ -202,12 +214,14 @@ def _request(method, url, **kwargs):
     return res
 
 
-def dispatch(project, name, settings_path, timeout=DEFAULT_TIMEOUT_SECONDS):
-    """Start the job; returns its Accelerator job id."""
-    if not project_relative_path(project, settings_path):
+def dispatch(project, name, settings_path, timeout=DEFAULT_TIMEOUT_SECONDS, content=None):
+    """Start the job; returns its Accelerator job id. ``content`` = the settings text to
+    run instead of a file of the project."""
+    if content is None and not project_relative_path(project, settings_path):
         raise AcceleratorRunError("Enter the settings file's path inside the project.")
     res = _request("POST", f"{accelerator_config.ATERM_BASE}/{project}/jobs/dispatch/",
-                   json=build_dispatch_payload(project, name, settings_path, timeout))
+                   json=build_dispatch_payload(project, name, settings_path, timeout,
+                                               content=content))
     try:
         return str(res.json()["job_id"])
     except (ValueError, KeyError, TypeError) as exc:

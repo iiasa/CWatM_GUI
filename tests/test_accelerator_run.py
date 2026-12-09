@@ -38,6 +38,49 @@ class TestJobScript:
         assert ar.shell_double_quote('a\\b"c\nd') == '"a\\\\b\\"c\nd"'
 
 
+class TestContentMode:
+    """The settings text travels with the job (nothing to upload)."""
+
+    def test_the_script_is_valid_python(self):
+        compile(ar.job_script("p", "", "PathOut = x\n"), "<job>", "exec")
+
+    def test_the_content_is_in_the_command_compressed(self):
+        text = "[FILE_PATHS]\nPathOut = a\n" + "# padding\n" * 2000
+        assert len(ar.build_command("p", "", text)) < len(text)
+
+    def test_it_runs_end_to_end_with_a_stub_model(self, tmp_path):
+        import subprocess, sys
+        (tmp_path / "cwatm_model.py").write_text(
+            "import sys\nprint('MODEL', open(sys.argv[1]).read())\n")
+        script = ar.job_script("p", "", "[X]\nPathOut = old\nKeep = 1\n")
+        script = script.replace("/mnt/wdrv/output", str(tmp_path / "out"))
+        res = subprocess.run([sys.executable, "-c", script], cwd=tmp_path,
+                             capture_output=True, text=True)
+        assert "@@CWATM_GUI:OUTPUT_DIR:" in res.stdout
+        assert f"PathOut = {tmp_path / 'out'}" in res.stdout and "Keep = 1" in res.stdout
+        assert "PathOut = old" not in res.stdout
+
+    def test_a_file_without_pathout_reports_the_failure_marker(self, tmp_path):
+        import subprocess, sys
+        (tmp_path / "cwatm_model.py").write_text("print('never')\n")
+        script = ar.job_script("p", "", "[X]\nNoPath = 1\n").replace(
+            "/mnt/wdrv/output", str(tmp_path / "out"))
+        res = subprocess.run([sys.executable, "-c", script], cwd=tmp_path,
+                             capture_output=True, text=True)
+        assert "@@CWATM_GUI:RESULT:False:None@@" in res.stdout
+
+    def test_dispatch_needs_no_path_with_content(self, monkeypatch):
+        calls = {}
+
+        class R:
+            ok = True
+            status_code = 200
+            def json(self): return {"job_id": 7}
+        monkeypatch.setattr(ar, "_request", lambda m, u, **k: calls.update(k) or R())
+        assert ar.dispatch("p", "n", "", content="PathOut = x\n") == "7"
+        assert "json" in calls
+
+
 class TestPayload:
     def test_shape(self):
         p = ar.build_dispatch_payload("p", "n", "inhale/s.ini", timeout=100)
@@ -163,3 +206,18 @@ class TestWindow:
         w._start()
         self._wait(app, w)
         assert "Not allowed" in w.status.text()
+
+    def test_the_settings_open_in_the_gui_are_sent_with_the_job(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_auth
+        monkeypatch.setattr(accelerator_auth, "is_logged_in", lambda: True)
+        got = {}
+        monkeypatch.setattr(ar, "dispatch", lambda *a, **k: got.update(k) or "1")
+        monkeypatch.setattr(ar, "POLL_INTERVAL_SECONDS", 0)
+        monkeypatch.setattr(ar, "fetch_job_log", lambda *a: (
+            {"success": True, "output_dir": None, "last_discharge": None, "error": None}, "", True))
+        w._editor_text = lambda: "[X]\nPathOut = a\n"
+        w.use_editor.setChecked(True)
+        w._start()
+        self._wait(app, w)
+        assert got["content"] == "[X]\nPathOut = a\n"

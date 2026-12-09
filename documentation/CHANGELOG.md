@@ -9,8 +9,8 @@ Release notes, newest first. The version itself lives in `src/gui/__init__.py`
 The CWatM account now runs on your **IIASA Accelerator** login. Everything earned in the
 earlier test accounts is gone: this is a clean start.
 
-- **Run CWatM on Accelerator** (RUN CWATM menu): runs CWatM on IIASA's Accelerator, on a settings
-  file that is already in an Accelerator project - the data are not copied. Log in with the
+- **Run CWatM on Accelerator** (RUN CWATM menu): runs CWatM on IIASA's Accelerator, on the settings
+  open in the GUI (or a settings file in an Accelerator project) - nothing is uploaded or copied. Log in with the
   account button, enter the project and the settings file's path in it, press *Run on
   Accelerator*; the window shows the job's log and, at the end, the project folder with the
   results. *Stop watching* does not stop the job itself.
