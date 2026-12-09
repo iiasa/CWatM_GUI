@@ -36,6 +36,11 @@ from src.gui.utils.gui_log import get_logger
 log = get_logger("account_ui")
 
 _RESTORE_DELAY_MS = 2500
+# A run that could not be sent (service asleep / waking, no network) is tried again by
+# itself: every _AWARD_RETRY_MS, at most _AWARD_RETRY_MAX times (~9 min), so a waking
+# service never needs a new login from the user.
+_AWARD_RETRY_MS = 45000
+_AWARD_RETRY_MAX = 12
 
 # Worker operations whose result is the full status dict of the logged-in user.
 _STATUS_OPS = {"restore", "login", "get_status", "update_profile", "buy",
@@ -184,6 +189,8 @@ class AccountMixin:
         # answers strictly in order, and only this mixin submits award_run, so the
         # oldest entry is always the one an answer belongs to.
         self._award_fifo = []
+        self._award_noted = set()        # runs whose "could not be counted" was said already
+        self._award_retry_left = _AWARD_RETRY_MAX
         if not account_config.is_configured():
             self._update_account_button()
             self._account_button.setVisible(False)
@@ -320,6 +327,9 @@ class AccountMixin:
 
     def _stop_account_worker(self):
         run_ledger.remove_listener(self._on_run_recorded)
+        retry = getattr(self, "_award_retry_timer", None)
+        if retry is not None:
+            retry.stop()
         academy_progress.set_remote(None)
         worker = getattr(self, "_account_worker_obj", None)
         if worker is None:
@@ -826,6 +836,29 @@ class AccountMixin:
                 self._submit_award(item["uid"], item.get("meta") or {}, user,
                                    item.get("gauge"))
 
+    def _schedule_award_retry(self):
+        """Try the kept runs again in a while (a waking service needs no new login)."""
+        left = getattr(self, "_award_retry_left", _AWARD_RETRY_MAX)
+        timer = getattr(self, "_award_retry_timer", None)
+        if timer is None:
+            timer = QTimer()
+            timer.setSingleShot(True)
+            timer.timeout.connect(self._retry_awards)
+            self._award_retry_timer = timer
+        if left > 0 and not timer.isActive():
+            timer.start(_AWARD_RETRY_MS)
+
+    def _retry_awards(self):
+        user = self._account_username()
+        if not user or not account_runs.pending_for(user):
+            return
+        self._award_retry_left = getattr(self, "_award_retry_left", _AWARD_RETRY_MAX) - 1
+        if self._account_state == "logged_in":
+            self._send_pending_awards()
+        elif self._account_state == "offline":
+            self.account_worker().submit("restore")      # the login is re-checked first
+        self._schedule_award_retry()
+
     def _on_award_answer(self, result, code=None, message=""):
         """An award_run answer (result) or failure (code) for the oldest request."""
         if not self._award_fifo:
@@ -837,14 +870,20 @@ class AccountMixin:
             if kept:
                 account_runs.add_pending(uid, meta, user, gauge)
             log.info("run not counted: %s %s", code, message)
-            reason = i18n.tr(message) if message else code
-            self._account_note(
-                f"CWatM account: this run could not be counted yet ({reason}) - it is kept "
-                f"and sent at the next login." if kept else
-                f"CWatM account: this run could not be counted ({reason}).")
+            if uid not in self._award_noted:          # said once, not at every retry
+                self._award_noted.add(uid)
+                reason = i18n.tr(message) if message else code
+                self._account_note(
+                    f"CWatM account: this run could not be counted yet ({reason}) - it is "
+                    f"kept and sent at the next login." if kept else
+                    f"CWatM account: this run could not be counted ({reason}).")
+            if kept:
+                self._schedule_award_retry()
             return
         status = (result or {}).get("status")
         if status in _AWARD_FINAL:
+            self._award_noted.discard(uid)
+            self._award_retry_left = _AWARD_RETRY_MAX     # the service answers again
             account_runs.remove_pending(uid)
             # The server answers again: send what an earlier outage left queued
             # (requests already in flight are skipped, so nothing goes twice).

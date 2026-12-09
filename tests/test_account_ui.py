@@ -1189,3 +1189,38 @@ class TestSilentRunsSpeak:
         h._on_account_succeeded("login", STATUS)
         h._on_run_recorded({"success": True, "kind": "run", "uid": "x", "settings_hash": ""})
         assert any("settings could not be read" in n for n in h.notes)
+
+
+class TestAwardRetry:
+    """A run kept for later is tried again by itself - no new login needed."""
+
+    @pytest.fixture
+    def h(self, host, monkeypatch):
+        monkeypatch.setattr(account_ui.account_config, "is_configured", lambda: True)
+        host._init_account()
+        return host
+
+    def test_failure_is_said_once_and_a_retry_is_scheduled(self, h):
+        h._on_account_succeeded("login", STATUS)
+        for _ in range(3):
+            h._award_fifo.append(("u1", {"timesteps": 60}, "Blabla", None))
+            h._on_award_answer(None, "offline", "waking")
+        assert sum("could not be counted yet" in n for n in h.notes) == 1
+        assert h._award_retry_timer.isActive()
+
+    def test_retry_resends_the_kept_run(self, h):
+        h._on_account_succeeded("login", STATUS)
+        h._award_fifo.append(("u1", {"timesteps": 60}, "Blabla", None))
+        h._on_award_answer(None, "offline", "waking")
+        h.fake.sent.clear()
+        h._retry_awards()
+        assert any(op == "award_run" for op, _a, _k in h.fake.sent)
+
+    def test_the_retries_stop_after_the_limit(self, h):
+        h._on_account_succeeded("login", STATUS)
+        h._award_fifo.append(("u1", {"timesteps": 60}, "Blabla", None))
+        h._on_award_answer(None, "offline", "waking")
+        h._award_retry_timer.stop()
+        h._award_retry_left = 0
+        h._schedule_award_retry()
+        assert not h._award_retry_timer.isActive()
