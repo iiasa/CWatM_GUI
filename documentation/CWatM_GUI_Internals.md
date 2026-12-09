@@ -1764,7 +1764,10 @@ Tauri client (`tauri-app/src/lib/accelerator/jobs.ts`, `jobStatus.ts`, `outputs.
 - **Progress circle**: the model's own `@@CWATM_GUI:PROGRESS:<pct>@@` markers (polled every 8 s) drive the
   main window's % circle and its elapsed/remaining lines (`_show_progress`) - unless a local run owns the
   circle (`_run_start_time` set).
+- **Results**: *Download and open the results* lists the output folder (`node-items/<base64 path>/`, no
+  trailing slash), downloads each file through its presigned URL (`get-file-download-url/`) into a local folder
+  of the user's choice (`AcceleratorDownloadWorker`) and opens it in the **Output Explorer**.
 - **Limits**: no cancel call (Stop = stop watching); not in the Journal, no points; the project
   and path are kept for the session only (nothing new is stored); results stay in the project
-  (`<project>/output/run-…`), downloading them is done in Accelerator or with `accli copy`.
+  (`<project>/output/run-…`) until downloaded.
 

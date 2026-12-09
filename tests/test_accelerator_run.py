@@ -268,3 +268,49 @@ class TestWindow:
         w._started = time.time()
         w._on_update({"progress": 50.0, "output_dir": None}, "log")
         assert clock.value == 7
+
+
+class TestResults:
+    def test_local_path_keeps_the_subfolders_below_the_run_folder(self):
+        import os
+        assert ar.local_path("D", "p/output/run-1", "p/output/run-1/a/b.nc") == \
+            os.path.join("D", "a", "b.nc")
+        assert ar.local_path("D", "p/output/run-1", "p/output/run-1/discharge.nc") == \
+            os.path.join("D", "discharge.nc")
+
+    def test_every_file_below_a_folder_is_listed_recursively(self, monkeypatch):
+        tree = {"p/out": (["p/out/sub"], [("p/out/a.nc", 5)]),
+                "p/out/sub": ([], [("p/out/sub/b.csv", 7)])}
+        monkeypatch.setattr(ar, "list_folder", lambda project, path: tree[path])
+        assert sorted(ar.list_all_files("p", "p/out/")) == [("p/out/a.nc", 5), ("p/out/sub/b.csv", 7)]
+
+    def test_the_folder_listing_asks_for_a_path_without_a_trailing_slash(self, monkeypatch):
+        import base64
+        seen = {}
+
+        class R:
+            def json(self): return {"nodes": [{"absolute_node_name": "p/o/x"}],
+                                    "objects": [{"filename": "p/o/f.nc", "file_size": 3}]}
+        monkeypatch.setattr(ar, "_request", lambda m, u, **k: seen.update(url=u) or R())
+        folders, files = ar.list_folder("p", "p/o")
+        assert folders == ["p/o/x"] and files == [("p/o/f.nc", 3)]
+        assert base64.b64encode(b"p/o").decode() in seen["url"]
+
+    def test_the_download_worker_saves_every_file(self, tmp_path, monkeypatch):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from src.gui.widgets import accelerator_run_window as w
+        app = QApplication.instance() or QApplication([])
+        monkeypatch.setattr(ar, "list_all_files",
+                            lambda p, f: [("p/out/a.nc", 1), ("p/out/s/b.csv", 1)])
+        saved = []
+        monkeypatch.setattr(ar, "download_file", lambda p, path, dest, stop: saved.append(dest))
+        got = {}
+        worker = w.AcceleratorDownloadWorker("p", "p/out", str(tmp_path))
+        worker.done.connect(lambda folder, n: got.update(folder=folder, n=n))
+        worker.start()
+        worker.wait(5000)
+        app.processEvents()
+        assert got == {"folder": str(tmp_path), "n": 2}
+        assert [os.path.relpath(s, tmp_path) for s in saved] == ["a.nc", os.path.join("s", "b.csv")]

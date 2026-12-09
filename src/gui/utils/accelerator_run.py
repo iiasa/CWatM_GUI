@@ -16,6 +16,7 @@ rule).
 
 import base64
 import json
+import os
 import re
 import zlib
 
@@ -284,3 +285,67 @@ def max_polls(timeout=DEFAULT_TIMEOUT_SECONDS, interval=POLL_INTERVAL_SECONDS):
     """How many polls before giving up (the job's timeout plus the build/queue grace)."""
     return int((timeout + POLL_GRACE_SECONDS) / interval) + 1
 
+
+
+# ---------------------------------------------------------------- the results
+def list_folder(project, path):
+    """One level of a project folder: ``(folders, files)`` as full project paths.
+    ``path`` has no trailing slash (a trailing slash lists nothing)."""
+    encoded = base64.b64encode(path.encode("utf-8")).decode("ascii")
+    data = _request("GET", f"{accelerator_config.ATERM_BASE}/{project}/node-items/{encoded}/").json()
+    folders = [n["absolute_node_name"] for n in data.get("nodes", [])]
+    files = [(o["filename"], o.get("file_size") or 0) for o in data.get("objects", [])]
+    return folders, files
+
+
+def list_all_files(project, folder):
+    """Every file below ``folder`` (recursive): ``[(project_path, size)]``."""
+    out, todo = [], [folder.rstrip("/")]
+    while todo:
+        folders, files = list_folder(project, todo.pop())
+        out.extend(files)
+        todo.extend(folders)
+    return out
+
+
+def download_url(project, path):
+    """A presigned, time-limited URL for one file (no Accelerator header on the GET)."""
+    res = _request("GET", f"{accelerator_config.ATERM_BASE}/{project}/get-file-download-url/",
+                   params={"filename": path}).json()
+    return res if isinstance(res, str) else res.get("url")
+
+
+def local_path(folder, root, path):
+    """Where ``path`` (a project path below ``root``) is saved below the local ``folder``."""
+    rel = path[len(root):].lstrip("/") if path.startswith(root) else os.path.basename(path)
+    return os.path.join(folder, *rel.split("/"))
+
+
+def download_file(project, path, destination, should_stop=lambda: False):
+    """Save one project file; returns the number of bytes. The folder is created."""
+    import requests
+
+    url = download_url(project, path)
+    if not url:
+        raise AcceleratorRunError("Accelerator gave no download address.")
+    os.makedirs(os.path.dirname(destination), exist_ok=True)
+    part = destination + ".part"
+    total = 0
+    try:
+        with requests.get(url, stream=True, timeout=_REQUEST_TIMEOUT) as res:
+            if not res.ok:
+                code = res.status_code
+                raise AcceleratorRunError(f"Download failed (HTTP {code}).")
+            with open(part, "wb") as handle:
+                for chunk in res.iter_content(1024 * 1024):
+                    if should_stop():
+                        raise AcceleratorRunError("Download stopped.")
+                    handle.write(chunk)
+                    total += len(chunk)
+        os.replace(part, destination)
+    except requests.RequestException as exc:
+        raise AcceleratorRunError("Download interrupted - check your internet connection.") from exc
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+    return total

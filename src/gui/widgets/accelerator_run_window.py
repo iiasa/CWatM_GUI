@@ -9,11 +9,12 @@ Stop only stops *watching* - Accelerator offers no cancel call through the API u
 here, so the job itself runs to its end or its timeout.
 """
 
+import os
 import time
 
 from PySide6.QtCore import QThread, Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QCheckBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QVBoxLayout, QApplication,
 )
 
@@ -81,13 +82,57 @@ class AcceleratorRunWorker(QThread):
                          "Check it in Accelerator.")
 
 
+class AcceleratorDownloadWorker(QThread):
+    """Download every file of a project folder (the run's results) to a local folder."""
+
+    progress = Signal(int, int, str)    # file number, number of files, name
+    done = Signal(str, int)             # local folder, files saved
+    failed = Signal(str)
+
+    def __init__(self, project, folder, destination, parent=None):
+        super().__init__(parent)
+        self._project, self._folder, self._dest = project, folder, destination
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        try:
+            files = accelerator_run.list_all_files(self._project, self._folder)
+            if not files:
+                self.failed.emit("No result files found in the output folder.")
+                return
+            for i, (path, _size) in enumerate(files, 1):
+                if self._stop:
+                    return
+                self.progress.emit(i, len(files), os.path.basename(path))
+                accelerator_run.download_file(
+                    self._project, path,
+                    accelerator_run.local_path(self._dest, self._folder, path),
+                    lambda: self._stop)
+        except accelerator_run.AcceleratorRunError as exc:
+            self.failed.emit(str(exc))
+            return
+        except OSError as exc:                       # disk full, no permission, ...
+            self.failed.emit(f"Could not save the results: {exc}")
+            return
+        except Exception as exc:
+            log.warning("download failed", exc_info=True)
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
+            return
+        self.done.emit(self._dest, len(files))
+
+
 class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def __init__(self, main_window, settings_path=""):
         super().__init__(main_window)
         self._main = main_window
         self._worker = None
+        self._downloader = None
         self._started = None
         self._output_dir = ""
+        self._project_used = ""
         self.setWindowTitle("Run CWatM on Accelerator")
         self.setModal(False)
         self.setAttribute(Qt.WA_DeleteOnClose)
@@ -152,6 +197,10 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.out_label = QLabel("")
         self.out_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         out.addWidget(self.out_label, 1)
+        self.download_btn = QPushButton("Download and open the results")
+        self.download_btn.clicked.connect(self._download_results)
+        self.download_btn.setVisible(False)
+        out.addWidget(self.download_btn)
         self.copy_btn = QPushButton("Copy output folder")
         self.copy_btn.clicked.connect(self._copy_output)
         self.copy_btn.setVisible(False)
@@ -198,6 +247,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.log_box.clear()
         self.out_label.setText("")
         self.copy_btn.setVisible(False)
+        self.download_btn.setVisible(False)
+        self._project_used = project
         self._output_dir = ""
         self._started = time.time()
         shown = (self._title() if content is not None
@@ -255,6 +306,7 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             self._output_dir = out
             self.out_label.setText(f"Output folder in the project: {out}")
             self.copy_btn.setVisible(True)
+            self.download_btn.setVisible(True)
 
     # ---- the main window's % circle shows the remote run too (unless a local run owns it)
     def _clock(self):
@@ -314,6 +366,54 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def _on_failed(self, reason):
         self._set_status(i18n.tr(reason), error=True)
 
+    def _download_results(self):
+        if self._downloader is not None:
+            self._downloader.stop()
+            return
+        if not self._output_dir:
+            return
+        start = getattr(self._main, "_accelerator_results_dir", "") or os.path.expanduser("~")
+        folder = QFileDialog.getExistingDirectory(
+            self, i18n.tr("Folder for the downloaded results"), start)
+        if not folder:
+            return
+        try:
+            setattr(self._main, "_accelerator_results_dir", folder)
+        except AttributeError:
+            log.debug("could not remember the results folder", exc_info=True)
+        dest = os.path.join(folder, os.path.basename(self._output_dir.rstrip("/")))
+        project = self._project_used or self.project_edit.text().strip()
+        self._downloader = AcceleratorDownloadWorker(project, self._output_dir, dest, self)
+        self._downloader.progress.connect(self._on_download_progress)
+        self._downloader.done.connect(self._on_download_done)
+        self._downloader.failed.connect(self._on_download_failed)
+        self._downloader.finished.connect(self._downloader_gone)
+        self.download_btn.setText("Stop downloading")
+        self._set_status("Downloading the results…")
+        self._downloader.start()
+
+    def _on_download_progress(self, i, n, name):
+        self._set_status(f"Downloading file {i} of {n}: {name}")
+
+    def _on_download_done(self, folder, count):
+        self._set_status(f"Results saved: {folder} (files: {count})")
+        try:
+            from src.gui.widgets.output_explorer import OutputExplorerWindow
+            win = OutputExplorerWindow(folder, self._main)
+            win.setAttribute(Qt.WA_DeleteOnClose)
+            win.show()
+            win.raise_()
+            self._explorer = win                  # keep it alive
+        except Exception:
+            log.warning("could not open the Output Explorer", exc_info=True)
+
+    def _on_download_failed(self, reason):
+        self._set_status(i18n.tr(reason), error=True)
+
+    def _downloader_gone(self):
+        self._downloader = None
+        self.download_btn.setText("Download and open the results")
+
     def _copy_output(self):
         QApplication.clipboard().setText(self._output_dir)
 
@@ -323,7 +423,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.status.setStyleSheet(f"color: {color};")
 
     def closeEvent(self, event):
-        if self._worker is not None:
-            self._worker.stop()
-            self._worker.wait(2000)
+        for thread in (self._worker, self._downloader):
+            if thread is not None:
+                thread.stop()
+                thread.wait(2000)
         super().closeEvent(event)
