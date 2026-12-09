@@ -180,7 +180,8 @@ class PreferencesWindow(QDialog):
         edit.setPlaceholderText(placeholder)
         edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         btn = QPushButton("Browse…")
-        btn.setFixedWidth(90)
+        # wide enough for the translated word too (the text is swapped at paint time)
+        btn.setMinimumWidth(max(90, btn.fontMetrics().horizontalAdvance(i18n.tr("Browse…")) + 32))
         if tip:
             lbl.setToolTip(tip)
             edit.setToolTip(tip)
@@ -371,8 +372,8 @@ class PreferencesWindow(QDialog):
             tip="Folder where the Journal of Runs (log of past runs) is stored")
         self.sp_retention = QSpinBox()
         self.sp_retention.setRange(0, 100000)
-        self.sp_retention.setSuffix(" days")
-        self.sp_retention.setSpecialValueText("keep forever")
+        self.sp_retention.setSuffix(" " + i18n.tr("days"))
+        self.sp_retention.setSpecialValueText(i18n.tr("keep forever"))
         self._row(lay, "Run history retention:", self.sp_retention,
                   "How many days of runs to keep in the Journal of Runs (0 = keep forever)")
         lay.addStretch(1)
