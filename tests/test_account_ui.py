@@ -1298,7 +1298,7 @@ class TestNoPointIsLost:
         h._on_account_succeeded("login", dict(STATUS, earned_points=1))     # service shows 1 < 3
         sent = [a for op, a, _k in h.fake.sent if op == "award_run"]
         assert len(sent) == 3 and all(a[1]["timesteps"] == 40 for a in sent)
-        assert any("sending them again: 3" in n for n in h.notes)
+        assert not any("sending them again" in n for n in h.notes)   # no startup noise
 
     def test_the_journal_is_memory_too_after_a_login(self, h, monkeypatch):
         good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
@@ -1308,7 +1308,7 @@ class TestNoPointIsLost:
         h._on_account_succeeded("login", dict(STATUS, earned_points=0))      # service forgot all
         sent = [a for op, a, _k in h.fake.sent if op == "award_run"]
         assert sorted(a[0] for a in sent) == ["r1", "r2"]
-        assert any("sending them again: 2" in n for n in h.notes)
+        assert not any("sending them again" in n for n in h.notes)
 
     def test_a_recovery_is_quiet_one_summary_instead_of_a_line_per_run(self, h, monkeypatch):
         good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,

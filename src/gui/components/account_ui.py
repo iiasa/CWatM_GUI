@@ -922,8 +922,9 @@ class AccountMixin:
             account_runs.add_pending(entry["uid"], account_runs.run_meta(entry, GUI_VERSION),
                                      user, account_runs.location_of(entry))
             self._quiet_uids().add(entry["uid"])
-        self._account_note(f"CWatM account: the service shows fewer counted runs than this "
-                           f"computer remembers - sending them again: {len(hashes)}.")
+        # quiet on purpose: the start of the GUI stays clean; only recovered points are said
+        log.info("the service shows %d counted runs, this computer remembers %d - "
+                 "sending them again", server_runs, len(hashes))
 
     def _schedule_award_retry(self):
         """Try the kept runs again in a while (a waking service needs no new login)."""
