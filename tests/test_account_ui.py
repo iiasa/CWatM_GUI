@@ -1310,6 +1310,16 @@ class TestNoPointIsLost:
         assert sorted(a[0] for a in sent) == ["r1", "r2"]
         assert any("sending them again: 2" in n for n in h.notes)
 
+    def test_a_recovery_is_quiet_one_summary_instead_of_a_line_per_run(self, h, monkeypatch):
+        good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
+                "timesteps": 60}
+        monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: [good])
+        h._on_account_succeeded("login", dict(STATUS, earned_points=0))
+        h.notes.clear()
+        h._on_award_answer({"status": "same_settings"})      # already counted: no line
+        assert not [n for n in h.notes if "already" in n or "bereits" in n]
+        assert h._quiet_uids() == set()                      # answered -> no longer quiet
+
     def test_a_journal_the_service_already_has_is_not_sent(self, h, monkeypatch):
         good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
                 "timesteps": 60}

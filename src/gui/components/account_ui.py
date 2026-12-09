@@ -915,11 +915,13 @@ class AccountMixin:
             meta = {"settings_hash": item["settings_hash"]}
             if item.get("timesteps"):
                 meta["timesteps"] = item["timesteps"]
-            account_runs.add_pending("restore-" + item["settings_hash"][:32], meta, user,
-                                     item.get("gauge"))
+            uid = "restore-" + item["settings_hash"][:32]
+            account_runs.add_pending(uid, meta, user, item.get("gauge"))
+            self._quiet_uids().add(uid)
         for entry in journal[:account_runs.MAX_PENDING]:
             account_runs.add_pending(entry["uid"], account_runs.run_meta(entry, GUI_VERSION),
                                      user, account_runs.location_of(entry))
+            self._quiet_uids().add(entry["uid"])
         self._account_note(f"CWatM account: the service shows fewer counted runs than this "
                            f"computer remembers - sending them again: {len(hashes)}.")
 
@@ -946,18 +948,42 @@ class AccountMixin:
             self.account_worker().submit("restore")      # the login is re-checked first
         self._schedule_award_retry()
 
+    def _quiet_uids(self):
+        """Runs sent again in the background (a lost-points recovery): they are answered
+        without one output-box line each - only a summary of the recovered points."""
+        quiet = getattr(self, "_quiet_set", None)
+        if quiet is None:
+            quiet = self._quiet_set = set()
+        return quiet
+
+    def _note_recovered(self):
+        self._recovered_points = getattr(self, "_recovered_points", 0) + 1
+        timer = getattr(self, "_recovered_timer", None)
+        if timer is None:
+            timer = QTimer()
+            timer.setSingleShot(True)
+            timer.timeout.connect(self._say_recovered)
+            self._recovered_timer = timer
+        timer.start(2500)                       # one line once the answers have come in
+
+    def _say_recovered(self):
+        n, self._recovered_points = getattr(self, "_recovered_points", 0), 0
+        if n:
+            self._account_note(f"CWatM account: points recovered from earlier runs: {n}.")
+
     def _on_award_answer(self, result, code=None, message=""):
         """An award_run answer (result) or failure (code) for the oldest request."""
         if not self._award_fifo:
             return
         uid, meta, user, gauge = self._award_fifo.pop(0)
+        quiet = uid in self._quiet_uids()
         if code is not None:                       # failed - keep it for later
             kept = code in ("offline", "server_error", "session_expired",
                             "not_logged_in", "rate_limited")
             if kept:
                 account_runs.add_pending(uid, meta, user, gauge)
             log.info("run not counted: %s %s", code, message)
-            if uid not in self._award_noted:          # said once, not at every retry
+            if uid not in self._award_noted and not quiet:   # said once, not at every retry
                 self._award_noted.add(uid)
                 reason = i18n.tr(message) if message else code
                 self._account_note(
@@ -972,6 +998,7 @@ class AccountMixin:
         if status in ("awarded", "same_settings"):
             account_runs.record_confirmed(user, meta, gauge)   # the durable memory
         if status in _AWARD_FINAL:
+            self._quiet_uids().discard(uid)
             self._award_noted.discard(uid)
             self._award_retry_left = _AWARD_RETRY_MAX     # the service answers again
             account_runs.remove_pending(uid)
@@ -982,8 +1009,12 @@ class AccountMixin:
                 self._send_pending_awards()
         else:                                      # e.g. email_not_confirmed
             account_runs.add_pending(uid, meta, user, gauge)
-        for line in award_messages(result):
-            self._account_note(line)
+        if quiet:
+            if status == "awarded":
+                self._note_recovered()
+        else:
+            for line in award_messages(result):
+                self._account_note(line)
         if status == "awarded":
             # only a run that earned a point goes on the run-location map
             self._report_location(gauge)
