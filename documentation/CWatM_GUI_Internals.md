@@ -1761,6 +1761,9 @@ Tauri client (`tauri-app/src/lib/accelerator/jobs.ts`, `jobStatus.ts`, `outputs.
   stdout; chunks are presigned URLs (no Accelerator header). `parse_job_log` reads the
   `OUTPUT_DIR` and `RESULT` markers; `job_completed` (Accelerator's own flag) tells "still running"
   from "ended without a result" (eviction, out of memory) - the cluster events are then the reason.
+- **Progress circle**: the model's own `@@CWATM_GUI:PROGRESS:<pct>@@` markers (polled every 8 s) drive the
+  main window's % circle and its elapsed/remaining lines (`_show_progress`) - unless a local run owns the
+  circle (`_run_start_time` set).
 - **Limits**: no cancel call (Stop = stop watching); not in the Journal, no points; the project
   and path are kept for the session only (nothing new is stored); results stay in the project
   (`<project>/output/run-…`), downloading them is done in Accelerator or with `accli copy`.

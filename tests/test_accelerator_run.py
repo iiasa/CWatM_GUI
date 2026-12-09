@@ -112,6 +112,12 @@ class TestParseLog:
                "@@CWATM_GUI:RESULT:False:None@@")
         assert ar.parse_job_log(log, "p", True)["error"] == "file x missing"
 
+    def test_the_models_own_percentage_is_read_from_the_log(self):
+        log = "@@CWATM_GUI:PROGRESS:10@@\n@@CWATM_GUI:PROGRESS:42@@\n"
+        r = ar.parse_job_log(log, "p", False)
+        assert r["success"] is None and r["progress"] == 42.0
+        assert ar.parse_job_log("nothing yet", "p", False)["progress"] is None
+
     def test_the_last_error_line_of_the_log_is_the_reason(self):
         log = ("Traceback (most recent call last):\n  File \"x\", line 1\n"
                "FileNotFoundError: [Errno 2] No such file: '/mnt/wdrv/a.ini'\n"
@@ -229,3 +235,36 @@ class TestWindow:
         w._start()
         self._wait(app, w)
         assert got["content"] == "[X]\nPathOut = a\n"
+
+    def test_the_percent_circle_follows_the_remote_run(self, win):
+        app, w = win
+
+        class Clock:
+            def __init__(self): self.value, self.lines = 0, ()
+            def setValue(self, v): self.value = v
+            def set_time_lines(self, *l): self.lines = l
+        clock = Clock()
+        w._main.progress_clock = clock
+        w._main._run_start_time = None            # no local run owns the circle
+        import time
+        w._started = time.time() - 10
+        w._on_update({"progress": 50.0, "output_dir": None}, "log")
+        assert clock.value == 50.0 and clock.lines[0].startswith("elapsed")
+        assert clock.lines[1].startswith("remaining")
+        w._show_progress(None, final="run time")
+        assert clock.lines[0].startswith("run time")
+
+    def test_a_local_run_keeps_the_circle(self, win):
+        app, w = win
+
+        class Clock:
+            value = 7
+            def setValue(self, v): self.value = v
+            def set_time_lines(self, *l): pass
+        clock = Clock()
+        w._main.progress_clock = clock
+        w._main._run_start_time = 123.0           # a local run is in progress
+        import time
+        w._started = time.time()
+        w._on_update({"progress": 50.0, "output_dir": None}, "log")
+        assert clock.value == 7

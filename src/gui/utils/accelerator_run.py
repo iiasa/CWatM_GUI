@@ -36,7 +36,7 @@ DEFAULT_STORAGE_GB = 5
 DEFAULT_TIMEOUT_SECONDS = 3600
 # keep watching a little longer than the job's own timeout: build + queue time come first
 POLL_GRACE_SECONDS = 10 * 60
-POLL_INTERVAL_SECONDS = 15
+POLL_INTERVAL_SECONDS = 8
 _REQUEST_TIMEOUT = 60
 _MAX_CHUNKS_PER_PAGE = 100          # the API's own maximum
 _MAX_BACKWARD_PAGES = 20
@@ -44,6 +44,7 @@ _MAX_BACKWARD_PAGES = 20
 _RESULT_RE = re.compile(r"@@CWATM_GUI:RESULT:(True|False):(None|[\d.eE+-]+)@@")
 _FILE_ERROR_RE = re.compile(r"={5,}\s*CWATM FILE ERROR\s*={5,}\s*\n([\s\S]*?)\n\s*\n")
 _OUTPUT_DIR_RE = re.compile(r"@@CWATM_GUI:OUTPUT_DIR:(\S+)@@")
+_PROGRESS_RE = re.compile(r"@@CWATM_GUI:PROGRESS:(\d+(?:\.\d+)?)@@")
 # the last "SomeError: message" line of a Python traceback, or a CWatM "Error 215: ..." line
 _ERROR_LINE_RE = re.compile(r"^(?:\S+Z\s+)?((?:[A-Za-z_.]+(?:Error|Exception)|Error \d+):.*)$", re.M)
 
@@ -156,13 +157,15 @@ def parse_job_log(log_text, project, job_completed):
     dirs = _OUTPUT_DIR_RE.findall(log_text or "")
     if dirs:
         out_dir = wdrv_path_to_project_path(project, dirs[-1])
+    marks = _PROGRESS_RE.findall(log_text or "")
+    progress = float(marks[-1]) if marks else None     # the model's own percentage
     results = list(_RESULT_RE.finditer(log_text or ""))
     m = results[-1] if results else None
     if not m:
         lines = _ERROR_LINE_RE.findall(log_text or "") if job_completed else []
         return {"success": None if not job_completed else False,
                 "last_discharge": None, "error": lines[-1].strip() if lines else None,
-                "output_dir": out_dir}
+                "output_dir": out_dir, "progress": progress}
     success = m.group(1) == "True"
     discharge = None if m.group(2) == "None" else float(m.group(2))
     err = None
@@ -175,7 +178,7 @@ def parse_job_log(log_text, project, job_completed):
             if lines:
                 err = lines[-1].strip()
     return {"success": success, "last_discharge": discharge, "error": err,
-            "output_dir": out_dir}
+            "output_dir": out_dir, "progress": progress}
 
 
 def summarize_events(events):

@@ -256,9 +256,39 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             self.out_label.setText(f"Output folder in the project: {out}")
             self.copy_btn.setVisible(True)
 
+    # ---- the main window's % circle shows the remote run too (unless a local run owns it)
+    def _clock(self):
+        clock = getattr(self._main, "progress_clock", None)
+        local_run = getattr(self._main, "_run_start_time", None) is not None
+        return None if clock is None or local_run else clock
+
+    @staticmethod
+    def _fmt(seconds):
+        seconds = max(0, int(seconds))
+        return f"{seconds // 3600}:{(seconds % 3600) // 60:02d}:{seconds % 60:02d}"
+
+    def _show_progress(self, pct, final=None):
+        """Percentage + elapsed/remaining in the circle; ``final`` = 'run time' /
+        'failed after' freezes the time line like a local run does."""
+        clock = self._clock()
+        if clock is None or self._started is None:
+            return
+        elapsed = time.time() - self._started
+        if final:
+            clock.set_time_lines(f"{final} {self._fmt(elapsed)}")
+            return
+        if pct is None:
+            return
+        clock.setValue(pct)
+        lines = [f"elapsed {self._fmt(elapsed)}"]
+        if 0 < pct < 100:
+            lines.append(f"remaining ~{self._fmt(elapsed * (100 - pct) / pct)}")
+        clock.set_time_lines(*lines)
+
     def _on_update(self, parsed, text):
         self._show_log(text)
         self._show_output(parsed)
+        self._show_progress(parsed.get("progress"))
 
     def _elapsed(self):
         s = int(time.time() - (self._started or time.time()))
@@ -268,6 +298,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self._show_log(text)
         self._show_output(parsed)
         if parsed.get("success"):
+            self._show_progress(100)
+            self._show_progress(None, final="run time")
             dis = parsed.get("last_discharge")
             elapsed = self._elapsed()
             if dis is not None:
@@ -275,6 +307,7 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             else:
                 self._set_status(f"Finished successfully ({elapsed}).")
         else:
+            self._show_progress(None, final="failed after")
             why = parsed.get("error") or i18n.tr("The job ended without a result.")
             self._set_status(f"The run failed ({self._elapsed()}): {why}", error=True)
 
