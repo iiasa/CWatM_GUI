@@ -442,8 +442,26 @@ class PreferencesWindow(QDialog):
                   "MODFLOW earns it again - with its reward message. No points "
                   "change.")
         self.btn_reset_reward.setVisible(hasattr(self.mw, "reset_modflow_reward"))
+        # an action too: sends the Journal's full runs to the account again
+        self.btn_resend_runs = QPushButton("Re-send my runs from the Journal")
+        self.btn_resend_runs.setAutoDefault(False)
+        self.btn_resend_runs.clicked.connect(self._resend_journal_runs)
+        self._row(lay, "", self.btn_resend_runs,
+                  "Sends the full runs of your Journal of Runs to your CWatM account again "
+                  "- for points that were lost, for example when the points service was "
+                  "restarted. The service counts each model setup only once and a limited "
+                  "number of runs a day, so nothing is counted twice; press again tomorrow "
+                  "if the daily limit stopped some.")
+        self.btn_resend_runs.setVisible(hasattr(self.mw, "resend_journal_runs"))
         lay.addStretch(1)
         return page
+
+    def _resend_journal_runs(self):
+        text = self.mw.resend_journal_runs()
+        try:
+            self.mw.status_bar.showMessage(text, 8000)
+        except Exception:
+            log.debug("_resend_journal_runs: no status bar", exc_info=True)
 
     def _reset_modflow_reward(self):
         if QMessageBox.question(

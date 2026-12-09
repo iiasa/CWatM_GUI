@@ -1224,3 +1224,43 @@ class TestAwardRetry:
         h._award_retry_left = 0
         h._schedule_award_retry()
         assert not h._award_retry_timer.isActive()
+
+
+class TestResendJournalRuns:
+    """Points lost on the server are recovered from the Journal of Runs."""
+
+    @pytest.fixture
+    def h(self, host, monkeypatch):
+        monkeypatch.setattr(account_ui.account_config, "is_configured", lambda: True)
+        host._init_account()
+        return host
+
+    def _journal(self, monkeypatch, entries):
+        monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: entries)
+
+    def test_logged_out_asks_for_a_login(self, h, monkeypatch):
+        self._journal(monkeypatch, [])
+        assert "Log in first" in h.resend_journal_runs()
+
+    def test_qualifying_runs_are_sent_again_newest_first(self, h, monkeypatch):
+        h._on_account_succeeded("login", STATUS)
+        good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
+                "timesteps": 60}
+        self._journal(monkeypatch, [good, dict(good, uid="r2", settings_hash="b" * 64),
+                                    dict(good, uid="bad", success=False),
+                                    dict(good, uid="nohash", settings_hash="")])
+        h.fake.sent.clear()
+        text = h.resend_journal_runs()
+        assert "sent again from the Journal: 2" in text
+        sent = [a for op, a, _k in h.fake.sent if op == "award_run"]
+        assert [a[0] for a in sent] == ["r1", "r2"]
+        assert all(a[1]["timesteps"] == 60 for a in sent)
+
+    def test_repeating_does_not_queue_twice(self, h, monkeypatch):
+        h._on_account_succeeded("login", STATUS)
+        self._journal(monkeypatch, [{"success": True, "kind": "run", "uid": "r1",
+                                     "settings_hash": "a" * 64, "timesteps": 60}])
+        h.resend_journal_runs()
+        h.fake.sent.clear()
+        h.resend_journal_runs()
+        assert sum(1 for op, _a, _k in h.fake.sent if op == "award_run") == 0   # still in flight

@@ -631,6 +631,31 @@ class AccountMixin:
             self._account_note(f"CWatM account: reward - the {animal} is yours!")
             QTimer.singleShot(300, self._show_mole_reward)
 
+    def resend_journal_runs(self):
+        """Preferences ▸ Account ▸ Re-send my runs from the Journal: every full run of the
+        Journal of Runs (newest first, at most ``account_runs.MAX_PENDING``) goes to the
+        account again - to get back points lost on the server, e.g. when the points
+        service was restarted before it saved. Safe to repeat: the service counts one
+        point per model setup and at most a few runs a day, so nothing counts twice; a
+        run the daily limit stops is sent again by pressing the button tomorrow. Returns a
+        short text for the caller."""
+        user = self._account_username()
+        if self._account_state != "logged_in" or not user:
+            return "Log in first - then the runs of the Journal can be sent again."
+        queued = 0
+        for entry in run_ledger.load_entries():          # newest first
+            if queued >= account_runs.MAX_PENDING:
+                break
+            if not account_runs.qualifies(entry):
+                continue
+            account_runs.add_pending(entry["uid"], account_runs.run_meta(entry, GUI_VERSION),
+                                     user, account_runs.location_of(entry))
+            queued += 1
+        self._send_pending_awards()
+        text = f"CWatM account: runs sent again from the Journal: {queued}."
+        self._account_note(text)
+        return text
+
     def reset_modflow_reward(self):
         """Preferences ▸ Account ▸ Reset MODFLOW reward: forget the mole, so the next
         successful coupled-MODFLOW run earns it again (with its popup). Clears the
