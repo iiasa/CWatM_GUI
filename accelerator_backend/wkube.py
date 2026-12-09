@@ -32,9 +32,9 @@ points_service = WKubeTask(
         "TUNNEL_NAME": "cwatm-points",
         "WDRV_ACCESS": "read-write",
         "selected_foldernames": f"{PROJECT}/ledger",
-        # stay awake for the whole 7 days a job can live (no waiting for a wake-up): Accelerator
+        # stay awake as long as Accelerator allows (15..1440 minutes = 1 day max; no waiting for a wake-up): Accelerator
         # saves the ledger folder only when the app sleeps, so the GUI keeps its own list of
         # counted setups and sends them again if the service ever forgot (account_ui)
-        "IDLE_TIMEOUT_MINUTES": "10080",
+        "IDLE_TIMEOUT_MINUTES": "1440",
     },
 )
