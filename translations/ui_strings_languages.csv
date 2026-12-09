@@ -3309,3 +3309,17 @@ Clic derecho para elegir en su lugar el tipo de salida.
 1202,Badges: none yet,Abzeichen: noch keine,Distintivi: ancora nessuno,Jelvények: még nincs,Insigne: încă niciuna,Značke: još nema,Značke: još nema,Odznaky: zatiaľ žiadne,Значки: още няма,Odznaky: zatím žádné,Значки: ще немає,Badges : aucun pour l'instant,Insignias: todavía ninguna
 1203,Next badge: {name} (points still needed: {n}),Nächstes Abzeichen: {name} (noch benötigte Punkte: {n}),Prossimo distintivo: {name} (punti ancora necessari: {n}),Következő jelvény: {name} (még szükséges pontok: {n}),Următoarea insignă: {name} (puncte încă necesare: {n}),Sledeća značka: {name} (još potrebnih bodova: {n}),Sljedeća značka: {name} (još potrebnih bodova: {n}),Ďalší odznak: {name} (ešte potrebných bodov: {n}),Следваща значка: {name} (още нужни точки: {n}),Další odznak: {name} (ještě potřebných bodů: {n}),Наступний значок: {name} (ще потрібно балів: {n}),Prochain badge : {name} (points encore nécessaires : {n}),Próxima insignia: {name} (puntos aún necesarios: {n})
 1204,Click to open your account,"Klicken, um Ihr Konto zu öffnen",Clicca per aprire il tuo account,Kattintson a fiók megnyitásához,Faceți clic pentru a deschide contul,Kliknite da otvorite svoj nalog,Kliknite za otvaranje svog računa,Kliknutím otvoríte svoj účet,"Щракнете, за да отворите акаунта си",Kliknutím otevřete svůj účet,"Клацніть, щоб відкрити свій обліковий запис",Cliquez pour ouvrir votre compte,Haga clic para abrir su cuenta
+1205,"The map needs the packages folium and PySide6 QtWebEngine, which this Python does not have:
+{error}","Die Karte benötigt die Pakete folium und PySide6 QtWebEngine, die dieses Python nicht hat:
+{error}","La mappa richiede i pacchetti folium e PySide6 QtWebEngine, che questo Python non ha:
+{error}","A térképhez a folium és a PySide6 QtWebEngine csomag szükséges, amelyek ebben a Pythonban nincsenek meg:
+{error}","Harta necesită pachetele folium și PySide6 QtWebEngine, pe care acest Python nu le are:
+{error}","Mapi su potrebni paketi folium i PySide6 QtWebEngine, koje ovaj Python nema:
+{error}","Karti su potrebni paketi folium i PySide6 QtWebEngine, koje ovaj Python nema:
+{error}","Mapa potrebuje balíky folium a PySide6 QtWebEngine, ktoré tento Python nemá:
+{error}","Картата изисква пакетите folium и PySide6 QtWebEngine, които този Python няма:
+{error}","Mapa potřebuje balíčky folium a PySide6 QtWebEngine, které tento Python nemá:
+{error}","Карті потрібні пакети folium і PySide6 QtWebEngine, яких немає в цьому Python:
+{error}","La carte nécessite les paquets folium et PySide6 QtWebEngine, que ce Python n'a pas :
+{error}","El mapa necesita los paquetes folium y PySide6 QtWebEngine, que este Python no tiene:
+{error}"

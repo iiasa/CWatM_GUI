@@ -186,6 +186,14 @@ def _inline_remote_assets(html):
 def show_basin2(config_content, settings_file, parent=None,
                 default_basemap="standard"):
     """Load the basin data (same loaders as Show Basin) and open BasinWindow2."""
+    if not _B2_AVAILABLE:
+        # the cause (usually folium or QtWebEngine missing in this Python) said in a window,
+        # not only in gui.log
+        QMessageBox.warning(
+            parent, "Show Basin",
+            f"The map needs the packages folium and PySide6 QtWebEngine, which this "
+            f"Python does not have:\n{_B2_IMPORT_ERROR}")
+        return
     viewer = BasinViewer(config_content)
     viewer.settings_file = settings_file
     ups_path = viewer._find_ups_path()

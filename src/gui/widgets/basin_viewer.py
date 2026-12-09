@@ -247,7 +247,9 @@ try:
 except Exception as _osm_err:
     _OSM_AVAILABLE = False
     _OSM_IMPORT_ERROR = f"{type(_osm_err).__name__}: {_osm_err}"
-    print(f"OpenStreetMap view unavailable: {_OSM_IMPORT_ERROR}", file=sys.stderr)
+    # not printed into the output box on every start: the map windows say so themselves
+    # when opened, and gui.log keeps the cause (usually a missing folium / QtWebEngine)
+    log.warning("OpenStreetMap view unavailable: %s", _OSM_IMPORT_ERROR)
 
 
 class BasinDataHelpers:
