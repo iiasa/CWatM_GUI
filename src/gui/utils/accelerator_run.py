@@ -44,6 +44,8 @@ _MAX_BACKWARD_PAGES = 20
 _RESULT_RE = re.compile(r"@@CWATM_GUI:RESULT:(True|False):(None|[\d.eE+-]+)@@")
 _FILE_ERROR_RE = re.compile(r"={5,}\s*CWATM FILE ERROR\s*={5,}\s*\n([\s\S]*?)\n\s*\n")
 _OUTPUT_DIR_RE = re.compile(r"@@CWATM_GUI:OUTPUT_DIR:(\S+)@@")
+# the last "SomeError: message" line of a Python traceback, or a CWatM "Error 215: ..." line
+_ERROR_LINE_RE = re.compile(r"^(?:\S+Z\s+)?((?:[A-Za-z_.]+(?:Error|Exception)|Error \d+):.*)$", re.M)
 
 
 class AcceleratorRunError(Exception):
@@ -157,8 +159,10 @@ def parse_job_log(log_text, project, job_completed):
     results = list(_RESULT_RE.finditer(log_text or ""))
     m = results[-1] if results else None
     if not m:
+        lines = _ERROR_LINE_RE.findall(log_text or "") if job_completed else []
         return {"success": None if not job_completed else False,
-                "last_discharge": None, "error": None, "output_dir": out_dir}
+                "last_discharge": None, "error": lines[-1].strip() if lines else None,
+                "output_dir": out_dir}
     success = m.group(1) == "True"
     discharge = None if m.group(2) == "None" else float(m.group(2))
     err = None
@@ -166,6 +170,10 @@ def parse_job_log(log_text, project, job_completed):
         errors = _FILE_ERROR_RE.findall(log_text)
         if errors:
             err = errors[-1].strip()
+        else:
+            lines = _ERROR_LINE_RE.findall(log_text)
+            if lines:
+                err = lines[-1].strip()
     return {"success": success, "last_discharge": discharge, "error": err,
             "output_dir": out_dir}
 

@@ -112,6 +112,14 @@ class TestParseLog:
                "@@CWATM_GUI:RESULT:False:None@@")
         assert ar.parse_job_log(log, "p", True)["error"] == "file x missing"
 
+    def test_the_last_error_line_of_the_log_is_the_reason(self):
+        log = ("Traceback (most recent call last):\n  File \"x\", line 1\n"
+               "FileNotFoundError: [Errno 2] No such file: '/mnt/wdrv/a.ini'\n"
+               "@@CWATM_GUI:RESULT:False:None@@")
+        assert "FileNotFoundError" in ar.parse_job_log(log, "p", True)["error"]
+        assert "Error 215" in ar.parse_job_log(
+            "2026-12-09T15:00:00Z Error 215: Cannot find precipitation maps\n", "p", True)["error"]
+
     def test_completed_without_a_result_is_a_failure(self):
         assert ar.parse_job_log("", "p", True)["success"] is False
 
