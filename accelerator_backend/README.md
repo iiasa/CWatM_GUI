@@ -68,6 +68,13 @@ API call wakes it when it sleeps).
   existing folder at `/mnt/wdrv/ledger`. Without it the service writes to the container's own
   disk and **every point vanishes when the app restarts or sleeps**. The job log says at
   start whether `ledger` is a mounted project folder (`report_data_folder`).
+- **When is the folder saved? (Accelerator, 2026-12-09)** Only when the app **goes to sleep**
+  - a periodic sync is being considered, not available yet. So points earned since the last
+  sleep live only in the running container: a crash, a kill or a re-dispatch of the job before
+  it slept loses them. Keeping the app awake forever (possible now, harder later when many
+  jobs run) therefore also means *never* syncing; `IDLE_TIMEOUT_MINUTES` (wkube.py) is the
+  trade-off between wake-up delay and how long data stays unsynced. Accelerator is working on
+  the wake-up time.
 - A sleeping app needs about 1-2 minutes to wake; a job ends after 7 days at the latest -
   the GUI's offline queue retries.
 
