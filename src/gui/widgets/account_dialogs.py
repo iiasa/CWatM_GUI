@@ -616,61 +616,257 @@ class LeaderboardWindow(_AccountDialogBase):
             self._say("Nobody is listed yet.", "text_gray")
 
 
+class _CheckLabel(QLabel):
+    """A wrapping text that toggles its check box when clicked (a QCheckBox cannot wrap)."""
+
+    def __init__(self, text, box):
+        super().__init__(text)
+        self._box = box
+        self.setWordWrap(True)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def mousePressEvent(self, event):
+        self._box.toggle()
+
+
 class AcceleratorLoginDialog(_AccountDialogBase):
     """Log in with the Accelerator account: open its login page in the browser, copy the
     short code it shows, type it here. Registration and password reset are Accelerator's
-    own - this GUI never sees a password."""
+    own - this GUI never sees a password.
+
+    Layout: a header (icon, title, one line of explanation), two rounded step cards, the
+    two consent/remember ticks, the status line and one primary button."""
 
     def __init__(self, mw):
         super().__init__(mw, "CWatM account")
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(16, 14, 16, 12)
-        head = QLabel("CWatM account")
+        outer.setContentsMargins(28, 24, 28, 20)
+        outer.setSpacing(14)
+
+        # --- header -------------------------------------------------------------
+        header = QHBoxLayout()
+        header.setSpacing(14)
+        icon = QLabel()
+        try:
+            from PySide6.QtGui import QPixmap
+            from src.gui.utils.assets import asset_path
+            pix = QPixmap(asset_path("cwatm_dark.png" if theme.is_dark() else "cwatm.png"))
+            if not pix.isNull():
+                icon.setPixmap(pix.scaled(44, 44, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        except Exception:
+            log.debug("login dialog icon failed", exc_info=True)
+        icon.setFixedSize(44, 44)
+        header.addWidget(icon, 0, Qt.AlignTop)
+        titles = QVBoxLayout()
+        titles.setSpacing(2)
+        head = QLabel("Log in")
         head.setObjectName("accHead")
-        outer.addWidget(head)
-        outer.addWidget(self._note(
+        titles.addWidget(head)
+        sub = self._note(
             "Optional: log in with your IIASA Accelerator account. CWatM GUI never sees "
-            "your password - it only keeps a login token on this computer."))
+            "your password - it only keeps a login token on this computer.")
+        titles.addWidget(sub)
+        header.addLayout(titles, 1)
+        outer.addLayout(header)
 
-        outer.addWidget(self._line())
-        outer.addWidget(QLabel("1. Open the Accelerator login page and log in there."))
+        # --- step 1 -------------------------------------------------------------
+        step1 = QVBoxLayout()
+        step1.setSpacing(10)
+        step1.addWidget(self._step_text("Open the Accelerator login page and log in there."))
         row = QHBoxLayout()
-        row.addWidget(self._button("Open the Accelerator login page", self._open_login_page))
-        row.addWidget(self._button("No account yet? Register", self._open_register_page))
+        row.setSpacing(10)
+        open_btn = self._button("Open the Accelerator login page", self._open_login_page)
+        row.addWidget(open_btn)
+        reg = self._button("No account yet? Register", self._open_register_page)
+        reg.setObjectName("loginLink")
+        reg.setCursor(Qt.PointingHandCursor)
+        row.addWidget(reg)
         row.addStretch(1)
-        outer.addLayout(row)
+        step1.addLayout(row)
+        outer.addWidget(self._card("1", step1))
 
-        outer.addWidget(QLabel("2. Copy the code it shows and enter it here."))
+        # --- step 2 -------------------------------------------------------------
+        step2 = QVBoxLayout()
+        step2.setSpacing(10)
+        step2.addWidget(self._step_text("Copy the code it shows and enter it here."))
         self.ed_code = QLineEdit()
+        self.ed_code.setObjectName("loginCode")
         self.ed_code.setPlaceholderText("code from the Accelerator login page")
         self.ed_code.returnPressed.connect(self._do_login)
-        outer.addWidget(self.ed_code)
+        step2.addWidget(self.ed_code)
+        outer.addWidget(self._card("2", step2))
 
-        self.cb_remember = QCheckBox("Stay logged in on this computer")
+        # --- ticks --------------------------------------------------------------
+        self.cb_remember = QCheckBox()
         self.cb_remember.setChecked(self.mw.account_remember())
-        self.cb_remember.setToolTip(
-            "Log in automatically when CWatM GUI starts (the login is kept in the "
-            "Windows Credential Manager). Also in Preferences ▸ Account.")
-        outer.addWidget(self.cb_remember)
+        tip = ("Log in automatically when CWatM GUI starts (the login is kept in the "
+               "Windows Credential Manager). Also in Preferences ▸ Account.")
+        self.cb_remember.setToolTip(tip)
+        outer.addLayout(self._tick(self.cb_remember, "Stay logged in on this computer", tip))
 
-        self.cb_agree = QCheckBox(
+        self.cb_agree = QCheckBox()
+        outer.addLayout(self._tick(
+            self.cb_agree,
             "I agree that my CWatM points, badges and purchases are stored (my name and "
-            "country only if I choose to show them)")
-        outer.addWidget(self.cb_agree)
-        outer.addWidget(self._privacy_link())
+            "country only if I choose to show them)"))
+        link_row = QHBoxLayout()
+        link_row.setContentsMargins(30, 0, 0, 0)
+        link_row.addWidget(self._privacy_link())
+        link_row.addStretch(1)
+        outer.addLayout(link_row)
 
         outer.addWidget(self.status)
+
+        # --- buttons ------------------------------------------------------------
         close_row = QHBoxLayout()
+        close_row.setSpacing(10)
         close_row.addStretch(1)
-        close_row.addWidget(self._button("Log in", self._do_login))
         close = QPushButton("Close")
         close.setAutoDefault(False)
         close.clicked.connect(self.reject)
         close_row.addWidget(close)
+        login = self._button("Log in", self._do_login)
+        login.setObjectName("loginPrimary")
+        close_row.addWidget(login)
         outer.addLayout(close_row)
+
         self._apply_style()
-        self._fit(480, 380)
+        self._apply_login_style()
+        self._fit(520, 520)
         self.ed_code.setFocus()
+
+    # ---- building blocks of this dialog --------------------------------------------
+    @staticmethod
+    def _step_text(text):
+        lbl = QLabel(text)
+        lbl.setObjectName("loginStep")
+        lbl.setWordWrap(True)
+        return lbl
+
+    @staticmethod
+    def _card(number, content_layout):
+        """A rounded card: a number badge on the left, the step's content on the right."""
+        card = QFrame()
+        card.setObjectName("loginCard")
+        lay = QHBoxLayout(card)
+        lay.setContentsMargins(16, 14, 16, 14)
+        lay.setSpacing(14)
+        badge = QLabel(number)
+        badge.setObjectName("loginNum")
+        badge.setAlignment(Qt.AlignCenter)
+        badge.setFixedSize(28, 28)
+        lay.addWidget(badge, 0, Qt.AlignTop)
+        lay.addLayout(content_layout, 1)
+        return card
+
+    @staticmethod
+    def _tick(box, text, tip=""):
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        row.addWidget(box, 0, Qt.AlignTop)
+        label = _CheckLabel(text, box)
+        label.setObjectName("loginTick")
+        if tip:
+            label.setToolTip(tip)
+        row.addWidget(label, 1)
+        return row
+
+    @staticmethod
+    def _check_icon():
+        """A tick mark for the checked boxes, drawn once into the temp folder in the
+        colour that sits on the accent (QSS cannot draw one)."""
+        import os
+        import tempfile
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QPainter, QPen, QPixmap
+        color = theme.c("menu_sel_text")
+        path = os.path.join(tempfile.gettempdir(),
+                            f"cwatm_gui_tick_{color.lstrip('#')}.png")
+        if not os.path.exists(path):
+            pix = QPixmap(18, 18)
+            pix.fill(Qt.transparent)
+            painter = QPainter(pix)
+            painter.setRenderHint(QPainter.Antialiasing)
+            pen = QPen(QColor(color))
+            pen.setWidthF(2.2)
+            pen.setCapStyle(Qt.RoundCap)
+            pen.setJoinStyle(Qt.RoundJoin)
+            painter.setPen(pen)
+            painter.drawPolyline([QPointF(4.5, 9.5), QPointF(7.7, 12.7), QPointF(13.5, 5.8)])
+            painter.end()
+            pix.save(path)
+        return path.replace("\\", "/")
+
+    def _apply_login_style(self):
+        c = theme.c
+        base = self.styleSheet()
+        # cleared first: in the Normal theme (no application style sheet) Qt otherwise keeps
+        # the first sheet and ignores the longer one set a moment later
+        self.setStyleSheet("")
+        self.setStyleSheet(base + f"""
+            QDialog {{ background-color: {c('window_bg')}; }}
+            QLabel#accHead {{ font-size: 24px; font-weight: 700; color: {c('text')}; }}
+            QLabel#accNote {{ color: {c('text_muted')}; }}
+            QFrame#loginCard {{
+                background-color: {c('surface_bg')};
+                border: 1px solid {c('border')};
+                border-radius: 14px;
+            }}
+            QLabel#loginNum {{
+                background-color: {c('accent')};
+                color: {c('menu_sel_text')};
+                border-radius: 14px;
+                font-weight: 700;
+            }}
+            QLabel#loginStep, QLabel#loginTick {{ color: {c('text')}; }}
+            QCheckBox::indicator {{
+                width: 18px; height: 18px;
+                border: 1px solid {c('field_border')};
+                border-radius: 5px;
+                background-color: {c('field_bg')};
+            }}
+            QCheckBox::indicator:hover {{ border: 1px solid {c('accent')}; }}
+            QCheckBox::indicator:checked {{
+                background-color: {c('accent')};
+                border: 1px solid {c('accent')};
+                image: url({self._check_icon()});
+            }}
+            QLineEdit {{
+                background-color: {c('field_bg')};
+                color: {c('field_text')};
+                border: 1px solid {c('field_border')};
+                border-radius: 8px;
+                padding: 9px 12px;
+                selection-background-color: {c('sel_bg')};
+            }}
+            QLineEdit:focus {{ border: 1px solid {c('accent')}; }}
+            QLineEdit#loginCode {{ font-size: 16px; letter-spacing: 1px; }}
+            QPushButton {{
+                background-color: transparent;
+                color: {c('text')};
+                border: 1px solid {c('border')};
+                border-radius: 8px;
+                padding: 8px 16px;
+            }}
+            QPushButton:hover {{ border: 1px solid {c('accent')}; }}
+            QPushButton:disabled {{ color: {c('text_gray')}; }}
+            QPushButton#loginPrimary {{
+                background-color: {c('menu_sel_bg')};
+                color: {c('menu_sel_text')};
+                border: 1px solid {c('menu_sel_bg')};
+                font-weight: 600;
+                padding: 8px 26px;
+            }}
+            QPushButton#loginPrimary:hover {{ border: 1px solid {c('text')}; }}
+            QPushButton#loginPrimary:disabled {{
+                background-color: {c('border')}; color: {c('text_gray')};
+                border: 1px solid {c('border')};
+            }}
+            QPushButton#loginLink {{
+                border: none; padding: 8px 4px; color: {c('link_color')};
+            }}
+            QPushButton#loginLink:hover {{ text-decoration: underline; border: none; }}
+        """)
 
     def _open_login_page(self):
         open_link(accelerator_config.AUTH_CODE_URL)
