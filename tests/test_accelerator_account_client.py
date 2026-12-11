@@ -49,6 +49,14 @@ class FakeAuth:
         self.logged_in = False
 
 
+@pytest.fixture(autouse=True)
+def _no_waiting(monkeypatch):
+    """The wake-up wait is real time; the tests that exercise it set their own values."""
+    monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 0)
+    monkeypatch.setattr(AAC, "_WAKE_POLL_S", 0)
+    AAC._wake_failed_at[0] = 0.0
+
+
 @pytest.fixture
 def fake(monkeypatch):
     f = FakeAuth()
@@ -344,3 +352,67 @@ class TestPointsService:
         with pytest.raises(AccountError) as exc:
             AAC.AcceleratorAccountClient().get_status()
         assert exc.value.code == "session_expired"
+
+
+class SeqRequests(FakeRequests):
+    """Answers in turn: ``answers`` is a list of responses (or exceptions); the last one repeats."""
+
+    def __init__(self, answers):
+        super().__init__()
+        self.answers = list(answers)
+
+    def request(self, method, url, json=None, timeout=None, headers=None):
+        self.calls.append((method, url, json, timeout, headers))
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+class TestWakeUp:
+    """A sleeping service is visited like a browser, then the request goes out again."""
+
+    ME = {"uid": 315, "earned_points": 7, "balance": 7, "badges": [], "next_badge": None}
+
+    def _install(self, monkeypatch, answers):
+        f = SeqRequests(answers)
+        monkeypatch.setitem(sys.modules, "requests", f)
+        monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 30)
+        return f
+
+    def test_an_empty_503_wakes_the_service_and_the_request_is_repeated(self, fake, monkeypatch):
+        f = self._install(monkeypatch, [
+            FakeResponse(503, text_only=True),                    # asleep
+            FakeResponse(200, text_only=True),                    # the "starting" page
+            FakeResponse(200, {"ok": True}),                      # /health: up
+            FakeResponse(200, self.ME)])                          # the request again
+        status = AAC.AcceleratorAccountClient().get_status()
+        assert status["earned_points"] == 7
+        wake = [c for c in f.calls if c[1].endswith("/health")]
+        assert wake and "Mozilla" in wake[0][4]["User-Agent"]    # visited like a browser
+        assert "text/html" in wake[0][4]["Accept"]
+        assert f.calls[-1][1].endswith("/me")
+
+    def test_a_service_that_does_not_wake_fails_and_the_next_call_fails_fast(
+            self, fake, monkeypatch):
+        f = self._install(monkeypatch, [FakeResponse(503, text_only=True)] * 40)
+        monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 0.01)
+        with pytest.raises(AccountError) as exc:
+            AAC.AcceleratorAccountClient().get_status()
+        assert exc.value.code == "offline"
+        n = len(f.calls)
+        monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 30)              # but it failed a moment ago
+        with pytest.raises(AccountError):
+            AAC.AcceleratorAccountClient().get_status()
+        assert not [c for c in f.calls[n:] if c[1].endswith("/health")]   # no second wait
+
+    def test_a_service_that_answers_is_never_visited(self, fake, monkeypatch):
+        f = self._install(monkeypatch, [FakeResponse(200, self.ME)])
+        AAC.AcceleratorAccountClient().get_status()
+        assert not [c for c in f.calls if c[1].endswith("/health")]
+
+    def test_an_answered_error_does_not_trigger_a_wake(self, fake, monkeypatch):
+        f = self._install(monkeypatch, [FakeResponse(401, {})])
+        with pytest.raises(AccountError):
+            AAC.AcceleratorAccountClient().get_status()
+        assert len(f.calls) == 1

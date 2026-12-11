@@ -29,10 +29,55 @@ from src.gui.utils.gui_log import get_logger
 
 log = get_logger("accelerator_account_client")
 
+import time
+
 _STATUS_TIMEOUT_S = 30
 _WAKE_TIMEOUT_S = 150          # a sleeping service takes 1-2 minutes to wake
+# An Accelerator app that slept (no connection for 24 h) starts again only for a *visit*
+# to its address - the gateway answers other clients with an empty 503 and does not wake
+# it. So a request that finds it asleep first visits it like a browser and waits here.
+_WAKE_WAIT_S = 120
+_WAKE_POLL_S = 5
+_WAKE_RETRY_AFTER_S = 120      # after a wake that failed, later calls fail fast for this long
+_BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+}
+_wake_failed_at = [0.0]
 
 _NOT_AVAILABLE = "The CWatM points service is not configured in this version."
+
+
+class _Asleep(AccountError):
+    """The service did not answer in a way that means "up" (nothing, an empty 5xx or the
+    gateway's "starting your app" page): it may be asleep and a visit can wake it."""
+
+
+def _wake_service(base, requests):
+    """Visit ``base`` like a browser and wait until ``/health`` answers ``{"ok": true}``.
+    True when the service is up. After a failed wake the next calls return False at once
+    for ``_WAKE_RETRY_AFTER_S``, so a service that is really down does not hold every call."""
+    if _WAKE_WAIT_S <= 0 or time.monotonic() - _wake_failed_at[0] < _WAKE_RETRY_AFTER_S:
+        return False
+    log.info("the points service looks asleep - visiting it to wake it")
+    deadline = time.monotonic() + _WAKE_WAIT_S
+    while True:
+        try:
+            res = requests.request("GET", base + "/health", timeout=15,
+                                   headers=_BROWSER_HEADERS)
+            data = res.json() if res.status_code == 200 else None
+            if isinstance(data, dict) and data.get("ok"):
+                log.info("the points service is awake")
+                return True
+        except (requests.RequestException, ValueError):
+            log.debug("wake: /health not answering yet", exc_info=True)
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(_WAKE_POLL_S)
+    _wake_failed_at[0] = time.monotonic()
+    log.info("the points service did not wake up")
+    return False
 
 
 def _translate(exc):
@@ -104,11 +149,21 @@ class AcceleratorAccountClient:
     def _call(self, method, path, body=None, timeout=_STATUS_TIMEOUT_S, public=False):
         """One request to the points service -> the JSON answer, or ``AccountError``.
         ``public``: anonymous totals the service answers without a login (world map,
-        Field Test record) - the token is sent when there is one, never required."""
+        Field Test record) - the token is sent when there is one, never required.
+        A service that looks asleep is visited like a browser (``_wake_service``) and the
+        request is sent once more when it is up."""
         base = config.points_service_url()
         if not base:
             raise AccountError("not_available", _NOT_AVAILABLE)
         import requests
+        try:
+            return self._call_once(base, requests, method, path, body, timeout, public)
+        except _Asleep:
+            if not _wake_service(base, requests):
+                raise
+        return self._call_once(base, requests, method, path, body, timeout, public)
+
+    def _call_once(self, base, requests, method, path, body, timeout, public):
         token = None
         try:
             token = auth.get_access_token()
@@ -119,7 +174,7 @@ class AcceleratorAccountClient:
             res = requests.request(method, base + path, json=body, timeout=timeout,
                                    headers={"x-authorization": token} if token else {})
         except requests.RequestException as exc:           # unreachable / still waking up
-            raise AccountError("offline", detail=repr(exc)) from exc
+            raise _Asleep("offline", detail=repr(exc)) from exc
         try:
             data = res.json()
         except ValueError:
@@ -135,9 +190,9 @@ class AcceleratorAccountClient:
             raise AccountError(code, MESSAGES[data["error"]].format(reason=reason),
                                detail=f"HTTP {res.status_code} {data['error']}: {reason}")
         if res.status_code >= 500 and res.status_code != 500:
-            raise AccountError("offline", MESSAGES["waking"], detail=f"HTTP {res.status_code}")
+            raise _Asleep("offline", MESSAGES["waking"], detail=f"HTTP {res.status_code}")
         if data is None:
-            raise AccountError("offline", MESSAGES["waking"], detail="not a JSON answer")
+            raise _Asleep("offline", MESSAGES["waking"], detail="not a JSON answer")
         if not res.ok or not isinstance(data, dict):
             raise AccountError("server_error", detail=f"HTTP {res.status_code}")
         return data
