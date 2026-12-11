@@ -81,6 +81,35 @@ class TestContentMode:
         assert "json" in calls
 
 
+class TestJobPaths:
+    """One .ini for both ways: W: paths become /mnt/wdrv for the job."""
+
+    INI = ("[FILE_PATHS]\nPathRoot = W:\\CWatM-Earth-30min\nPathMeteo = W:\\CWatM-Earth-30min\\Danube\n"
+           "PathOut = W:\\output\\x\nPathMaps = $(PathRoot)\nA = $(PathMaps)/fine\n"
+           "Excel_settings_file = $(PathMaps)\\settings\\c.xlsx\n# W:\\a comment\nOther = C:\\Users\\me\\x\n")
+
+    def test_drive_paths_and_placeholder_backslashes_are_converted(self):
+        new, n = ar.to_job_paths(self.INI)
+        assert "PathRoot = /mnt/wdrv/CWatM-Earth-30min\n" in new
+        assert "PathMeteo = /mnt/wdrv/CWatM-Earth-30min/Danube\n" in new
+        assert "PathOut = /mnt/wdrv/output/x\n" in new
+        assert "Excel_settings_file = $(PathMaps)/settings/c.xlsx\n" in new
+        assert n == 4
+
+    def test_comments_and_other_values_stay(self):
+        new, _ = ar.to_job_paths(self.INI)
+        assert "# W:\\a comment" in new and "Other = C:\\Users\\me\\x" in new
+        assert "A = $(PathMaps)/fine" in new and "PathMaps = $(PathRoot)" in new
+
+    def test_nothing_to_convert_changes_nothing(self):
+        text = "[X]\nPathRoot = /mnt/wdrv/a\n"
+        assert ar.to_job_paths(text) == (text, 0)
+
+    def test_windows_line_endings_survive(self):
+        new, n = ar.to_job_paths("PathRoot = W:\\a\r\nB = 1\r\n")
+        assert new == "PathRoot = /mnt/wdrv/a\r\nB = 1\r\n" and n == 1
+
+
 class TestPayload:
     def test_shape(self):
         p = ar.build_dispatch_payload("p", "n", "inhale/s.ini", timeout=100)
@@ -314,3 +343,77 @@ class TestResults:
         app.processEvents()
         assert got == {"folder": str(tmp_path), "n": 2}
         assert [os.path.relpath(s, tmp_path) for s in saved] == ["a.nc", os.path.join("s", "b.csv")]
+
+
+class TestMount:
+    """The project as a drive: the accli command line and the window's button."""
+
+    @pytest.fixture
+    def win(self):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QWidget
+        from src.gui.widgets import accelerator_run_window as w
+        app = QApplication.instance() or QApplication([])
+        win = w.AcceleratorRunWindow(QWidget())
+        yield app, win
+        win.close()
+
+    def test_commands_are_argument_lists_never_a_shell(self):
+        from src.gui.utils import accelerator_mount as am
+        cmd = am.mount_command("cwatm-gui-dev")
+        assert cmd[1:] == ["-m", "accli", "mount", "start", "cwatm-gui-dev", "W:"]
+        assert am.unmount_command()[1:] == ["-m", "accli", "mount", "stop", "W:"]
+        assert am.login_command()[1:] == ["-m", "accli", "login"]
+
+    def test_run_reports_success_and_the_last_lines_of_a_failure(self):
+        from src.gui.utils import accelerator_mount as am
+
+        class Done:
+            def __init__(self, code, out="", err=""):
+                self.returncode, self.stdout, self.stderr = code, out, err
+        assert am.run(["x"], runner=lambda *a, **k: Done(0)) == (True, "ok")
+        ok, text = am.run(["x"], runner=lambda *a, **k: Done(1, "a\nb", "boom\nlast"))
+        assert ok is False and "boom" in text and "last" in text
+
+        def gone(*a, **k):
+            raise OSError("no such file")
+        assert am.run(["x"], runner=gone) == (False, "no such file")
+
+    def test_a_missing_login_is_recognised(self):
+        from src.gui.utils import accelerator_mount as am
+        assert am.needs_login("ERROR: No token found. Please run 'accli login' first.")
+        assert not am.needs_login("Mounted W:")
+
+    def test_the_button_mounts_then_shows_the_drive(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_mount as am
+        state = {"mounted": False}
+        monkeypatch.setattr(am, "available", lambda: True)
+        monkeypatch.setattr(am, "is_mounted", lambda drive=am.DRIVE: state["mounted"])
+        seen = []
+
+        def fake_run(command, stdin_text=None, timeout=0, runner=None):
+            seen.append(command)
+            state["mounted"] = "start" in command
+            return True, "ok"
+        monkeypatch.setattr(am, "run", fake_run)
+        w._refresh_drive()
+        assert w.mount_btn.text() == "Mount"
+        w._mount_clicked()
+        import time
+        t = time.time()
+        while w._mounter is not None and time.time() - t < 5:
+            app.processEvents()
+            time.sleep(0.02)
+        for _ in range(5):
+            app.processEvents()
+        assert seen and seen[0][-2:] == ["cwatm-gui-dev", "W:"]
+        assert w.mount_btn.text() == "Unmount" and "mounted as drive" in w.drive_label.text()
+
+    def test_without_accli_the_button_is_off_and_says_why(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_mount as am
+        monkeypatch.setattr(am, "available", lambda: False)
+        w._refresh_drive()
+        assert not w.mount_btn.isEnabled() and "accli" in w.drive_label.text()

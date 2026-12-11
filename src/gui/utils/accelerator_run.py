@@ -147,6 +147,38 @@ def build_dispatch_payload(project, name, settings_path, timeout=DEFAULT_TIMEOUT
     }
 
 
+# ---------------------------------------------------------------- one .ini for both ways
+_VALUE_LINE_RE = re.compile(r"^(?P<head>\s*[^#;\[=\s][^=]*=\s*)(?P<value>.*?)(?P<tail>\s*)$")
+
+
+def to_job_paths(content, drive="W:"):
+    """The settings text for the job: paths on the mounted drive (``W:\\CWatM-Earth\\x``) become
+    ``/mnt/wdrv/CWatM-Earth/x``, and backslashes in a value with a ``$(...)`` placeholder
+    (``$(PathMaps)\\settings\\a.xlsx``) become ``/`` - the job runs on Linux. So the same
+    ``.ini`` runs locally on the mounted drive and on Accelerator. Comments and every other
+    value stay as they are. Returns ``(new_content, number_of_lines_changed)``."""
+    drive_re = re.compile(r"^" + re.escape(drive) + r"[\\/]*", re.IGNORECASE)
+    out, changed = [], 0
+    for line in content.split("\n"):
+        cr = line.endswith("\r")
+        body = line[:-1] if cr else line
+        m = _VALUE_LINE_RE.match(body)
+        new = body
+        if m:
+            value = m.group("value")
+            v = value
+            if drive_re.match(v):
+                v = "/mnt/wdrv/" + drive_re.sub("", v).replace("\\", "/")
+            elif "$(" in v and "\\" in v:
+                v = v.replace("\\", "/")
+            if v != value:
+                new = m.group("head") + v + m.group("tail")
+        if new != body:
+            changed += 1
+        out.append(new + ("\r" if cr else ""))
+    return "\n".join(out), changed
+
+
 # ---------------------------------------------------------------- the job's log
 def parse_job_log(log_text, project, job_completed):
     """Pure: what the job's log says. ``success`` is ``None`` while unresolved.

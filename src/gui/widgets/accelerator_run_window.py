@@ -14,11 +14,11 @@ import time
 
 from PySide6.QtCore import QThread, Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QCheckBox, QDialog, QFileDialog, QInputDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QVBoxLayout, QApplication,
 )
 
-from src.gui.utils import accelerator_auth, accelerator_run, i18n, theme
+from src.gui.utils import accelerator_auth, accelerator_mount, accelerator_run, i18n, theme
 from src.gui.utils.gui_log import get_logger
 from src.gui.utils.window_geometry import GeometryMemoryMixin, scaled_default_size
 
@@ -82,6 +82,20 @@ class AcceleratorRunWorker(QThread):
                          "Check it in Accelerator.")
 
 
+class _CommandWorker(QThread):
+    """Run one ``accli`` command (the drive: mount, unmount, login) off the GUI thread."""
+
+    done = Signal(bool, str)
+
+    def __init__(self, command, stdin_text=None, parent=None):
+        super().__init__(parent)
+        self._command, self._stdin = command, stdin_text
+
+    def run(self):
+        ok, text = accelerator_mount.run(self._command, self._stdin)
+        self.done.emit(ok, text)
+
+
 class AcceleratorDownloadWorker(QThread):
     """Download every file of a project folder (the run's results) to a local folder."""
 
@@ -130,6 +144,7 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self._main = main_window
         self._worker = None
         self._downloader = None
+        self._mounter = None
         self._started = None
         self._output_dir = ""
         self._project_used = ""
@@ -154,6 +169,17 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         intro.setWordWrap(True)
         intro.setStyleSheet(f"color: {theme.c('text_muted')};")
         lay.addWidget(intro)
+        hint = QLabel(
+            "Which way? Small runs and tests: mount the project as drive W: and run on this "
+            "computer (RUN CWATM). Large or long runs, or when your computer should stay free: "
+            "run on Accelerator with this window. The same settings file works for both.")
+        hint.setWordWrap(True)
+        hint.setObjectName("accelHint")
+        hint.setStyleSheet(
+            f"QLabel#accelHint {{ background-color: {theme.c('surface_bg')}; "
+            f"border: 1px solid {theme.c('border')}; border-radius: 10px; padding: 8px 12px; "
+            f"color: {theme.c('text')}; }}")
+        lay.addWidget(hint)
         grid = QGridLayout()
         grid.addWidget(QLabel("Accelerator project:"), 0, 0)
         self.project_edit = QLineEdit(project)
@@ -177,6 +203,14 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         grid.setColumnStretch(1, 1)
         lay.addLayout(grid)
         self._sync_source()
+        drive = QHBoxLayout()
+        self.drive_label = QLabel("")
+        drive.addWidget(self.drive_label, 1)
+        self.mount_btn = QPushButton("Mount")
+        self.mount_btn.clicked.connect(self._mount_clicked)
+        drive.addWidget(self.mount_btn)
+        lay.addLayout(drive)
+        self._refresh_drive()
         row = QHBoxLayout()
         self.run_btn = QPushButton("Run on Accelerator")
         self.run_btn.clicked.connect(self._toggle)
@@ -207,6 +241,73 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         out.addWidget(self.copy_btn)
         lay.addLayout(out)
 
+    # ---- the project as a drive (W:) ------------------------------------------------
+    def _refresh_drive(self, note=""):
+        mounted = accelerator_mount.is_mounted()
+        if not accelerator_mount.available():
+            self.drive_label.setText("The tool 'accli' is not available in this installation "
+                                     "(install it with: pip install accli).")
+            self.mount_btn.setEnabled(False)
+            return
+        self.mount_btn.setText("Unmount" if mounted else "Mount")
+        self.mount_btn.setEnabled(self._mounter is None)
+        if note:
+            self.drive_label.setText(note)
+        else:
+            self.drive_label.setText("The project is mounted as drive W:." if mounted
+                                     else "The project is not mounted as a drive (W:).")
+
+    def _mount_clicked(self):
+        if accelerator_mount.is_mounted():
+            self._run_mount_command(accelerator_mount.unmount_command(), None, "Unmounting…")
+        else:
+            project = self.project_edit.text().strip() or accelerator_run.DEFAULT_PROJECT
+            self._run_mount_command(accelerator_mount.mount_command(project), None,
+                                    "Mounting… (this can take a minute)")
+
+    def _run_mount_command(self, command, stdin_text, note):
+        self._mounter = _CommandWorker(command, stdin_text, self)
+        self._mounter.done.connect(lambda ok, text, c=command: self._mount_done(ok, text, c))
+        self._mounter.finished.connect(self._mounter_gone)
+        self.mount_btn.setEnabled(False)
+        self.drive_label.setText(note)
+        self._mounter.start()
+
+    def _mounter_gone(self):
+        self._mounter = None
+        self._refresh_drive()
+
+    def _mount_done(self, ok, text, command):
+        if ok:
+            self._refresh_drive()
+            return
+        if accelerator_mount.needs_login(text) and "login" not in command:
+            self._ask_accli_login(command)
+            return
+        self._refresh_drive(f"Could not mount: {text}")
+
+    def _ask_accli_login(self, then):
+        """accli keeps its own login: ask for the code once and pass it to ``accli login``."""
+        code, ok = QInputDialog.getText(
+            self, i18n.tr("Log in for the drive"),
+            i18n.tr("One-time login for the drive: open the Accelerator login page "
+                    "(accelerator.iiasa.ac.at/acli-auth-code), copy the code and enter it here."))
+        if not ok or not code.strip():
+            self._refresh_drive("Mounting needs a one-time login.")
+            return
+        login = _CommandWorker(accelerator_mount.login_command(), code.strip() + "\n", self)
+
+        def after(ok_login, text):
+            self._mounter = None
+            if ok_login:
+                self._run_mount_command(then, None, "Mounting… (this can take a minute)")
+            else:
+                self._refresh_drive(f"Could not mount: {text}")
+        self._mounter = login
+        login.done.connect(after)
+        self.mount_btn.setEnabled(False)
+        login.start()
+
     def _editor_text(self):
         """The settings text of the main window's active tab ("" when none is loaded)."""
         try:
@@ -228,11 +329,13 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         project = self.project_edit.text().strip()
         path = self.settings_edit.text().strip()
         content = None
+        converted = 0
         if self.use_editor.isChecked():
             content = self._editor_text()
             if not content.strip():
                 self._set_status("No settings are open in the GUI.", error=True)
                 return
+            content, converted = accelerator_run.to_job_paths(content)
         if not project or (content is None
                            and not accelerator_run.project_relative_path(project, path)):
             self._set_status("Enter the project and the settings file's path in it.", error=True)
@@ -245,6 +348,9 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         except AttributeError:
             log.debug("could not remember the last project and path", exc_info=True)
         self.log_box.clear()
+        if content is not None and converted:
+            self.log_box.appendPlainText(
+                i18n.tr(f"Paths on drive W: were converted for the job (lines: {converted})."))
         self.out_label.setText("")
         self.copy_btn.setVisible(False)
         self.download_btn.setVisible(False)
@@ -427,4 +533,6 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             if thread is not None:
                 thread.stop()
                 thread.wait(2000)
+        if self._mounter is not None:
+            self._mounter.wait(2000)
         super().closeEvent(event)

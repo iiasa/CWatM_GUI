@@ -1764,6 +1764,10 @@ Tauri client (`tauri-app/src/lib/accelerator/jobs.ts`, `jobStatus.ts`, `outputs.
 - **Progress circle**: the model's own `@@CWATM_GUI:PROGRESS:<pct>@@` markers (polled every 8 s) drive the
   main window's % circle and its elapsed/remaining lines (`_show_progress`) - unless a local run owns the
   circle (`_run_start_time` set).
+- **One .ini for both ways**: `to_job_paths` turns paths on the mounted drive (`W:\...`) and backslashes in `$(...)` values
+  into `/mnt/wdrv/...` for the job (the user's own file is never changed); the window also mounts / unmounts the
+  project as a drive through `accli` (`accelerator_mount.py`, a separate process, `accli`'s own login) and shows a
+  hint on when to use which way.
 - **Results**: *Download and open the results* lists the output folder (`node-items/<base64 path>/`, no
   trailing slash), downloads each file through its presigned URL (`get-file-download-url/`) into a local folder
   of the user's choice (`AcceleratorDownloadWorker`) and opens it in the **Output Explorer**.
