@@ -970,6 +970,18 @@ class TestAcceleratorDialogs:
         for op in OPS:
             assert callable(getattr(client, op)), op
 
+    def test_paste_fills_the_code_from_the_clipboard(self, mw):
+        from PySide6.QtWidgets import QApplication
+        from src.gui.widgets.account_dialogs import AcceleratorLoginDialog
+        d = AcceleratorLoginDialog(mw)
+        QApplication.clipboard().setText("  ab12\n cd34  ")
+        d._paste_code()
+        assert d.ed_code.text() == "ab12 cd34"
+        QApplication.clipboard().setText("")
+        d.ed_code.setText("keep")
+        d._paste_code()                                   # an empty clipboard changes nothing
+        assert d.ed_code.text() == "keep"
+
     def test_login_needs_a_code(self, mw):
         from src.gui.widgets.account_dialogs import AcceleratorLoginDialog
         d = AcceleratorLoginDialog(mw)

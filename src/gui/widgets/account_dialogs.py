@@ -693,7 +693,16 @@ class AcceleratorLoginDialog(_AccountDialogBase):
         self.ed_code.setObjectName("loginCode")
         self.ed_code.setPlaceholderText("code from the Accelerator login page")
         self.ed_code.returnPressed.connect(self._do_login)
-        step2.addWidget(self.ed_code)
+        code_row = QHBoxLayout()
+        code_row.setSpacing(8)
+        code_row.addWidget(self.ed_code, 1)
+        paste = QPushButton("Paste")
+        paste.setObjectName("loginPaste")
+        paste.setAutoDefault(False)
+        paste.setToolTip("Paste the code from the clipboard")
+        paste.clicked.connect(self._paste_code)
+        code_row.addWidget(paste)
+        step2.addLayout(code_row)
         outer.addWidget(self._card("2", step2))
 
         # --- ticks --------------------------------------------------------------
@@ -840,7 +849,7 @@ class AcceleratorLoginDialog(_AccountDialogBase):
                 selection-background-color: {c('sel_bg')};
             }}
             QLineEdit:focus {{ border: 1px solid {c('accent')}; }}
-            QLineEdit#loginCode {{ font-size: 16px; letter-spacing: 1px; }}
+            QLineEdit#loginCode {{ font-size: 14px; }}
             QPushButton {{
                 background-color: transparent;
                 color: {c('text')};
@@ -867,6 +876,15 @@ class AcceleratorLoginDialog(_AccountDialogBase):
             }}
             QPushButton#loginLink:hover {{ text-decoration: underline; border: none; }}
         """)
+
+    def _paste_code(self):
+        """Fill the code box from the clipboard (the code is copied on the Accelerator
+        page); spaces and line breaks around it are dropped."""
+        from PySide6.QtWidgets import QApplication
+        text = (QApplication.clipboard().text() or "").strip()
+        if text:
+            self.ed_code.setText(" ".join(text.split()))
+            self.ed_code.setFocus()
 
     def _open_login_page(self):
         open_link(accelerator_config.AUTH_CODE_URL)
