@@ -874,9 +874,18 @@ class AccountMixin:
         try:
             btn.setText(account_button_text(self._account_state, self._account_status,
                                             self._waiting_runs()))
+            btn.setToolTip(self._button_tooltip())
             self._resize_menu_corner()
         except RuntimeError:
             log.debug("account button already gone", exc_info=True)
+
+    def _button_tooltip(self):
+        """The account button's tooltip; while runs wait it also says why."""
+        tip = account_button_tooltip(self._account_state, self._account_status)
+        problem = getattr(self, "_award_problem", "")
+        if problem and self._waiting_runs():
+            tip += "\n" + i18n.tr(f"Runs are waiting: {problem}")
+        return tip
 
     def _resize_menu_corner(self):
         """QMenuBar sizes its corner widget only when it is set or shown/hidden (its
@@ -994,6 +1003,7 @@ class AccountMixin:
             if kept:
                 account_runs.add_pending(uid, meta, user, gauge)
             log.info("run not counted: %s %s", code, message)
+            self._award_problem = i18n.tr(message) if message else str(code)
             if quiet and not getattr(self, "_quiet_failure_said", False):
                 # a recovery stays quiet per run, but a failure is said ONCE - with its reason
                 self._quiet_failure_said = True
@@ -1014,6 +1024,7 @@ class AccountMixin:
             return
         status = (result or {}).get("status")
         self._quiet_failure_said = False                  # the service answers again
+        self._award_problem = ""
         if status in ("awarded", "same_settings"):
             account_runs.record_confirmed(user, meta, gauge)   # the durable memory
         if status in _AWARD_FINAL:
@@ -1088,8 +1099,7 @@ class AccountMixin:
         try:
             btn.setText(account_button_text(self._account_state, self._account_status,
                                              self._waiting_runs()))
-            btn.setToolTip(account_button_tooltip(self._account_state,
-                                                  self._account_status))
+            btn.setToolTip(self._button_tooltip())
             self._resize_menu_corner()
         except RuntimeError:
             log.debug("account button already gone", exc_info=True)
