@@ -115,11 +115,10 @@ Measured from the job log (job 27372): **"This app stops after 1440 minutes with
 (IDLE_TIMEOUT_MINUTES) and restarts fresh on the next visit"**, and **"Stopping: idle, no visitor within
 15 minutes of starting"**. So the service is an app **on demand**: it is *not* meant to be kept alive by
 re-dispatching it (a dispatched job nobody visits stops after 15 minutes - `tools/points_watchdog.py` only
-helps when the job has really ended). The gateway wakes a sleeping app for a *browser visit*; other clients
-get an empty 503. Therefore `AcceleratorAccountClient._call` visits `/health` like a browser
-(`_wake_service`: browser User-Agent + `Accept: text/html`) when a request finds the service asleep, waits up
-to two minutes for `{"ok": true}` and repeats the request. Accelerator plans to make the gateway hold such
-requests itself; this then costs nothing.
+helps when the job has really ended). Any request counts as a visit (confirmed by Accelerator) and wakes a sleeping app - but the gateway
+answers it at once with an empty 503 instead of holding it. Therefore `AcceleratorAccountClient._call`
+waits for `/health` (`_wake_service`, up to two minutes) when a request finds the service asleep and repeats
+the request. Accelerator plans to make the gateway hold such requests itself; this then costs nothing.
 
 **Open problem on Accelerator's side:** when an app stops, the agent tries to upload the files the job wrote
 to `/mnt/wdrv` and then deletes them. In job 27372 the upload failed ("hf_xet upload failed ... No such file or

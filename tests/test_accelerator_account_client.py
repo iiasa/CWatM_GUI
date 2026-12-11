@@ -54,7 +54,7 @@ def _no_waiting(monkeypatch):
     """The wake-up wait is real time; the tests that exercise it set their own values."""
     monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 0)
     monkeypatch.setattr(AAC, "_WAKE_POLL_S", 0)
-    AAC._wake_failed_at[0] = 0.0
+    AAC._wake_failed_at[0] = float('-inf')
 
 
 @pytest.fixture
@@ -370,7 +370,7 @@ class SeqRequests(FakeRequests):
 
 
 class TestWakeUp:
-    """A sleeping service is visited like a browser, then the request goes out again."""
+    """A sleeping service is waited for on /health, then the request goes out again."""
 
     ME = {"uid": 315, "earned_points": 7, "balance": 7, "badges": [], "next_badge": None}
 
@@ -389,8 +389,7 @@ class TestWakeUp:
         status = AAC.AcceleratorAccountClient().get_status()
         assert status["earned_points"] == 7
         wake = [c for c in f.calls if c[1].endswith("/health")]
-        assert wake and "Mozilla" in wake[0][4]["User-Agent"]    # visited like a browser
-        assert "text/html" in wake[0][4]["Accept"]
+        assert wake                                              # /health was asked
         assert f.calls[-1][1].endswith("/me")
 
     def test_a_service_that_does_not_wake_fails_and_the_next_call_fails_fast(

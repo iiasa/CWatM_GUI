@@ -33,18 +33,14 @@ import time
 
 _STATUS_TIMEOUT_S = 30
 _WAKE_TIMEOUT_S = 150          # a sleeping service takes 1-2 minutes to wake
-# An Accelerator app that slept (no connection for 24 h) starts again only for a *visit*
-# to its address - the gateway answers other clients with an empty 503 and does not wake
-# it. So a request that finds it asleep first visits it like a browser and waits here.
+# An Accelerator app that slept (no connection for 24 h) starts again for any request to its
+# address (confirmed by Accelerator) - but the gateway answers that first request with an
+# empty 503 at once. So a request that finds the service asleep waits here for /health and
+# then repeats itself.
 _WAKE_WAIT_S = 120
 _WAKE_POLL_S = 5
 _WAKE_RETRY_AFTER_S = 120      # after a wake that failed, later calls fail fast for this long
-_BROWSER_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
-}
-_wake_failed_at = [0.0]
+_wake_failed_at = [float('-inf')]      # monotonic time of the last failed wake
 
 _NOT_AVAILABLE = "The CWatM points service is not configured in this version."
 
@@ -55,17 +51,17 @@ class _Asleep(AccountError):
 
 
 def _wake_service(base, requests):
-    """Visit ``base`` like a browser and wait until ``/health`` answers ``{"ok": true}``.
-    True when the service is up. After a failed wake the next calls return False at once
-    for ``_WAKE_RETRY_AFTER_S``, so a service that is really down does not hold every call."""
+    """Ask ``base`` ``/health`` until it answers ``{"ok": true}`` (the first request already
+    wakes a sleeping app). True when the service is up. After a failed wake the next calls
+    return False at once for ``_WAKE_RETRY_AFTER_S``, so a service that is really down does
+    not hold every call."""
     if _WAKE_WAIT_S <= 0 or time.monotonic() - _wake_failed_at[0] < _WAKE_RETRY_AFTER_S:
         return False
-    log.info("the points service looks asleep - visiting it to wake it")
+    log.info("the points service looks asleep - waiting for it to wake up")
     deadline = time.monotonic() + _WAKE_WAIT_S
     while True:
         try:
-            res = requests.request("GET", base + "/health", timeout=15,
-                                   headers=_BROWSER_HEADERS)
+            res = requests.request("GET", base + "/health", timeout=15)
             data = res.json() if res.status_code == 200 else None
             if isinstance(data, dict) and data.get("ok"):
                 log.info("the points service is awake")
