@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from src.gui.utils.cwatm_worker import CWatMWorker
 from src.gui.utils.cwatm_process_worker import CWatMProcessWorker
 from src.gui.utils import display_format
+from src.gui.utils import i18n
 from src.gui.utils import model_launcher
 from src.gui.utils import run_ledger
 from src.gui.utils import theme
@@ -347,19 +348,57 @@ class RunControllerMixin:
                 "Model (user defined): %s\n" % model_launcher.display(
                     user_command[0], list(user_command[1]) + [file_path] + flags),
                 True)
+        run_path = self._local_run_copy(file_path, run_content)
         if getattr(self, "_run_subprocess_enabled", True):
             # Run from the working directory (File > Change Working Dir; by default
             # the settings file's own folder) so relative paths resolve from there.
             self.cwatm_worker = CWatMProcessWorker(
-                file_path, self, working_dir=self.working_dir() or None,
+                run_path, self, working_dir=self.working_dir() or None,
                 flags=flags, command=user_command)
         else:
-            self.cwatm_worker = CWatMWorker(file_path, flags, self)
+            self.cwatm_worker = CWatMWorker(run_path, flags, self)
         self.cwatm_worker.finished.connect(self.on_cwatm_finished)
         self.cwatm_worker.error.connect(self.on_cwatm_error)
         self.cwatm_worker.progress.connect(self.on_cwatm_progress)
         self.cwatm_worker.start()
     
+    def _local_run_copy(self, file_path, content):
+        """Settings written for Accelerator name their data ``/mnt/wdrv/...``. When the
+        Accelerator project is mounted as drive W:, the local run reads a **temporary copy**
+        next to the file with those paths turned into ``W:\\...`` - the user's file is not
+        touched, and the Journal still names the original. Returns the path to run."""
+        self._drop_local_run_copy()
+        if not content or "/mnt/wdrv" not in content:
+            return file_path
+        try:
+            from src.gui.utils import accelerator_mount, accelerator_run
+            if not accelerator_mount.is_mounted():
+                return file_path
+            converted, count = accelerator_run.to_drive_paths(content)
+            if not count:
+                return file_path
+            folder, name = os.path.split(file_path)
+            copy = os.path.join(folder, f".{name}.local_run.ini")
+            with open(copy, "w", encoding="utf-8", newline="") as handle:
+                handle.write(converted)
+        except Exception:
+            log.warning("could not make the local copy with drive paths", exc_info=True)
+            return file_path
+        self._local_run_tmp = copy
+        self.append_to_cwatminfo(
+            i18n.tr(f"Paths /mnt/wdrv/... were turned into the mounted drive W: for this run "
+                    f"(lines: {count}); your file is unchanged.") + "\n")
+        return copy
+
+    def _drop_local_run_copy(self):
+        copy = getattr(self, "_local_run_tmp", None)
+        self._local_run_tmp = None
+        if copy:
+            try:
+                os.remove(copy)
+            except OSError:
+                log.debug("local run copy already gone", exc_info=True)
+
     def on_cwatm_progress(self, value):
         """Handle CWatM execution progress updates (queued signal on the GUI thread;
         the event loop repaints once this slot returns - no processEvents needed)."""
@@ -495,6 +534,7 @@ class RunControllerMixin:
             self._close_output_file_handle()
 
     def on_cwatm_finished(self, success, last_dis):
+        self._drop_local_run_copy()
         """Handle CWatM execution completion"""
         if success:
             # Format last discharge with the global display decimals
@@ -523,6 +563,7 @@ class RunControllerMixin:
         self._set_tools_enabled(True)
 
     def on_cwatm_error(self, error_message):
+        self._drop_local_run_copy()
         """Handle CWatM execution error"""
         print(f"CWatM execution error: {error_message}", file=sys.stderr)
         self.status_bar.showMessage(f"CWatM execution error: {error_message}")
@@ -633,6 +674,7 @@ class RunControllerMixin:
             # model hangs in C code, and needs no in-GUI file cleanup.
             try:
                 self.cwatm_worker.stop()
+                self._drop_local_run_copy()
                 print("CWatM process stopped (killed) by user", file=sys.stderr)
                 self.status_bar.showMessage("CWatM execution stopped by user")
             except Exception as e:

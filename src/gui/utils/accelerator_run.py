@@ -179,6 +179,25 @@ def to_job_paths(content, drive="W:"):
     return "\n".join(out), changed
 
 
+def to_drive_paths(content, drive="W:"):
+    """The reverse of :func:`to_job_paths` for a LOCAL run on the mounted drive:
+    ``/mnt/wdrv/CWatM-Earth/x`` -> ``W:\\CWatM-Earth\\x`` in the values that start with it.
+    Returns ``(new_content, number_of_lines_changed)``; comments and other values stay."""
+    out, changed = [], 0
+    for line in content.split("\n"):
+        cr = line.endswith("\r")
+        body = line[:-1] if cr else line
+        m = _VALUE_LINE_RE.match(body)
+        new = body
+        if m and m.group("value").startswith("/mnt/wdrv"):
+            rest = m.group("value")[len("/mnt/wdrv"):].lstrip("/")
+            new = m.group("head") + drive + "\\" + rest.replace("/", "\\") + m.group("tail")
+        if new != body:
+            changed += 1
+        out.append(new + ("\r" if cr else ""))
+    return "\n".join(out), changed
+
+
 # ---------------------------------------------------------------- the job's log
 def parse_job_log(log_text, project, job_completed):
     """Pure: what the job's log says. ``success`` is ``None`` while unresolved.

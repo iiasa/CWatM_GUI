@@ -12,7 +12,7 @@ here, so the job itself runs to its end or its timeout.
 import os
 import time
 
-from PySide6.QtCore import QThread, Qt, Signal
+from PySide6.QtCore import QThread, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QFileDialog, QInputDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QVBoxLayout, QApplication,
@@ -227,6 +227,9 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             f"color: {theme.c('out_text')}; border: 1px solid {theme.c('out_border')}; "
             f"font-family: Consolas, monospace; }}")
         lay.addWidget(self.log_box, 1)
+        self.auto_download = QCheckBox("Download the results automatically when the run has finished")
+        self.auto_download.toggled.connect(self._auto_download_toggled)
+        lay.addWidget(self.auto_download)
         out = QHBoxLayout()
         self.out_label = QLabel("")
         self.out_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -456,6 +459,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self._show_log(text)
         self._show_output(parsed)
         if parsed.get("success"):
+            if self.auto_download.isChecked() and self._output_dir:
+                QTimer.singleShot(0, lambda: self._download_results(automatic=True))
             self._show_progress(100)
             self._show_progress(None, final="run time")
             dis = parsed.get("last_discharge")
@@ -472,21 +477,38 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def _on_failed(self, reason):
         self._set_status(i18n.tr(reason), error=True)
 
-    def _download_results(self):
+    def _results_folder(self, ask=True):
+        """The local folder for downloaded results: the one used before (this session),
+        else - when ``ask`` - one the user picks. "" = none."""
+        folder = getattr(self._main, "_accelerator_results_dir", "")
+        if folder or not ask:
+            return folder
+        start = os.path.expanduser("~")
+        folder = QFileDialog.getExistingDirectory(
+            self, i18n.tr("Folder for the downloaded results"), start)
+        if folder:
+            try:
+                setattr(self._main, "_accelerator_results_dir", folder)
+            except AttributeError:
+                log.debug("could not remember the results folder", exc_info=True)
+        return folder
+
+    def _auto_download_toggled(self, on):
+        if on and not self._results_folder(ask=True):
+            self.auto_download.blockSignals(True)
+            self.auto_download.setChecked(False)          # no folder chosen: stay off
+            self.auto_download.blockSignals(False)
+
+    def _download_results(self, automatic=False):
         if self._downloader is not None:
-            self._downloader.stop()
+            if not automatic:
+                self._downloader.stop()
             return
         if not self._output_dir:
             return
-        start = getattr(self._main, "_accelerator_results_dir", "") or os.path.expanduser("~")
-        folder = QFileDialog.getExistingDirectory(
-            self, i18n.tr("Folder for the downloaded results"), start)
+        folder = self._results_folder(ask=not automatic)
         if not folder:
             return
-        try:
-            setattr(self._main, "_accelerator_results_dir", folder)
-        except AttributeError:
-            log.debug("could not remember the results folder", exc_info=True)
         dest = os.path.join(folder, os.path.basename(self._output_dir.rstrip("/")))
         project = self._project_used or self.project_edit.text().strip()
         self._downloader = AcceleratorDownloadWorker(project, self._output_dir, dest, self)

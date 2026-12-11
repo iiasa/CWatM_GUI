@@ -440,3 +440,102 @@ class TestMount:
         monkeypatch.setattr(am, "available", lambda: False)
         w._refresh_drive()
         assert not w.mount_btn.isEnabled() and "accli" in w.drive_label.text()
+
+
+class TestLocalRunOnTheMountedDrive:
+    INI = "[FILE_PATHS]\nPathRoot = /mnt/wdrv/CWatM-Earth-30min\nPathOut = /mnt/wdrv/output/x\nA = 1\n# /mnt/wdrv/c\n"
+
+    def test_to_drive_paths_is_the_reverse(self):
+        new, n = ar.to_drive_paths(self.INI)
+        assert "PathRoot = W:\\CWatM-Earth-30min\n" in new and "PathOut = W:\\output\\x\n" in new
+        assert "# /mnt/wdrv/c" in new and "A = 1" in new and n == 2
+        # and back again
+        back, _ = ar.to_job_paths(new)
+        assert back == self.INI
+
+    def test_a_local_run_reads_a_converted_copy_and_the_original_is_untouched(self, tmp_path, monkeypatch):
+        import os
+        from src.gui.components.run_controller import RunControllerMixin
+        from src.gui.utils import accelerator_mount
+        monkeypatch.setattr(accelerator_mount, "is_mounted", lambda drive="W:": True)
+        ini = tmp_path / "s.ini"
+        ini.write_text(self.INI, encoding="utf-8")
+
+        class Host:
+            notes = []
+            _local_run_tmp = None
+
+            def append_to_cwatminfo(self, text, *a):
+                self.notes.append(text)
+            _drop_local_run_copy = RunControllerMixin._drop_local_run_copy
+        host = Host()
+        copy = RunControllerMixin._local_run_copy(host, str(ini), self.INI)
+        assert copy != str(ini) and os.path.dirname(copy) == str(tmp_path)
+        assert "PathRoot = W:" in open(copy, encoding="utf-8").read()
+        assert ini.read_text(encoding="utf-8") == self.INI          # unchanged
+        assert any("unchanged" in n or "unverändert" in n for n in host.notes)
+        host._drop_local_run_copy()
+        assert not os.path.exists(copy)
+
+    def test_without_the_drive_or_without_wdrv_paths_the_file_runs_as_it_is(self, tmp_path, monkeypatch):
+        from src.gui.components.run_controller import RunControllerMixin
+        from src.gui.utils import accelerator_mount
+
+        class Host:
+            _local_run_tmp = None
+            def append_to_cwatminfo(self, *a): pass
+            _drop_local_run_copy = RunControllerMixin._drop_local_run_copy
+        ini = tmp_path / "s.ini"
+        ini.write_text(self.INI, encoding="utf-8")
+        monkeypatch.setattr(accelerator_mount, "is_mounted", lambda drive="W:": False)
+        assert RunControllerMixin._local_run_copy(Host(), str(ini), self.INI) == str(ini)
+        monkeypatch.setattr(accelerator_mount, "is_mounted", lambda drive="W:": True)
+        assert RunControllerMixin._local_run_copy(Host(), str(ini), "PathRoot = W:\\a\n") == str(ini)
+
+
+class TestAutoDownload:
+    @pytest.fixture
+    def win(self):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QWidget
+        from src.gui.widgets import accelerator_run_window as w
+        app = QApplication.instance() or QApplication([])
+        parent = QWidget()
+        win = w.AcceleratorRunWindow(parent)
+        yield app, win, parent
+        _dispose(app, win, parent)
+
+    def test_a_finished_run_downloads_by_itself_when_ticked_and_a_folder_is_known(self, win, monkeypatch, tmp_path):
+        app, w, parent = win
+        parent._accelerator_results_dir = str(tmp_path)
+        started = []
+        monkeypatch.setattr(w, "_download_results", lambda automatic=False: started.append(automatic))
+        w._output_dir = "p/output/run-1"
+        w.auto_download.setChecked(True)
+        w._on_done({"success": True, "output_dir": "p/output/run-1", "last_discharge": 1.0,
+                    "error": None}, "log")
+        app.processEvents()
+        assert started == [True]
+
+    def test_not_ticked_or_a_failed_run_downloads_nothing(self, win, monkeypatch, tmp_path):
+        app, w, parent = win
+        parent._accelerator_results_dir = str(tmp_path)
+        started = []
+        monkeypatch.setattr(w, "_download_results", lambda automatic=False: started.append(automatic))
+        w._output_dir = "p/output/run-1"
+        w._on_done({"success": True, "output_dir": "p/output/run-1", "last_discharge": 1.0,
+                    "error": None}, "log")
+        w.auto_download.setChecked(True)
+        w._on_done({"success": False, "output_dir": "p/output/run-1", "last_discharge": None,
+                    "error": "x"}, "log")
+        app.processEvents()
+        assert started == []
+
+    def test_ticking_without_a_folder_asks_and_stays_off_when_cancelled(self, win, monkeypatch):
+        app, w, parent = win
+        from src.gui.widgets import accelerator_run_window as mod
+        monkeypatch.setattr(mod.QFileDialog, "getExistingDirectory", lambda *a, **k: "")
+        w.auto_download.setChecked(True)
+        assert not w.auto_download.isChecked()
+

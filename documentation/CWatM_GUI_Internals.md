@@ -1768,9 +1768,13 @@ Tauri client (`tauri-app/src/lib/accelerator/jobs.ts`, `jobStatus.ts`, `outputs.
   into `/mnt/wdrv/...` for the job (the user's own file is never changed); the window also mounts / unmounts the
   project as a drive through `accli` (`accelerator_mount.py`, a separate process, `accli`'s own login) and shows a
   hint on when to use which way.
+- **Local run on the mounted drive**: settings written for Accelerator (`/mnt/wdrv/...`) run locally too: with W: mounted,
+  `run_controller._local_run_copy` runs a temporary copy next to the file with the paths turned into `W:\...`
+  (`to_drive_paths`), removed when the run ends; the user's file and the Journal entry stay as they are.
 - **Results**: *Download and open the results* lists the output folder (`node-items/<base64 path>/`, no
   trailing slash), downloads each file through its presigned URL (`get-file-download-url/`) into a local folder
-  of the user's choice (`AcceleratorDownloadWorker`) and opens it in the **Output Explorer**.
+  of the user's choice (`AcceleratorDownloadWorker`) and opens it in the **Output Explorer**; the tick *Download the
+  results automatically* does that when a run succeeds (the folder is asked once per session).
 - **Limits**: no cancel call (Stop = stop watching); not in the Journal, no points; the project
   and path are kept for the session only (nothing new is stored); results stay in the project
   (`<project>/output/run-…`) until downloaded.
