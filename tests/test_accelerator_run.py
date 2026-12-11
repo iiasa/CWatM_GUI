@@ -4,6 +4,21 @@ import pytest
 from src.gui.utils import accelerator_run as ar
 
 
+def _dispose(app, *widgets):
+    """Close the windows and run their deletion now, parent and child in a known order
+    (the same rule as ``test_account_ui._dispose``: a pending deleteLater or a parent freed
+    by Python before its child corrupted the heap in a later test)."""
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QWidget
+    for w in widgets:
+        for child in w.findChildren(QWidget):
+            if child.isWindow():
+                child.close()
+        w.close()
+        w.deleteLater()
+    app.sendPostedEvents(None, QEvent.DeferredDelete)
+
+
 class TestPaths:
     @pytest.mark.parametrize("given", [
         "inhale/s.ini", "cwatm-gui-dev/inhale/s.ini", "/mnt/wdrv/inhale/s.ini",
@@ -198,9 +213,13 @@ class TestWindow:
         from src.gui.utils import accelerator_auth
         from src.gui.widgets import accelerator_run_window as w
         app = QApplication.instance() or QApplication([])
-        win = w.AcceleratorRunWindow(QWidget())
+        parent = QWidget()
+        win = w.AcceleratorRunWindow(parent)
         yield app, win
-        win.close()
+        for thread in (win._worker, win._downloader, win._mounter):
+            if thread is not None:
+                thread.wait(3000)
+        _dispose(app, win, parent)
 
     def _wait(self, app, win):
         import time
@@ -355,9 +374,13 @@ class TestMount:
         from PySide6.QtWidgets import QApplication, QWidget
         from src.gui.widgets import accelerator_run_window as w
         app = QApplication.instance() or QApplication([])
-        win = w.AcceleratorRunWindow(QWidget())
+        parent = QWidget()
+        win = w.AcceleratorRunWindow(parent)
         yield app, win
-        win.close()
+        for thread in (win._worker, win._downloader, win._mounter):
+            if thread is not None:
+                thread.wait(3000)
+        _dispose(app, win, parent)
 
     def test_commands_are_argument_lists_never_a_shell(self):
         from src.gui.utils import accelerator_mount as am
