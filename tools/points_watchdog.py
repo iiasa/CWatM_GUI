@@ -1,0 +1,82 @@
+"""Keep the CWatM points service running: start it again when it is down.
+
+    python tools/points_watchdog.py            # check, and dispatch only if it is down
+    python tools/points_watchdog.py --check    # only check (exit 0 = up, 1 = down)
+
+Asks ``<points service>/health``. Up -> nothing happens. Down (no answer, 5xx, or no
+``{"ok": true}``) -> ``python -m accli dispatch cwatm-points-ledger points_service`` in
+``accelerator_backend/`` - the same command as by hand. If Accelerator answers that the
+tunnel name is still in use, the old job is still running (just slow to answer): nothing
+is started twice, the next run looks again.
+
+Meant for the Windows Task Scheduler on a computer that is logged in to ``accli``; the
+service's job ends after 7 days at the latest (see ``accelerator_backend/README.md``).
+Every run appends one line to ``points_watchdog.log`` next to this file.
+"""
+
+import datetime
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "points_watchdog.log")
+PROJECT, ROUTINE = "cwatm-points-ledger", "points_service"
+
+
+def is_up(url, get=None, timeout=90):
+    """True when ``url/health`` answers ``{"ok": true}``."""
+    if get is None:
+        import requests
+        get = requests.get
+    try:
+        res = get(url.rstrip("/") + "/health", timeout=timeout)
+        return res.status_code == 200 and bool(res.json().get("ok"))
+    except Exception:                       # unreachable, not JSON, ... = down
+        return False
+
+
+def dispatch(run=subprocess.run):
+    """Start the service; returns (started, text)."""
+    done = run([sys.executable, "-m", "accli", "dispatch", PROJECT, ROUTINE],
+               cwd=os.path.join(ROOT, "accelerator_backend"),
+               capture_output=True, text=True, timeout=600)
+    text = ((done.stdout or "") + (done.stderr or "")).strip()
+    if done.returncode == 0:
+        return True, "dispatched"
+    if "is in use by your job" in text:
+        return False, "the old job still runs (slow to answer) - not started twice"
+    return False, "dispatch failed: " + text[-300:].replace("\n", " ")
+
+
+def log(message):
+    line = f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  {message}"
+    print(line)
+    try:
+        with open(LOG, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except OSError:
+        print("(could not write the log file)")
+
+
+def main(argv=None):
+    from src.gui.utils import accelerator_config
+    argv = sys.argv[1:] if argv is None else argv
+    url = accelerator_config.points_service_url()
+    if not url:
+        log("points service switched off (no address)")
+        return 0
+    if is_up(url):
+        log("up")
+        return 0
+    if "--check" in argv:
+        log("DOWN")
+        return 1
+    started, text = dispatch()
+    log("DOWN - " + text)
+    return 0 if started else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -41,3 +41,4 @@ cwatm_out.txt
 gui.log
 *.orig
 *.rej
+tools/points_watchdog.log

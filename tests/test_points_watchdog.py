@@ -1,0 +1,67 @@
+"""The watchdog decides from /health and starts the service only when it is down."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+import points_watchdog as wd
+
+
+class R:
+    def __init__(self, status=200, data=None):
+        self.status_code, self._data = status, data if data is not None else {"ok": True}
+
+    def json(self):
+        if self._data is ValueError:
+            raise ValueError("not json")
+        return self._data
+
+
+def test_up_when_health_says_ok():
+    assert wd.is_up("https://x", get=lambda u, timeout: R()) is True
+
+
+def test_down_on_503_html_or_no_answer():
+    assert wd.is_up("https://x", get=lambda u, timeout: R(503, ValueError)) is False
+    assert wd.is_up("https://x", get=lambda u, timeout: R(200, ValueError)) is False
+    assert wd.is_up("https://x", get=lambda u, timeout: R(200, {"ok": False})) is False
+
+    def boom(u, timeout):
+        raise OSError("unreachable")
+    assert wd.is_up("https://x", get=boom) is False
+
+
+class Done:
+    def __init__(self, code, out="", err=""):
+        self.returncode, self.stdout, self.stderr = code, out, err
+
+
+def test_dispatch_started():
+    assert wd.dispatch(run=lambda *a, **k: Done(0, "ok")) == (True, "dispatched")
+
+
+def test_a_running_old_job_is_not_started_twice():
+    ok, text = wd.dispatch(run=lambda *a, **k: Done(
+        1, "", "Tunnel name 'cwatm-points' is in use by your job #1, which is still running"))
+    assert ok is False and "not started twice" in text
+
+
+def test_another_failure_is_reported():
+    ok, text = wd.dispatch(run=lambda *a, **k: Done(1, "", "token expired"))
+    assert ok is False and "token expired" in text
+
+
+def test_main_does_nothing_when_up(monkeypatch, tmp_path):
+    monkeypatch.setattr(wd, "LOG", str(tmp_path / "w.log"))
+    monkeypatch.setattr(wd, "is_up", lambda url: True)
+    called = []
+    monkeypatch.setattr(wd, "dispatch", lambda: called.append(1) or (True, "x"))
+    assert wd.main([]) == 0 and not called
+
+
+def test_main_dispatches_when_down_and_check_only_does_not(monkeypatch, tmp_path):
+    monkeypatch.setattr(wd, "LOG", str(tmp_path / "w.log"))
+    monkeypatch.setattr(wd, "is_up", lambda url: False)
+    called = []
+    monkeypatch.setattr(wd, "dispatch", lambda: called.append(1) or (True, "dispatched"))
+    assert wd.main(["--check"]) == 1 and not called
+    assert wd.main([]) == 0 and called

@@ -100,3 +100,13 @@ in the GUI (`(+n)`); the GUI keeps trying (every 45 s, then every 5 min) and sen
 service is back. After 7 days at the latest the job ends: dispatch it again (`accli dispatch
 cwatm-points-ledger points_service`), after stopping the old one if it still runs. Check with
 `python -m accli jobs cwatm-points-ledger` and `python tools/points_check.py`.
+
+### Starting it again by itself
+`python tools/points_watchdog.py` asks `/health` and runs the dispatch only when the service is down
+(it never starts a second one while the old job still answers "tunnel name in use"). Run it daily from
+the Windows Task Scheduler on a computer logged in to `accli`:
+
+    schtasks /Create /SC DAILY /ST 08:00 /TN "CWatM points watchdog" /TR "cmd /c cd /d <repo> && python tools\points_watchdog.py"
+
+Each run adds one line to `tools/points_watchdog.log`.
+
