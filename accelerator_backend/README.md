@@ -92,3 +92,11 @@ exactly what this service stores; the tests tie them together.
 
 The earlier GitHub-Actions validator, job-dispatch writer and manual probes were removed:
 users cannot read or write the ledger project, and a refresh token is single-use.
+
+## The job must not time out
+`wkube.py` sets `timeout=604800` (7 days, the longest a job may live). With `timeout=3600` the service
+was **killed after one hour** (job 26284: created 14:24, KILLED an hour later) and every run waited
+in the GUI (`(+n)`); the GUI keeps trying (every 45 s, then every 5 min) and sends the runs when the
+service is back. After 7 days at the latest the job ends: dispatch it again (`accli dispatch
+cwatm-points-ledger points_service`), after stopping the old one if it still runs. Check with
+`python -m accli jobs cwatm-points-ledger` and `python tools/points_check.py`.

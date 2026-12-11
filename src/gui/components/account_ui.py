@@ -41,6 +41,10 @@ _RESTORE_DELAY_MS = 2500
 # service never needs a new login from the user.
 _AWARD_RETRY_MS = 45000
 _AWARD_RETRY_MAX = 12
+# After those quick tries a waiting run is still not given up: one more try every
+# _AWARD_SLOW_RETRY_MS for as long as the GUI is open and logged in, so a service that
+# comes back hours later (or is restarted by hand) is found without a new start.
+_AWARD_SLOW_RETRY_MS = 5 * 60 * 1000
 
 # Worker operations whose result is the full status dict of the logged-in user.
 _STATUS_OPS = {"restore", "login", "get_status", "update_profile", "buy",
@@ -954,14 +958,15 @@ class AccountMixin:
             timer.setSingleShot(True)
             timer.timeout.connect(self._retry_awards)
             self._award_retry_timer = timer
-        if left > 0 and not timer.isActive():
-            timer.start(_AWARD_RETRY_MS)
+        if not timer.isActive():
+            timer.start(_AWARD_RETRY_MS if left > 0 else _AWARD_SLOW_RETRY_MS)
 
     def _retry_awards(self):
         user = self._account_username()
         if not user or not account_runs.pending_for(user):
             return
-        self._award_retry_left = getattr(self, "_award_retry_left", _AWARD_RETRY_MAX) - 1
+        self._award_retry_left = max(
+            0, getattr(self, "_award_retry_left", _AWARD_RETRY_MAX) - 1)
         if self._account_state == "logged_in":
             self._send_pending_awards()
         elif self._account_state == "offline":

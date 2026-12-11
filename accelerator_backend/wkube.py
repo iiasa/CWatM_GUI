@@ -26,7 +26,8 @@ points_service = WKubeTask(
     required_ram=0.5,
     required_storage_local=1,
     required_storage_workflow=1,
-    timeout=3600,                                   # ignored for interactive routines
+    timeout=604800,                                 # 7 days, the longest a job may live (3600 ended the
+                                                    # service after an hour when it was not ignored)
     conf={
         "interactive_socket": "0.0.0.0:8000",
         "TUNNEL_NAME": "cwatm-points",

@@ -1216,14 +1216,15 @@ class TestAwardRetry:
         h._retry_awards()
         assert any(op == "award_run" for op, _a, _k in h.fake.sent)
 
-    def test_the_retries_stop_after_the_limit(self, h):
+    def test_after_the_quick_tries_a_slow_retry_never_gives_up(self, h):
         h._on_account_succeeded("login", STATUS)
         h._award_fifo.append(("u1", {"timesteps": 60}, "Blabla", None))
         h._on_award_answer(None, "offline", "waking")
         h._award_retry_timer.stop()
         h._award_retry_left = 0
         h._schedule_award_retry()
-        assert not h._award_retry_timer.isActive()
+        assert h._award_retry_timer.isActive()
+        assert h._award_retry_timer.interval() == account_ui._AWARD_SLOW_RETRY_MS
 
 
 class TestResendJournalRuns:
