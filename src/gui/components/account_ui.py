@@ -651,13 +651,17 @@ class AccountMixin:
         if self._account_state != "logged_in" or not user:
             return "Log in first - then the runs of the Journal can be sent again."
         queued = 0
+        seen = set()
         for entry in run_ledger.load_entries():          # newest first
             if queued >= account_runs.MAX_PENDING:
                 break
             if not account_runs.qualifies(entry):
                 continue
-            account_runs.add_pending(entry["uid"], account_runs.run_meta(entry, GUI_VERSION),
-                                     user, account_runs.location_of(entry))
+            meta = account_runs.run_meta(entry, GUI_VERSION)
+            if meta.get("settings_hash") in seen:         # the service counts a setup once
+                continue
+            seen.add(meta.get("settings_hash"))
+            account_runs.add_pending(entry["uid"], meta, user, account_runs.location_of(entry))
             queued += 1
         self._send_pending_awards()
         text = f"CWatM account: runs sent again from the Journal: {queued}."
@@ -901,13 +905,18 @@ class AccountMixin:
             corner.show()
 
     def _waiting_runs(self):
-        """Runs finished but not yet counted by the service (queued or in flight)."""
+        """Setups finished but not yet counted by the service (queued or in flight). The
+        service counts one point per distinct setup, so the number is of setups: ten runs of
+        one file wait as one."""
         user = self._account_username()
         if not user:
             return 0
-        queued = {i["uid"] for i in account_runs.pending_for(user)}
-        queued |= {item[0] for item in self._award_fifo}
-        return len(queued)
+        waiting = set()
+        for item in account_runs.pending_for(user):
+            waiting.add((item.get("meta") or {}).get("settings_hash") or item["uid"])
+        for uid, meta, _user, _gauge in self._award_fifo:
+            waiting.add((meta or {}).get("settings_hash") or uid)
+        return len(waiting)
 
     def _heal_lost_points(self, status):
         """After a login: if the points service shows FEWER counted runs than this
@@ -934,6 +943,7 @@ class AccountMixin:
         hashes.discard(None)
         if len(hashes) <= server_runs:
             return
+        queued_hashes = set()
         for item in known[-account_runs.MAX_PENDING:]:
             meta = {"settings_hash": item["settings_hash"]}
             if item.get("timesteps"):
@@ -941,9 +951,13 @@ class AccountMixin:
             uid = "restore-" + item["settings_hash"][:32]
             account_runs.add_pending(uid, meta, user, item.get("gauge"))
             self._quiet_uids().add(uid)
-        for entry in journal[:account_runs.MAX_PENDING]:
-            account_runs.add_pending(entry["uid"], account_runs.run_meta(entry, GUI_VERSION),
-                                     user, account_runs.location_of(entry))
+            queued_hashes.add(item["settings_hash"])
+        for entry in journal[:account_runs.MAX_PENDING]:      # one per distinct setup
+            meta = account_runs.run_meta(entry, GUI_VERSION)
+            if meta.get("settings_hash") in queued_hashes:
+                continue
+            queued_hashes.add(meta.get("settings_hash"))
+            account_runs.add_pending(entry["uid"], meta, user, account_runs.location_of(entry))
             self._quiet_uids().add(entry["uid"])
         # quiet on purpose: the start of the GUI stays clean; only recovered points are said
         log.info("the service shows %d counted runs, this computer remembers %d - "

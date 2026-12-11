@@ -103,10 +103,11 @@ cwatm-points-ledger points_service`), after stopping the old one if it still run
 
 ### Starting it again by itself
 `python tools/points_watchdog.py` asks `/health` and runs the dispatch only when the service is down
-(it never starts a second one while the old job still answers "tunnel name in use"). Run it daily from
-the Windows Task Scheduler on a computer logged in to `accli`:
+(it never starts a second one while the old job still answers "tunnel name in use"). Its `/health` request is a
+visit, so run it **hourly** from the Windows Task Scheduler on a computer logged in to `accli` - the app then
+never reaches its 24 h idle stop (where its data can be lost):
 
-    schtasks /Create /SC DAILY /ST 08:00 /TN "CWatM points watchdog" /TR "cmd /c cd /d <repo> && python tools\points_watchdog.py"
+    schtasks /Create /SC HOURLY /TN "CWatM points watchdog" /TR "cmd /c cd /d <repo> && python tools\points_watchdog.py"
 
 Each run adds one line to `tools/points_watchdog.log`.
 

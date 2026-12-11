@@ -1,13 +1,19 @@
-"""Keep the CWatM points service running: start it again when it is down.
+"""Keep the CWatM points service awake - and start it again when it is down.
 
     python tools/points_watchdog.py            # check, and dispatch only if it is down
     python tools/points_watchdog.py --check    # only check (exit 0 = up, 1 = down)
 
-Asks ``<points service>/health``. Up -> nothing happens. Down (no answer, 5xx, or no
+Asks ``<points service>/health``. That request is a *visit*: Accelerator stops an app after
+24 hours without a connection (and after 15 minutes if nobody visits it once it started), and
+the data of a stopped app can be lost - so run this **hourly** and the service never sleeps.
+Up -> nothing else happens. Down (no answer, 5xx, or no
 ``{"ok": true}``) -> ``python -m accli dispatch cwatm-points-ledger points_service`` in
 ``accelerator_backend/`` - the same command as by hand. If Accelerator answers that the
 tunnel name is still in use, the old job is still running (just slow to answer): nothing
 is started twice, the next run looks again.
+
+After a start it keeps asking ``/health`` for up to 10 minutes (the visits keep the new app
+from stopping as "no visitor" and show whether it came up).
 
 Meant for the Windows Task Scheduler on a computer that is logged in to ``accli``; the
 service's job ends after 7 days at the latest (see ``accelerator_backend/README.md``).
@@ -35,6 +41,20 @@ def is_up(url, get=None, timeout=90):
         return res.status_code == 200 and bool(res.json().get("ok"))
     except Exception:                       # unreachable, not JSON, ... = down
         return False
+
+
+def wait_until_up(url, minutes=10, get=None, sleep=None, clock=None):
+    """Keep visiting ``/health`` until it answers (or ``minutes`` have passed)."""
+    import time
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    deadline = clock() + minutes * 60
+    while True:
+        if is_up(url, get=get, timeout=30):
+            return True
+        if clock() >= deadline:
+            return False
+        sleep(20)
 
 
 def dispatch(run=subprocess.run):
@@ -75,6 +95,8 @@ def main(argv=None):
         return 1
     started, text = dispatch()
     log("DOWN - " + text)
+    if started:
+        log("up after the start" if wait_until_up(url) else "still not answering after 10 minutes")
     return 0 if started else 1
 
 

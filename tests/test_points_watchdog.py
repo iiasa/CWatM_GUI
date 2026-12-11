@@ -50,6 +50,19 @@ def test_another_failure_is_reported():
     assert ok is False and "token expired" in text
 
 
+def test_wait_until_up_keeps_asking_then_gives_up():
+    answers = [R(503, ValueError), R(503, ValueError), R()]
+    assert wd.wait_until_up("https://x", get=lambda u, timeout: answers.pop(0),
+                            sleep=lambda s: None) is True
+    t = [0]
+
+    def clock():
+        t[0] += 400
+        return t[0]
+    assert wd.wait_until_up("https://x", minutes=10, get=lambda u, timeout: R(503, ValueError),
+                            sleep=lambda s: None, clock=clock) is False
+
+
 def test_main_does_nothing_when_up(monkeypatch, tmp_path):
     monkeypatch.setattr(wd, "LOG", str(tmp_path / "w.log"))
     monkeypatch.setattr(wd, "is_up", lambda url: True)
@@ -63,5 +76,6 @@ def test_main_dispatches_when_down_and_check_only_does_not(monkeypatch, tmp_path
     monkeypatch.setattr(wd, "is_up", lambda url: False)
     called = []
     monkeypatch.setattr(wd, "dispatch", lambda: called.append(1) or (True, "dispatched"))
+    monkeypatch.setattr(wd, "wait_until_up", lambda url, **k: True)
     assert wd.main(["--check"]) == 1 and not called
     assert wd.main([]) == 0 and called
