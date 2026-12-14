@@ -29,6 +29,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "points_watchdog.log")
 PROJECT, ROUTINE = "cwatm-points-ledger", "points_service"
+# Measured (job 27485): a plain python request at +20 s was answered, yet Accelerator stopped the
+# app after 15 minutes ("no visitor within 15 minutes of starting"). A browser visit counted
+# (job 27373 lived 23 h), so the visits here look like a browser's.
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+}
 
 
 def is_up(url, get=None, timeout=90):
@@ -37,7 +45,7 @@ def is_up(url, get=None, timeout=90):
         import requests
         get = requests.get
     try:
-        res = get(url.rstrip("/") + "/health", timeout=timeout)
+        res = get(url.rstrip("/") + "/health", timeout=timeout, headers=BROWSER_HEADERS)
         return res.status_code == 200 and bool(res.json().get("ok"))
     except Exception:                       # unreachable, not JSON, ... = down
         return False

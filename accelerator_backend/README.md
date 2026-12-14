@@ -126,3 +126,11 @@ to `/mnt/wdrv` and then deletes them. In job 27372 the upload failed ("hf_xet up
 directory") and the files were deleted anyway - the ledger is lost. The GUI's local copy (`account_points_log.json`
 + the Journal) restores the points; purchases, profile and Academy progress are not restored.
 
+### Measured: a plain request does not count as the first visitor
+`tools/points_watchdog.log` (Dec 11-14): hourly `up` kept job 27373 alive for ~23 h (it had a browser visit
+right after its start); from Dec 12 10:28 every watchdog-started job was answered at +20 s by a plain python
+request and still stopped after **15 min 17 s** ("no visitor within 15 minutes of starting", job 27485 mail).
+Accelerator wrote that any request counts; the log says a browser visit does. So the watchdog and the GUI's
+wake-up visit send browser headers. A job also ended after ~24 h although `timeout=604800` - plan for a
+daily restart. Each stop of an app without a successful upload loses its ledger (see above).
+

@@ -389,7 +389,7 @@ class TestWakeUp:
         status = AAC.AcceleratorAccountClient().get_status()
         assert status["earned_points"] == 7
         wake = [c for c in f.calls if c[1].endswith("/health")]
-        assert wake                                              # /health was asked
+        assert wake and "Mozilla" in wake[0][4]["User-Agent"]    # the wake-up visit looks like a browser
         assert f.calls[-1][1].endswith("/me")
 
     def test_a_service_that_does_not_wake_fails_and_the_next_call_fails_fast(

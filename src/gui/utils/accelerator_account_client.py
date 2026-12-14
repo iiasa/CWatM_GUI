@@ -40,6 +40,15 @@ _WAKE_TIMEOUT_S = 150          # a sleeping service takes 1-2 minutes to wake
 _WAKE_WAIT_S = 120
 _WAKE_POLL_S = 5
 _WAKE_RETRY_AFTER_S = 120      # after a wake that failed, later calls fail fast for this long
+# Measured (job 27485): an app started by a plain request, which it answered 20 s later, was still
+# stopped after 15 minutes as "no visitor", while a browser visit kept an app for 23 hours. The
+# visit that wakes the app therefore looks like a browser's (Accelerator said a plain request
+# counts - the log says otherwise).
+_BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+}
 _wake_failed_at = [float('-inf')]      # monotonic time of the last failed wake
 
 _NOT_AVAILABLE = "The CWatM points service is not configured in this version."
@@ -61,7 +70,8 @@ def _wake_service(base, requests):
     deadline = time.monotonic() + _WAKE_WAIT_S
     while True:
         try:
-            res = requests.request("GET", base + "/health", timeout=15)
+            res = requests.request("GET", base + "/health", timeout=15,
+                                   headers=_BROWSER_HEADERS)
             data = res.json() if res.status_code == 200 else None
             if isinstance(data, dict) and data.get("ok"):
                 log.info("the points service is awake")

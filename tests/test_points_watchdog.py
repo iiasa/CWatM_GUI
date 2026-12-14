@@ -17,15 +17,15 @@ class R:
 
 
 def test_up_when_health_says_ok():
-    assert wd.is_up("https://x", get=lambda u, timeout: R()) is True
+    assert wd.is_up("https://x", get=lambda u, timeout, headers=None: R()) is True
 
 
 def test_down_on_503_html_or_no_answer():
-    assert wd.is_up("https://x", get=lambda u, timeout: R(503, ValueError)) is False
-    assert wd.is_up("https://x", get=lambda u, timeout: R(200, ValueError)) is False
-    assert wd.is_up("https://x", get=lambda u, timeout: R(200, {"ok": False})) is False
+    assert wd.is_up("https://x", get=lambda u, timeout, headers=None: R(503, ValueError)) is False
+    assert wd.is_up("https://x", get=lambda u, timeout, headers=None: R(200, ValueError)) is False
+    assert wd.is_up("https://x", get=lambda u, timeout, headers=None: R(200, {"ok": False})) is False
 
-    def boom(u, timeout):
+    def boom(u, timeout, headers=None):
         raise OSError("unreachable")
     assert wd.is_up("https://x", get=boom) is False
 
@@ -52,14 +52,14 @@ def test_another_failure_is_reported():
 
 def test_wait_until_up_keeps_asking_then_gives_up():
     answers = [R(503, ValueError), R(503, ValueError), R()]
-    assert wd.wait_until_up("https://x", get=lambda u, timeout: answers.pop(0),
+    assert wd.wait_until_up("https://x", get=lambda u, timeout, headers=None: answers.pop(0),
                             sleep=lambda s: None) is True
     t = [0]
 
     def clock():
         t[0] += 400
         return t[0]
-    assert wd.wait_until_up("https://x", minutes=10, get=lambda u, timeout: R(503, ValueError),
+    assert wd.wait_until_up("https://x", minutes=10, get=lambda u, timeout, headers=None: R(503, ValueError),
                             sleep=lambda s: None, clock=clock) is False
 
 
@@ -79,3 +79,9 @@ def test_main_dispatches_when_down_and_check_only_does_not(monkeypatch, tmp_path
     monkeypatch.setattr(wd, "wait_until_up", lambda url, **k: True)
     assert wd.main(["--check"]) == 1 and not called
     assert wd.main([]) == 0 and called
+
+
+def test_the_visits_look_like_a_browsers():
+    seen = {}
+    wd.is_up("https://x", get=lambda u, timeout, headers=None: seen.update(h=headers) or R())
+    assert "Mozilla" in seen["h"]["User-Agent"] and "text/html" in seen["h"]["Accept"]
