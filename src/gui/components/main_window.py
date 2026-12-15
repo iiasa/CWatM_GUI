@@ -621,16 +621,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.mask_preview = MaskPreview()
         self.mask_preview.setVisible(theme.new_design())   # an empty frame until a mask exists
         self.mask_preview.clicked.connect(self.show_basin)
-        # fold-out interactive map (built lazily; the small picture is its folded state)
-        from src.gui.widgets.mask_map_view import MaskMapPanel
-        self.map_panel = MaskMapPanel(
-            self.mask_preview,
-            expanded=self._settings.value("display/map_expanded", False, type=bool),
-            basemap=self._map_basemap_layer())
-        self.map_panel.expandedChanged.connect(self._on_map_expanded)
-        self.map_panel.gaugeAdded.connect(self._on_map_gauge_added)
-        self.map_panel.gaugeRemoved.connect(self._on_map_gauge_removed)
-        date_row.addWidget(self.map_panel, 1, Qt.AlignTop)   # takes the width left of the date card
+        date_row.addWidget(self.mask_preview, 0, Qt.AlignTop)
+        date_row.addStretch(1)
         left_layout.addLayout(date_row)
         
         # Connect date change signals to dirty-state marking / auto-apply
@@ -1153,11 +1145,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             log.debug("PathOut could not be resolved", exc_info=True)
         return None
 
-    def _rebuild_mask_cache(self, force=False):
+    def _rebuild_mask_cache(self, force=False, background=False):
         """(Re)build the in-memory mask used for gauge checks. This is potentially
-        expensive for a coordinate-based MaskMap (a basin is generated with CWatM),
-        so it is only done when a settings file is loaded (force=True) or the MaskMap
-        entry has changed since the last build (on save)."""
+        expensive (a mask read from a network drive, a basin generated with CWatM for a
+        coordinate MaskMap), so it is only done when a settings file is loaded
+        (force=True) or the MaskMap entry has changed since the last build (on save).
+
+        ``background=True`` (loading a file, saving, changing the working directory) does
+        the work in a thread: the window stays usable, the mask is None until the
+        build is done and ``_on_mask_built`` then redoes the gauge check and the small
+        map. Every other caller (Set max Gauge, Show Basin) builds at once."""
         content = self._live_content()
         maskmap = self.maskmap_field.text().strip() if getattr(self, "maskmap_field", None) else ""
         # Guard on "a build was attempted for this MaskMap", NOT on "a mask exists":
@@ -1169,10 +1166,18 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if not force and self._mask_context_built and maskmap == self._mask_context_key:
             return  # MaskMap unchanged - keep the cached result (mask or None)
         settings_file = self.file_manager.get_current_file_path()
+        # a build still running for an older state is now stale: its result is dropped
+        self._mask_build_token = getattr(self, "_mask_build_token", 0) + 1
+        if background:
+            self._start_mask_build(settings_file, content, maskmap)
+            return
         from src.gui.widgets.basin_viewer import build_mask_context  # lazy (§4.1)
         self._mask_context = build_mask_context(settings_file, content)
         self._mask_context_key = maskmap
         self._mask_context_built = True
+        self._note_mask_missing(maskmap)
+
+    def _note_mask_missing(self, maskmap):
         # Small hint when a MaskMap is defined but its mask could not be built
         # (e.g. coordinate MaskMap without a resolvable ups.nc, or missing mask file),
         # so the gauge check is silently skipped.
@@ -1180,6 +1185,46 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.status_bar.showMessage(
                 "Note: could not build the basin mask for the gauge check "
                 "(check MaskMap / ups.nc).")
+
+    def _start_mask_build(self, settings_file, content, maskmap):
+        """Build the mask in a thread; the cache is marked as "attempted" meanwhile."""
+        from src.gui.utils.mask_context_builder import MaskContextBuilder
+        self._mask_context = None
+        self._mask_context_key = maskmap
+        self._mask_context_built = True
+        tabs = getattr(self, "_tabs", None)
+        index = getattr(self, "_active_tab_index", 0)
+        tab = tabs[index] if tabs and 0 <= index < len(tabs) else None
+        builder = MaskContextBuilder(self)
+        token = self._mask_build_token
+        builder.built.connect(lambda tok, ctx, t=tab, b=builder: self._on_mask_built(tok, ctx, t, b))
+        self._mask_builders = getattr(self, "_mask_builders", []) + [builder]
+        if maskmap:
+            self.status_bar.showMessage("Building the basin mask in the background...")
+        builder.start(token, settings_file, content)
+
+    def _on_mask_built(self, token, context, tab, builder):
+        """A background mask build finished (GUI thread). A stale one (newer build
+        started, other MaskMap) is dropped; a result for a tab that is no longer the
+        active one is stored in that tab."""
+        try:
+            self._mask_builders.remove(builder)
+        except ValueError:
+            log.debug("mask builder already released", exc_info=True)
+        builder.deleteLater()
+        if token != self._mask_build_token:
+            return
+        tabs = getattr(self, "_tabs", None)
+        index = getattr(self, "_active_tab_index", 0)
+        active = tab is None or not tabs or not (0 <= index < len(tabs)) or tabs[index] is tab
+        if not active:
+            tab.mask_context = context
+            return
+        self._mask_context = context
+        if context is not None:
+            self.status_bar.clearMessage()           # "Building the basin mask ..." is over
+        self._note_mask_missing(self._mask_context_key)
+        self._update_warnings(check_pathout=False)
 
     def _update_warnings(self, check_pathout=True):
         """Colour the Gauges field and show problems in red next to the RUN CWatM
@@ -1191,7 +1236,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # Always base the check on the CURRENT left-box values: rebuild the mask if the
         # MaskMap box changed since the cached mask was built (cheap when unchanged).
         try:
-            self._rebuild_mask_cache()
+            self._rebuild_mask_cache(background=True)
         except Exception:
             log.warning("mask-cache rebuild failed - gauge check may be stale",
                         exc_info=True)
@@ -1370,7 +1415,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             if ctx is None:
                 self._mask_preview_cache = (None, None)
                 preview.set_data(None, [])
-                self.map_panel.update_map(None, None, [])
                 preview.set_reason(getattr(self, "_approx_error", ""))
                 preview.setVisible(theme.new_design())    # an empty frame says "No map"
                 return
@@ -1385,64 +1429,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self._mask_preview_cache = (ctx, cached)
             if cached is None:
                 preview.set_data(None, [])
-                self.map_panel.update_map(None, None, [])
                 preview.setVisible(True)
                 return
             image, box, layers = cached
-            gauges = _parse_gauges(content)
-            preview.set_data(image, mask_preview_points(ctx, box, gauges), layers)
+            preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)),
+                             layers)
             self._update_preview_backdrop(ctx, box)
             preview.set_approximate(approximate)
             preview.setVisible(True)
-            self._update_map_panel(ctx, image, box, gauges)
         except Exception:
             log.debug("mask preview not updated", exc_info=True)
-        finally:
-            panel = getattr(self, "map_panel", None)
-            if panel is not None:
-                panel.refresh_layout()
-
-    def _map_basemap_layer(self):
-        """WMS layer of the interactive map: Preferences ▸ Display ▸ Default openstreet map."""
-        from src.gui.widgets.mask_map_view import DEFAULT_LAYER, LAYERS
-        key = self._default_basemap()
-        return key if key in LAYERS else DEFAULT_LAYER
-
-    def _update_map_panel(self, ctx, image, box, gauges):
-        """Give the interactive map the basin, its lon/lat rectangle and the gauges."""
-        panel = getattr(self, "map_panel", None)
-        if panel is None:
-            return
-        from src.gui.widgets.basin_viewer import _point_in_mask, geographic_extent
-        extent = geographic_extent(ctx, box)
-        rows = []
-        for lon, lat in gauges:
-            try:
-                rows.append((lon, lat, bool(_point_in_mask(ctx, lon, lat))))
-            except Exception:
-                log.debug("gauge not placed on the map", exc_info=True)
-        panel.update_map(image if extent is not None else None, extent, rows)
-
-    def _on_map_expanded(self, on):
-        try:
-            self._settings.setValue("display/map_expanded", bool(on))
-        except Exception:
-            log.debug("_on_map_expanded: ignored", exc_info=True)
-
-    def _on_map_gauge_added(self, lon, lat):
-        """A click on the interactive map in gauge mode: append the point to Gauges."""
-        field = self.gauges_field
-        text = field.text().strip()
-        field.setText((text + " " if text else "") + f"{lon:.4f} {lat:.4f}")
-
-    def _on_map_gauge_removed(self, index):
-        """A click on a gauge pin in gauge mode: drop that gauge from the Gauges box."""
-        from src.gui.widgets.basin_viewer import _parse_coord_pairs
-        pairs = _parse_coord_pairs(self.gauges_field.text()) or []
-        if 0 <= index < len(pairs):
-            del pairs[index]
-            self.gauges_field.setText(
-                " ".join(f"{lon:.4f} {lat:.4f}" for lon, lat in pairs))
 
     def open_excel_workbook(self):
         """Excel ▸ Crops/Reservoirs: open the settings Excel_settings_file in an
@@ -1907,9 +1903,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
     def _set_default_basemap(self, key):
         """Persist the default OpenStreetMap basemap chosen in the Configure menu."""
         self._settings.setValue("basin/default_basemap", key)
-        panel = getattr(self, "map_panel", None)
-        if panel is not None:
-            panel.set_basemap(self._map_basemap_layer())
         self.status_bar.showMessage(f"Default OpenStreetMap basemap: {key}")
 
     def _set_animal(self, name):
@@ -2586,7 +2579,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.status_bar.showMessage(f"Working directory: {folder}")
         self.append_to_cwatminfo(f"Working directory changed to: {folder}\n")
         # Relative paths now resolve elsewhere - re-check the mask/gauges and PathOut
-        self._rebuild_mask_cache(force=True)
+        self._rebuild_mask_cache(force=True, background=True)
         self._update_warnings()
 
     def load_file(self):
@@ -2656,7 +2649,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self._mark_clean()
 
                 # Build the in-memory mask, then check gauges / PathOut
-                self._rebuild_mask_cache(force=True)
+                self._rebuild_mask_cache(force=True, background=True)
                 self._update_warnings()
 
                 # The file belongs to the active tab - re-caption it and remember
@@ -3425,7 +3418,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.note_active_tab_file()
             # After Save / Save As, rebuild the mask and re-check whether the gauge is
             # inside the MaskMap (force so the check is always fresh, like on load).
-            self._rebuild_mask_cache(force=True)
+            self._rebuild_mask_cache(force=True, background=True)
             self._update_warnings()
         else:
             self.status_bar.showMessage(message)
