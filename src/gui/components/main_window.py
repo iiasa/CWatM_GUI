@@ -9,7 +9,7 @@ and managing CWatM configuration files.
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QPlainTextEdit, QStatusBar, QFrame,
-    QLineEdit, QApplication, QScrollArea, QToolTip,
+    QLineEdit, QApplication, QScrollArea, QToolTip, QToolButton,
     QSizePolicy, QSpacerItem, QMessageBox, QDialog, QInputDialog, QFileDialog,
     QSplitter, QTextBrowser, QTabWidget, QCheckBox
 )
@@ -1064,9 +1064,24 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         row.setSpacing(2)
         row.setContentsMargins(0, 0, 0, 0)
         label = QLabel("Excel:")
-        label.setFixedWidth(100)
-        self._path_labels.append((label, 100))
+        label.setFixedWidth(76)                    # + the arrow = the 100 px of the other labels
+        self._path_labels.append((label, 76))
         row.addWidget(label)
+        # a small green arrow right of the word opens the Excel editor
+        self.excel_open_btn = QToolButton()
+        self.excel_open_btn.setText("\u2197")
+        self.excel_open_btn.setFixedSize(22, 22)
+        self.excel_open_btn.setCursor(Qt.PointingHandCursor)
+        self.excel_open_btn.setToolTip(
+            "Open the Excel settings file (crops, reservoirs, transfers ...) in the Excel editor")
+        self.excel_open_btn.setStyleSheet(
+            f"QToolButton {{ color: {theme.c('ok_color')}; background: transparent; "
+            f"border: 1px solid {theme.c('ok_color')}; border-radius: 11px; "
+            f"font-size: 11pt; font-weight: bold; padding: 0px; margin: 0px; }}"
+            f"QToolButton:hover {{ background-color: {theme.c('ok_color')}; "
+            f"color: {theme.c('menu_sel_text')}; }}")
+        self.excel_open_btn.clicked.connect(self.open_excel_workbook)
+        row.addWidget(self.excel_open_btn)
         self.excel_field = QLineEdit()
         self.excel_field.setPlaceholderText("Enter or edit the Excel settings file here...")
         screen_height = QApplication.primaryScreen().availableGeometry().height()
@@ -1076,12 +1091,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.excel_field.setStyleSheet(self._field_style())
         self.excel_field.textChanged.connect(self.on_field_changed)
         row.addWidget(self.excel_field)
-        self.excel_open_btn = QPushButton("Open")
-        self.excel_open_btn.setToolTip(
-            "Open the Excel settings file (crops, reservoirs, transfers ...) in the Excel editor")
-        self.excel_open_btn.setMinimumHeight(input_height)
-        self.excel_open_btn.clicked.connect(self.open_excel_workbook)
-        row.addWidget(self.excel_open_btn)         # no trailing stretch: the path gets the width
         self.excel_row.setVisible(False)
         parent_layout.addWidget(self.excel_row)
         parent_layout.addSpacing(1)
@@ -1247,13 +1256,25 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             if cached_key == key:
                 return cached
             import numpy as np
+            import contextlib
+            import io
+            from src.gui.utils.assets import asset_path
             from src.gui.widgets.academy_outlet_map import load_ups_grid
             from src.gui.widgets.academy_field_test import basin_cells
-            data, lats, lons = load_ups_grid()
+            grid_file = asset_path("academy_ups_30min.nc")
+            captured = io.StringIO()
+            if os.path.exists(grid_file):
+                with contextlib.redirect_stderr(captured):   # the loader reports to stderr
+                    data, lats, lons = load_ups_grid()
+            else:
+                data = lats = lons = None
+                captured.write("file not found: " + grid_file)
             ctx = None
             self._approx_error = ""
             if data is None:
-                self._approx_error = "the 30 arcmin grid could not be read (see gui.log)"
+                said = [ln for ln in captured.getvalue().splitlines() if ln.strip()]
+                self._approx_error = ("the 30 arcmin grid could not be read: "
+                                      + (said[-1] if said else "no message"))
             elif np.asarray(data).ndim != 2:
                 self._approx_error = f"the 30 arcmin grid has {np.asarray(data).ndim} dimensions"
             if data is not None and np.asarray(data).ndim == 2:
@@ -2806,6 +2827,12 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
             self.excel_field.setStyleSheet(self._field_style())
+            self.excel_open_btn.setStyleSheet(
+                f"QToolButton {{ color: {theme.c('ok_color')}; background: transparent; "
+                f"border: 1px solid {theme.c('ok_color')}; border-radius: 11px; "
+                f"font-size: 11pt; font-weight: bold; padding: 0px; margin: 0px; }}"
+                f"QToolButton:hover {{ background-color: {theme.c('ok_color')}; "
+                f"color: {theme.c('menu_sel_text')}; }}")
             self._update_excel_menu_enabled()
             self._refresh_mask_preview(self._live_content())
             self._apply_gauges_field_color()
