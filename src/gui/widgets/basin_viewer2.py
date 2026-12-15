@@ -41,9 +41,9 @@ import numpy as np
 
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
-    QSlider, QFileDialog, QMessageBox, QMenuBar,
+    QSlider, QFileDialog, QMessageBox, QMenuBar, QProgressDialog,
 )
-from PySide6.QtCore import Qt, QUrl, QTimer
+from PySide6.QtCore import Qt, QThread, QUrl, QTimer
 from PySide6.QtGui import QIcon
 
 from src.gui.utils import i18n
@@ -183,6 +183,42 @@ def _inline_remote_assets(html):
     return html
 
 
+class _LoadWorker(QThread):
+    """Runs ``fn`` off the GUI thread; ``value`` / ``error`` are set before ``finished``."""
+
+    def __init__(self, fn):
+        super().__init__()
+        self._fn = fn
+        self.value = None
+        self.error = ""
+
+    def run(self):
+        try:
+            self.value = self._fn()
+        except Exception as exc:
+            log.warning("background load failed", exc_info=True)
+            self.error = f"{type(exc).__name__}: {exc}"
+
+
+def run_with_busy_dialog(parent, title, text, fn):
+    """Call ``fn()`` in a thread while a modal busy dialog keeps the window painting and
+    answering (a file on a network drive can take a minute), and return its value, or
+    ``None`` after telling the user it failed."""
+    worker = _LoadWorker(fn)
+    busy = QProgressDialog(text, None, 0, 0, parent)
+    busy.setWindowTitle(title)
+    busy.setWindowModality(Qt.WindowModal)
+    busy.setMinimumDuration(0)
+    worker.finished.connect(busy.accept)
+    worker.start()
+    busy.exec()
+    worker.wait()
+    if worker.error:
+        QMessageBox.warning(parent, title, worker.error)
+        return None
+    return worker.value
+
+
 def show_basin2(config_content, settings_file, parent=None,
                 default_basemap="standard"):
     """Load the basin data (same loaders as Show Basin) and open BasinWindow2."""
@@ -201,15 +237,26 @@ def show_basin2(config_content, settings_file, parent=None,
         print("No UPS path found in configuration", file=sys.stderr)
         return
     resolved = viewer._resolve_placeholders(ups_path)
-    if not resolved or not os.path.exists(resolved):
-        print(f"Basin file not found: {resolved}", file=sys.stderr)
+
+    def load():
+        """Everything that reads files (ups.nc and the mask can lie on a slow network
+        drive) - runs in a thread behind a busy dialog, never in the GUI thread."""
+        if not resolved or not os.path.exists(resolved):
+            print(f"Basin file not found: {resolved}", file=sys.stderr)
+            return None
+        data, la, lo = viewer._load_netcdf_data(resolved)
+        if data is None:
+            return None
+        # lats/lons let a region MaskMap raster be pasted at its geographic position in
+        # the (often global) ups grid - see BasinViewer._load_mask_data
+        return data, la, lo, viewer._load_mask_data(settings_file, data.shape, la, lo)
+
+    loaded = run_with_busy_dialog(
+        parent, "Show Basin",
+        "Loading the basin data...\n(files on a network drive can take a while)", load)
+    if loaded is None:
         return
-    basin_data, lats, lons = viewer._load_netcdf_data(resolved)
-    if basin_data is None:
-        return
-    # lats/lons let a region MaskMap raster be pasted at its geographic position in
-    # the (often global) ups grid - see BasinViewer._load_mask_data
-    mask_data = viewer._load_mask_data(settings_file, basin_data.shape, lats, lons)
+    basin_data, lats, lons, mask_data = loaded
     title = viewer._find_title() or f"Basin: {os.path.basename(resolved)}"
     win = BasinWindow2(basin_data, lats, lons, title, mask_data,
                        settings_file, parent, default_basemap)
