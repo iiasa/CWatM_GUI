@@ -1,0 +1,71 @@
+"""A small picture of the MaskMap (the basin) with the gauges as dots, shown beside the
+PathOut / MaskMap / Gauges fields of the main window.
+
+Custom-painted from theme tokens (no WebEngine, nothing heavy imported here); the data
+comes from ``basin_viewer.mask_preview_image`` / ``mask_preview_points``. A click asks
+the main window to open Show Basin."""
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtWidgets import QWidget
+
+from src.gui.utils import theme
+
+
+class MaskPreview(QWidget):
+    clicked = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(150, 104)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("The basin of the MaskMap with the gauges (click: Show Basin)")
+        self._img = None            # QImage of the basin, accent coloured
+        self._shape = None          # (rows, cols)
+        self._points = []           # [(fx, fy, inside)]
+
+    def set_data(self, image, points):
+        """``image`` a 2D bool array (or None to clear), ``points`` [(fx, fy, inside)]."""
+        self._points = list(points or [])
+        if image is None:
+            self._img, self._shape = None, None
+        else:
+            h, w = image.shape
+            import numpy as np                  # already loaded when there is a mask
+            colour = QColor(theme.c('accent'))
+            argb = np.zeros((h, w, 4), dtype=np.uint8)
+            argb[np.asarray(image, dtype=bool)] = (colour.blue(), colour.green(),
+                                                   colour.red(), 255)   # BGRA in memory
+            self._img = QImage(argb.tobytes(), w, h, 4 * w, QImage.Format_ARGB32).copy()
+            self._shape = (h, w)
+        self.update()
+
+    def has_data(self):
+        return self._img is not None
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        frame = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        p.setPen(QPen(QColor(theme.c('border')), 1))
+        p.setBrush(QColor(theme.c('surface_bg')))
+        p.drawRoundedRect(frame, 10, 10)
+        if self._img is None:
+            return
+        inner = frame.adjusted(8, 8, -8, -8)
+        h, w = self._shape
+        scale = min(inner.width() / w, inner.height() / h)
+        target = QRectF(0, 0, w * scale, h * scale)
+        target.moveCenter(inner.center())
+        p.setRenderHint(QPainter.SmoothPixmapTransform, False)
+        p.drawImage(target, self._img)
+        for fx, fy, inside in self._points:
+            colour = QColor(theme.c('ok_color' if inside else 'warn_color'))
+            cx = target.left() + fx * target.width()
+            cy = target.top() + fy * target.height()
+            p.setPen(QPen(QColor("#ffffff"), 1.5))
+            p.setBrush(colour)
+            p.drawEllipse(QRectF(cx - 3.5, cy - 3.5, 7, 7))
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()

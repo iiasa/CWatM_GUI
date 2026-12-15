@@ -1064,6 +1064,66 @@ def gauges_in_maskmap(settings_file: str, config_content: str):
     return gauges_inside(build_mask_context(settings_file, config_content), config_content)
 
 
+# ------------------------------------------------------------------ small mask preview
+def mask_preview_image(context, max_size=160, pad=0.08):
+    """The basin of a mask context as a small boolean picture for the main window's
+    preview: ``(img, box)`` with ``img`` a 2D bool array (north at the top, at most
+    ``max_size`` px on the longer side, thin rivers kept by max pooling) and ``box`` the
+    cropped source window ``(row0, row1, col0, col1)`` in the context's own row order.
+    ``None`` when there is no mask or it has no inside cell. Pure numpy, no Qt."""
+    if context is None:
+        return None
+    mask = np.asarray(context['mask']) == 1
+    rows = np.flatnonzero(mask.any(axis=1))
+    cols = np.flatnonzero(mask.any(axis=0))
+    if rows.size == 0 or cols.size == 0:
+        return None
+    r0, r1, c0, c1 = int(rows[0]), int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1
+    extra_r = max(int((r1 - r0) * pad), 1)
+    extra_c = max(int((c1 - c0) * pad), 1)
+    r0, r1 = max(r0 - extra_r, 0), min(r1 + extra_r, mask.shape[0])
+    c0, c1 = max(c0 - extra_c, 0), min(c1 + extra_c, mask.shape[1])
+    crop = mask[r0:r1, c0:c1]
+    step = max(1, int(np.ceil(max(crop.shape) / float(max_size))))
+    if step > 1:
+        h = -(-crop.shape[0] // step) * step
+        w = -(-crop.shape[1] // step) * step
+        padded = np.zeros((h, w), dtype=bool)
+        padded[:crop.shape[0], :crop.shape[1]] = crop
+        crop = padded.reshape(h // step, step, w // step, step).any(axis=(1, 3))
+    if context['type'] == 'grid' and np.asarray(context['lats'])[0] < np.asarray(context['lats'])[-1]:
+        crop = crop[::-1]                      # ascending latitudes: south first -> flip
+    return crop, (r0, r1, c0, c1)
+
+
+def mask_preview_points(context, box, gauges):
+    """Where the gauges lie in the preview: ``[(fx, fy, inside)]`` with ``fx``/``fy`` in
+    0..1 of the cropped window (clamped, so a gauge outside the picture sits on its
+    edge) and ``inside`` True when the gauge is on a basin cell."""
+    out = []
+    if context is None or box is None:
+        return out
+    r0, r1, c0, c1 = box
+    for lon, lat in gauges:
+        try:
+            if context['type'] == 'raster':
+                from rasterio.transform import rowcol
+                row, col = rowcol(context['transform'], lon, lat)
+            else:
+                lats, lons = np.asarray(context['lats']), np.asarray(context['lons'])
+                row = int(np.abs(lats - lat).argmin())
+                col = int(np.abs(lons - lon).argmin())
+        except Exception:
+            continue
+        fy = (row - r0 + 0.5) / max(r1 - r0, 1)
+        fx = (col - c0 + 0.5) / max(c1 - c0, 1)
+        if context['type'] == 'grid' and np.asarray(context['lats'])[0] < np.asarray(context['lats'])[-1]:
+            fy = 1.0 - fy
+        out.append((min(max(fx, 0.0), 1.0), min(max(fy, 0.0), 1.0),
+                    bool(_point_in_mask(context, lon, lat))))
+    return out
+
+
 def find_largest_ups_gauge(settings_file: str, config_content: str, context=None):
     """Find the cell centre (lon, lat) with the largest upstream area (from ups.nc)
     that lies inside the mask map. Returns (lon, lat) or None.

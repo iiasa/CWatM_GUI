@@ -604,17 +604,33 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # Three-handle date timeline (Configure > Date timeline), persisted
         self.date_manager.set_timeline_visible(self.date_timeline_shown())
         
+        # The path rows sit in a column with the small mask picture beside them
+        fields_row = QHBoxLayout()
+        fields_row.setContentsMargins(0, 0, 0, 0)
+        fields_row.setSpacing(8)
+        fields_col = QVBoxLayout()
+        fields_col.setContentsMargins(0, 0, 0, 0)
+        fields_col.setSpacing(0)
+
         # PathOut controls
-        self.create_pathout_controls(left_layout)
+        self.create_pathout_controls(fields_col)
         
         # MaskMap controls
-        self.create_maskmap_controls(left_layout)
+        self.create_maskmap_controls(fields_col)
 
         # Gauges controls (under MaskMap)
-        self.create_gauges_controls(left_layout)
+        self.create_gauges_controls(fields_col)
 
         # Excel settings file (path + Open) - only shown when the file has the key
-        self.create_excel_controls(left_layout)
+        self.create_excel_controls(fields_col)
+
+        fields_row.addLayout(fields_col, 1)
+        from src.gui.widgets.mask_preview import MaskPreview
+        self.mask_preview = MaskPreview()
+        self.mask_preview.setVisible(False)       # shown when there is a mask (new design)
+        self.mask_preview.clicked.connect(self.show_basin)
+        fields_row.addWidget(self.mask_preview, 0, Qt.AlignTop)
+        left_layout.addLayout(fields_row)
         
         # Separator with ultra-minimal spacing
         separator3 = QFrame()
@@ -1124,6 +1140,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             gauge_warning = ("Gauge is not inside the basin! Change manually or use "
                              "Tools/Set max Gauge.")
 
+        self._refresh_mask_preview(content)
+
         # --- PathOut folder exists (only on load/save) ---
         if check_pathout:
             try:
@@ -1140,6 +1158,36 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if getattr(self, "warning_label", None) is not None:
             self.warning_label.setText("\n".join(warnings))
 
+
+    def _refresh_mask_preview(self, content=""):
+        """The small basin picture beside the path fields: the cached mask with the gauges
+        of the boxes as dots. New design only; hidden when there is no mask. The picture is
+        computed once per mask (cached by identity), the dots on every call."""
+        preview = getattr(self, "mask_preview", None)
+        if preview is None:
+            return
+        try:
+            ctx = self._mask_context if theme.new_design() else None
+            if ctx is None:
+                self._mask_preview_cache = (None, None)
+                preview.set_data(None, [])
+                preview.setVisible(False)
+                return
+            from src.gui.widgets.basin_viewer import (
+                _parse_gauges, mask_preview_image, mask_preview_points)
+            cached_ctx, cached = getattr(self, "_mask_preview_cache", (None, None))
+            if cached_ctx is not ctx:
+                cached = mask_preview_image(ctx)
+                self._mask_preview_cache = (ctx, cached)
+            if cached is None:
+                preview.set_data(None, [])
+                preview.setVisible(False)
+                return
+            image, box = cached
+            preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)))
+            preview.setVisible(True)
+        except Exception:
+            log.debug("mask preview not updated", exc_info=True)
 
     def open_excel_workbook(self):
         """Excel ▸ Crops/Reservoirs: open the settings Excel_settings_file in an
@@ -2638,6 +2686,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.maskmap_field.setStyleSheet(self._field_style())
             self.excel_field.setStyleSheet(self._field_style())
             self._update_excel_menu_enabled()
+            self._refresh_mask_preview(self._live_content())
             self._apply_gauges_field_color()
             self.changed_fields_label.setStyleSheet(
                 f"QLabel {{ color: {theme.c('hint_color')}; }}")
