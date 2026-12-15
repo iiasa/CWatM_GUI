@@ -127,9 +127,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         output_file_path: Path for optional output file logging
     """
 
-    # the text wordmark logo (widgets/wordmark_logo.py) replaces icon + title in these
-    # themes; empty for now - the redesign is tried out in theme.NEW_DESIGN_THEMES only
-    WORDMARK_THEMES = ()
+    # the text wordmark logo (widgets/wordmark_logo.py) replaces icon + title (and Mikhail's
+    # image logo) in these themes
+    WORDMARK_THEMES = ("mikhail",)
 
     def __init__(self):
         """Initialize the main window and all its components.
@@ -369,7 +369,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # Dark Mode: a minimal text wordmark (CW + raindrop-A + tM) instead of the
         # icon + title; hidden elsewhere, where it takes no layout space.
         from src.gui.widgets.wordmark_logo import WordmarkLogo
-        wordmark = WordmarkLogo(pixel_size=title_font_size + 8)
+        wordmark = WordmarkLogo(pixel_size=34)
         wordmark.setVisible(False)
         self._banner_wordmark = wordmark
         header_layout.addWidget(wordmark)
@@ -452,16 +452,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 scaled.setDevicePixelRatio(dpr)
                 logo_label.setPixmap(scaled)
                 self._mikhail_logo_box = (box_w, box_h)
-        logo_label.setVisible(is_mikhail)
-        is_dark_mode = theme.current_theme() in self.WORDMARK_THEMES
+        use_wordmark = theme.current_theme() in self.WORDMARK_THEMES
+        logo_label.setVisible(is_mikhail and not use_wordmark)
         wordmark = getattr(self, "_banner_wordmark", None)
         if wordmark is not None:
-            wordmark.setVisible(is_dark_mode)
+            wordmark.setVisible(use_wordmark)
             wordmark.update()
         if icon_label is not None:
-            icon_label.setVisible(not (is_mikhail or is_dark_mode))
+            icon_label.setVisible(not (is_mikhail or use_wordmark))
         if title_label is not None:
-            title_label.setVisible(not (is_mikhail or is_dark_mode))
+            title_label.setVisible(not (is_mikhail or use_wordmark))
 
     @staticmethod
     def _svg_pixmap(path, box_w, box_h):
@@ -498,7 +498,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         from src.gui.utils.assets import asset_path
         name = "iiasa-logo-dark.svg" if theme.is_dark() else "iiasa-logo.svg"
         # new design: a thin banner - the logo is about half as high
-        pixmap = self._svg_pixmap(asset_path(name), *((120, 48) if theme.new_design() else (180, 90)))
+        pixmap = self._svg_pixmap(asset_path(name), *((170, 60) if theme.new_design() else (180, 90)))
         if not pixmap.isNull():
             label.setPixmap(pixmap)
         else:
