@@ -1198,6 +1198,12 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.warning_label.setText("\n".join(warnings))
 
 
+    def _set_excel_text(self, text):
+        """Fill the Excel field and show the START of the path (a long path would
+        otherwise stay scrolled to its end)."""
+        self.excel_field.setText(text)
+        self.excel_field.setCursorPosition(0)
+
     def _approximate_basin_context(self, content):
         """A mask context drawn from the Academy's bundled global 30 arcmin upstream grid
         when the real mask cannot be built here (data only on the cluster, a MaskMap that
@@ -1237,9 +1243,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                         mask[r, c] = 1
                     ctx = {'type': 'grid', 'mask': mask, 'lats': lats, 'lons': lons}
             self._approx_basin_cache = (key, ctx)
+            self._approx_error = ""
             return ctx
-        except Exception:
-            log.debug("approximate basin not built", exc_info=True)
+        except Exception as exc:
+            self._approx_error = f"{type(exc).__name__}: {exc}"
+            log.warning("approximate basin not built: %s", self._approx_error, exc_info=True)
             return None
 
     def _refresh_mask_preview(self, content=""):
@@ -1258,6 +1266,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             if ctx is None:
                 self._mask_preview_cache = (None, None)
                 preview.set_data(None, [])
+                preview.set_reason(getattr(self, "_approx_error", ""))
                 preview.setVisible(theme.new_design())    # an empty frame says "No map"
                 return
             from src.gui.widgets.basin_viewer import (
@@ -2564,7 +2573,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self.gauges_field.setText("")
 
             # Update Excel settings file field
-            self.excel_field.setText(settings_values.get('excel_settings_file', ""))
+            self._set_excel_text(settings_values.get('excel_settings_file', ""))
             
             # Restore position
             if target_line is not None:
@@ -2912,7 +2921,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             if getattr(self, "gauges_field", None) is not None:
                 self.gauges_field.setText(settings_values.get('gauges', ""))
             if getattr(self, "excel_field", None) is not None:
-                self.excel_field.setText(settings_values.get('excel_settings_file', ""))
+                self._set_excel_text(settings_values.get('excel_settings_file', ""))
         except Exception:
             log.warning("field re-sync after undo/redo failed", exc_info=True)
         finally:
@@ -3242,7 +3251,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self.pathout_field.setText(settings_values.get('pathout', ""))
                 self.maskmap_field.setText(settings_values.get('maskmap', ""))
                 self.gauges_field.setText(settings_values.get('gauges', ""))
-                self.excel_field.setText(settings_values.get('excel_settings_file', ""))
+                self._set_excel_text(settings_values.get('excel_settings_file', ""))
             except Exception:
                 log.warning("field sync after save failed", exc_info=True)
             finally:

@@ -556,7 +556,7 @@ class SettingsTabsMixin:
         self.pathout_field.setText(settings_values.get('pathout', ""))
         self.maskmap_field.setText(settings_values.get('maskmap', ""))
         self.gauges_field.setText(settings_values.get('gauges', ""))
-        self.excel_field.setText(settings_values.get('excel_settings_file', ""))
+        self._set_excel_text(settings_values.get('excel_settings_file', ""))
 
     # ------------------------------------------------------------- labels
     def refresh_tab_label(self, tab=None):

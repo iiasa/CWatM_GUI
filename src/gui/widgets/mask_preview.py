@@ -17,7 +17,6 @@ class MaskPreview(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(150, 104)
-        self.setCursor(Qt.PointingHandCursor)
         self.setToolTip("The basin of the MaskMap with the gauges (click: Show Basin)")
         self._img = None            # QImage of the basin, accent coloured
         self._shape = None          # (rows, cols)
@@ -36,8 +35,15 @@ class MaskPreview(QWidget):
             argb[np.asarray(image, dtype=bool)] = (colour.blue(), colour.green(),
                                                    colour.red(), 255)   # BGRA in memory
             self._img = QImage(argb.tobytes(), w, h, 4 * w, QImage.Format_ARGB32).copy()
+            self.setCursor(Qt.PointingHandCursor)
             self._shape = (h, w)
         self.update()
+
+    def set_reason(self, reason):
+        """Why there is no picture (a technical note for the tooltip), "" for none."""
+        tip = i18n.tr("No map")
+        self.setToolTip(f"{tip}: {reason}" if reason else tip)
+        self.setCursor(Qt.ArrowCursor)
 
     def set_approximate(self, approximate):
         """True when the picture is the coarse Academy-grid basin, not the real mask."""
@@ -76,5 +82,6 @@ class MaskPreview(QWidget):
             p.drawEllipse(QRectF(cx - 3.5, cy - 3.5, 7, 7))
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton and self.rect().contains(event.position().toPoint()):
+        if (self._img is not None and event.button() == Qt.LeftButton
+                and self.rect().contains(event.position().toPoint())):
             self.clicked.emit()
