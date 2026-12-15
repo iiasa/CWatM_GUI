@@ -92,3 +92,23 @@ def test_no_outlet_no_basin(monkeypatch):
     from src.gui.components.main_window import CWatMMainWindow
     _grid_30min(monkeypatch)
     assert CWatMMainWindow._approximate_basin_context(_Host("/data/mask.tif"), "[X]\n") is None
+
+
+def test_layers_give_land_and_rivers_in_the_same_shape():
+    ctx = _grid()
+    ctx['land'] = np.ones(ctx['mask'].shape, dtype=bool)
+    ups = np.ones(ctx['mask'].shape)
+    ups[7, 10:20] = 1000.0                                  # one big river
+    ctx['ups'] = ups
+    img, box = bv.mask_preview_image(ctx, pad=0.9)
+    layers = bv.mask_preview_layers(ctx, box)
+    assert layers['land'].shape == img.shape == layers['river'].shape
+    assert layers['river'].any() and layers['river'].sum() < layers['land'].sum()
+    # the basin lies on land
+    assert not (img & ~layers['land']).any()
+
+
+def test_no_layers_without_land():
+    ctx = _grid()
+    img, box = bv.mask_preview_image(ctx)
+    assert bv.mask_preview_layers(ctx, box) is None

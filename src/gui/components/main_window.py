@@ -1065,16 +1065,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         row.setSpacing(2)
         row.setContentsMargins(0, 0, 0, 0)
         label = QLabel("Excel:")
-        label.setFixedWidth(76)                    # + the arrow = the 100 px of the other labels
-        self._path_labels.append((label, 76))
+        label.setFixedWidth(100)
+        self._path_labels.append((label, 100))
         row.addWidget(label)
-        # a small round arrow right of the word opens the Excel editor
-        from src.gui.widgets.arrow_button import ArrowButton
-        self.excel_open_btn = ArrowButton()
-        self.excel_open_btn.setToolTip(
-            "Open the Excel settings file (crops, reservoirs, transfers ...) in the Excel editor")
-        self.excel_open_btn.clicked.connect(self.open_excel_workbook)
-        row.addWidget(self.excel_open_btn)
         self.excel_field = QLineEdit()
         self.excel_field.setPlaceholderText("Enter or edit the Excel settings file here...")
         screen_height = QApplication.primaryScreen().availableGeometry().height()
@@ -1083,6 +1076,14 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.excel_field.setMinimumWidth(120)
         self.excel_field.setStyleSheet(self._field_style())
         self.excel_field.textChanged.connect(self.on_field_changed)
+        # the round arrow sits INSIDE the field, at its left edge, right at the path:
+        # a click opens the Excel editor
+        from src.gui.widgets.arrow_button import arrow_icon
+        self.excel_open_action = self.excel_field.addAction(
+            arrow_icon(18), QLineEdit.LeadingPosition)
+        self.excel_open_action.setToolTip(
+            "Open the Excel settings file (crops, reservoirs, transfers ...) in the Excel editor")
+        self.excel_open_action.triggered.connect(self.open_excel_workbook)
         row.addWidget(self.excel_field)
         self.excel_row.setVisible(False)
         parent_layout.addWidget(self.excel_row)
@@ -1277,7 +1278,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                     mask = np.zeros(np.asarray(data).shape, dtype=np.uint8)
                     for r, c in cells:
                         mask[r, c] = 1
-                    ctx = {'type': 'grid', 'mask': mask, 'lats': lats, 'lons': lons}
+                    ctx = {'type': 'grid', 'mask': mask, 'lats': lats, 'lons': lons,
+                           'land': np.isfinite(np.asarray(data, dtype=float)),
+                           'ups': np.asarray(data, dtype=float)}
                 else:
                     self._approx_error = "no basin found at the outlet"
             self._approx_basin_cache = (key, ctx)
@@ -1307,17 +1310,21 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 preview.setVisible(theme.new_design())    # an empty frame says "No map"
                 return
             from src.gui.widgets.basin_viewer import (
-                _parse_gauges, mask_preview_image, mask_preview_points)
+                _parse_gauges, mask_preview_image, mask_preview_layers, mask_preview_points)
             cached_ctx, cached = getattr(self, "_mask_preview_cache", (None, None))
             if cached_ctx is not ctx:
-                cached = mask_preview_image(ctx)
+                # the approximate basin gets the land around it (sea, land, big rivers)
+                found = mask_preview_image(ctx, pad=0.9 if approximate else 0.08)
+                cached = None if found is None else (
+                    found[0], found[1], mask_preview_layers(ctx, found[1]))
                 self._mask_preview_cache = (ctx, cached)
             if cached is None:
                 preview.set_data(None, [])
                 preview.setVisible(True)
                 return
-            image, box = cached
-            preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)))
+            image, box, layers = cached
+            preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)),
+                             layers)
             preview.set_approximate(approximate)
             preview.setVisible(True)
         except Exception:
@@ -2820,7 +2827,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
             self.excel_field.setStyleSheet(self._field_style())
-            self.excel_open_btn.update()
+            from src.gui.widgets.arrow_button import arrow_icon
+            self.excel_open_action.setIcon(arrow_icon(18))
             self._update_excel_menu_enabled()
             self._refresh_mask_preview(self._live_content())
             self._apply_gauges_field_color()

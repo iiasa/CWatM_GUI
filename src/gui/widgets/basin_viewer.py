@@ -1124,6 +1124,40 @@ def mask_preview_points(context, box, gauges):
     return out
 
 
+def mask_preview_layers(context, box, max_size=160, river_share=0.02):
+    """The land around the basin for the preview, cut and pooled exactly like
+    ``mask_preview_image`` (same ``box`` and ``max_size``): ``{'land': bool, 'river': bool}``
+    2D arrays, or ``None`` when the context carries no ``'land'`` / ``'ups'`` (only the
+    approximate Academy-grid context does). A river is a cell whose upstream area is at
+    least ``river_share`` of the biggest one in the window."""
+    if context is None or box is None or 'land' not in context:
+        return None
+    r0, r1, c0, c1 = box
+    step = max(1, int(np.ceil(max(r1 - r0, c1 - c0) / float(max_size))))
+    flip = context['type'] == 'grid' and np.asarray(context['lats'])[0] < np.asarray(context['lats'])[-1]
+
+    def cut(arr):
+        crop = np.asarray(arr)[r0:r1, c0:c1]
+        if step > 1:
+            h = -(-crop.shape[0] // step) * step
+            w = -(-crop.shape[1] // step) * step
+            padded = np.zeros((h, w), dtype=bool)
+            padded[:crop.shape[0], :crop.shape[1]] = crop
+            crop = padded.reshape(h // step, step, w // step, step).any(axis=(1, 3))
+        return crop[::-1] if flip else crop
+
+    land = cut(np.asarray(context['land'], dtype=bool))
+    river = np.zeros_like(land)
+    ups = context.get('ups')
+    if ups is not None:
+        full = np.asarray(ups, dtype=float)
+        window = full[r0:r1, c0:c1]
+        top = np.nanmax(window) if np.isfinite(window).any() else 0.0
+        if top > 0:
+            river = cut(np.nan_to_num(full, nan=0.0) >= river_share * top) & land
+    return {'land': land, 'river': river}
+
+
 def find_largest_ups_gauge(settings_file: str, config_content: str, context=None):
     """Find the cell centre (lon, lat) with the largest upstream area (from ups.nc)
     that lies inside the mask map. Returns (lon, lat) or None.

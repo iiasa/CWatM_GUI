@@ -22,18 +22,27 @@ class MaskPreview(QWidget):
         self._shape = None          # (rows, cols)
         self._points = []           # [(fx, fy, inside)]
 
-    def set_data(self, image, points):
-        """``image`` a 2D bool array (or None to clear), ``points`` [(fx, fy, inside)]."""
+    def set_data(self, image, points, layers=None):
+        """``image`` a 2D bool array (or None to clear), ``points`` [(fx, fy, inside)],
+        ``layers`` optional ``{'land', 'river'}`` bool arrays of the same shape: the picture
+        then also shows the sea, the land and the big rivers around the basin."""
         self._points = list(points or [])
         if image is None:
             self._img, self._shape = None, None
         else:
             h, w = image.shape
             import numpy as np                  # already loaded when there is a mask
-            colour = QColor(theme.c('accent'))
+
+            def bgra(token):
+                c = QColor(theme.c(token))
+                return (c.blue(), c.green(), c.red(), 255)       # BGRA in memory
+
             argb = np.zeros((h, w, 4), dtype=np.uint8)
-            argb[np.asarray(image, dtype=bool)] = (colour.blue(), colour.green(),
-                                                   colour.red(), 255)   # BGRA in memory
+            if layers is not None and layers['land'].shape == image.shape:
+                argb[:, :] = bgra('window_bg')                   # sea
+                argb[layers['land']] = bgra('border')            # land
+                argb[layers['river']] = bgra('text_gray')        # big rivers
+            argb[np.asarray(image, dtype=bool)] = bgra('accent')
             self._img = QImage(argb.tobytes(), w, h, 4 * w, QImage.Format_ARGB32).copy()
             self.setCursor(Qt.PointingHandCursor)
             self._shape = (h, w)
