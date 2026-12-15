@@ -299,6 +299,11 @@ class PreferencesWindow(QDialog):
         self._row(lay, "Select animal:", animal_box,
                   "Animal shown on the live discharge plot - the animals you bought "
                   "in the Shop (all of them with the animal Cheat on the Account page)")
+        self.cb_preview_map = self._check(
+            lay, "Terrain background of the small map",
+            "Show a terrain picture of the basin's area behind the small map in the main "
+            "window. It is loaded from the map server ows.terrestris.de and tells that server "
+            "roughly where the basin is. Off by default")
         self.cb_tooltip_reverse = self._check(
             lay, "Tooltip reverse",
             "Show tooltips with the text and background colours swapped "
@@ -328,11 +333,6 @@ class PreferencesWindow(QDialog):
             lay, "Date timeline",
             "Show a draggable Start/Spin/End timeline below the date fields "
             "(the band behind it is the meteo-forcing coverage)")
-        self.cb_preview_map = self._check(
-            lay, "Terrain background of the small map",
-            "Show a terrain picture of the basin's area behind the small map in the main "
-            "window. It is loaded from the map server ows.terrestris.de and tells that server "
-            "roughly where the basin is. Off by default")
         self.cb_bookmark_change = self._check(
             lay, "Bookmark Change",
             "Automatically set a bookmark on a line when it is changed (skips a "
