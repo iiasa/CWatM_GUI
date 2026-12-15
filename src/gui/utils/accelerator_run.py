@@ -35,6 +35,9 @@ DEFAULT_CORES = 1
 DEFAULT_RAM_GB = 2
 DEFAULT_STORAGE_GB = 5
 DEFAULT_TIMEOUT_SECONDS = 3600
+# how long Accelerator may wait for a free node and the image before it gives up - its
+# job field ``build_timeout`` (``timeout`` above is the run time). Seconds assumed, like timeout.
+DEFAULT_WAIT_SECONDS = 1800
 # keep watching a little longer than the job's own timeout: build + queue time come first
 POLL_GRACE_SECONDS = 10 * 60
 POLL_INTERVAL_SECONDS = 8
@@ -125,7 +128,8 @@ def build_command(project, settings_path="", content=None):
 
 def build_dispatch_payload(project, name, settings_path, timeout=DEFAULT_TIMEOUT_SECONDS,
                            cores=DEFAULT_CORES, ram=DEFAULT_RAM_GB,
-                           storage=DEFAULT_STORAGE_GB, content=None):
+                           storage=DEFAULT_STORAGE_GB, content=None,
+                           wait=DEFAULT_WAIT_SECONDS):
     """The WKube dispatch body (the shape accli's JobDispatchModel produces)."""
     return {
         "is_holder_job": False,
@@ -134,7 +138,8 @@ def build_dispatch_payload(project, name, settings_path, timeout=DEFAULT_TIMEOUT
         "execute_cluster": "WKUBE",
         "job_location": "acc_native_jobs.dispatch_wkube_task",
         "job_args": [],
-        "job_kwargs": dict(IMAGE_SOURCE, command=build_command(project, settings_path, content)),
+        "job_kwargs": dict(IMAGE_SOURCE, command=build_command(project, settings_path, content),
+                           build_timeout=wait),
         "required_cores": cores,
         "required_ram": ram,
         "required_storage_local": storage,

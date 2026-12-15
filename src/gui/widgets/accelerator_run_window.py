@@ -159,31 +159,27 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self, project, path):
-        self.setStyleSheet(f"QDialog {{ background-color: {theme.c('window_bg')}; }}")
         lay = QVBoxLayout(self)
-        intro = QLabel("Run CWatM on Accelerator. Log in with the account button first.")
-        intro.setWordWrap(True)
-        intro.setStyleSheet(f"color: {theme.c('text_muted')};")
-        lay.addWidget(intro)
-        hint = QFrame()
-        hint.setObjectName("accelHint")
-        hint.setStyleSheet(
-            f"QFrame#accelHint {{ background-color: {theme.c('surface_bg')}; "
-            f"border: 1px solid {theme.c('border')}; border-radius: 10px; }}"
-            f"QFrame#accelHint QLabel {{ background: transparent; border: none; "
-            f"color: {theme.c('text')}; }}")
-        hint_lay = QVBoxLayout(hint)
-        hint_lay.setContentsMargins(12, 8, 12, 8)
-        hint_lay.setSpacing(2)
-        for text in ("Settings from the GUI (nothing is uploaded) or from the project. "
-                     "Paths: /mnt/wdrv/\u2026",
-                     "Small tests: mount as W: and run here. Large runs: run on Accelerator."):
-            line = QLabel(text)
-            line.setWordWrap(True)
-            hint_lay.addWidget(line)
-        lay.addWidget(hint)
-        grid = QGridLayout()
-        grid.addWidget(QLabel("Accelerator project:"), 0, 0)
+        lay.setContentsMargins(20, 18, 20, 18)
+        lay.setSpacing(12)
+        for text, name in (
+                ("Run CWatM on Accelerator. Log in with the account button first.", "accNote"),
+                ("Settings from the GUI (nothing is uploaded) or from the project. "
+                 "Paths: /mnt/wdrv/\u2026", "accNote"),
+                ("Small tests: mount as W: and run here. Large runs: run on Accelerator.",
+                 "accNote")):
+            note = QLabel(text)
+            note.setObjectName(name)
+            note.setWordWrap(True)
+            lay.addWidget(note)
+        # card 1: where the settings come from
+        card = QFrame()
+        card.setObjectName("loginCard")
+        grid = QGridLayout(card)
+        grid.setContentsMargins(16, 14, 16, 14)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(10)
+        grid.addWidget(self._step_label("Accelerator project:"), 0, 0)
         self.project_edit = QLineEdit(project)
         grid.addWidget(self.project_edit, 0, 1)
         self.use_editor = QCheckBox("Use the settings open in the GUI (nothing to upload)")
@@ -193,47 +189,53 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             "(/mnt/wdrv/...).")
         self.use_editor.setChecked(bool(self._editor_text()))
         self.use_editor.toggled.connect(self._sync_source)
-        grid.addWidget(self.use_editor, 2, 1)
-        grid.addWidget(QLabel("Settings file in the project:"), 1, 0)
+        grid.addWidget(self.use_editor, 1, 1)
+        grid.addWidget(self._step_label("Settings file in the project:"), 2, 0)
         self.settings_edit = QLineEdit(path)
         self.settings_edit.setPlaceholderText("for example inhale/settings_CWatM_Danube_30min.ini")
         self.settings_edit.setToolTip(
             "The path of the settings .ini inside the project. The PathOut line of it is "
             "replaced by a folder of the job; the other paths in the file must point to "
             "data inside the project (as /mnt/wdrv/... or relative to it).")
-        grid.addWidget(self.settings_edit, 1, 1)
+        grid.addWidget(self.settings_edit, 2, 1)
         grid.setColumnStretch(1, 1)
-        lay.addLayout(grid)
+        lay.addWidget(card)
         self._sync_source()
-        drive = QHBoxLayout()
+        # card 2: the project as a drive
+        drive_card = QFrame()
+        drive_card.setObjectName("loginCard")
+        drive = QHBoxLayout(drive_card)
+        drive.setContentsMargins(16, 10, 16, 10)
         self.drive_label = QLabel("")
+        self.drive_label.setObjectName("loginStep")
         drive.addWidget(self.drive_label, 1)
         self.mount_btn = QPushButton("Mount")
         self.mount_btn.clicked.connect(self._mount_clicked)
         drive.addWidget(self.mount_btn)
-        lay.addLayout(drive)
+        lay.addWidget(drive_card)
         self._refresh_drive()
         row = QHBoxLayout()
+        row.setSpacing(14)
         self.run_btn = QPushButton("Run on Accelerator")
+        self.run_btn.setObjectName("loginPrimary")
         self.run_btn.clicked.connect(self._toggle)
         row.addWidget(self.run_btn)
         self.status = QLabel("")
+        self.status.setObjectName("accNote")
         self.status.setWordWrap(True)
         row.addWidget(self.status, 1)
         lay.addLayout(row)
         self.log_box = QPlainTextEdit()
         self.log_box.setReadOnly(True)
         self.log_box.setMaximumBlockCount(5000)
-        self.log_box.setStyleSheet(
-            f"QPlainTextEdit {{ background-color: {theme.c('out_bg')}; "
-            f"color: {theme.c('out_text')}; border: 1px solid {theme.c('out_border')}; "
-            f"font-family: Consolas, monospace; }}")
+        self.log_box.setObjectName("accLog")
         lay.addWidget(self.log_box, 1)
         self.auto_download = QCheckBox("Download the results automatically when the run has finished")
         self.auto_download.toggled.connect(self._auto_download_toggled)
         lay.addWidget(self.auto_download)
         out = QHBoxLayout()
         self.out_label = QLabel("")
+        self.out_label.setObjectName("loginStep")
         self.out_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         out.addWidget(self.out_label, 1)
         self.download_btn = QPushButton("Download and open the results")
@@ -245,6 +247,28 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.copy_btn.setVisible(False)
         out.addWidget(self.copy_btn)
         lay.addLayout(out)
+        self._apply_style()
+
+    @staticmethod
+    def _step_label(text):
+        label = QLabel(text)
+        label.setObjectName("loginStep")
+        return label
+
+    def _apply_style(self):
+        from src.gui.widgets.account_dialogs import card_style_sheet
+        c = theme.c
+        # cleared first: in the Normal theme Qt keeps the first sheet and ignores a longer
+        # one set a moment later (same as the login dialog)
+        self.setStyleSheet("")
+        self.setStyleSheet(card_style_sheet() + f"""
+            QLabel#accNote {{ color: {c('text_muted')}; }}
+            QPlainTextEdit#accLog {{
+                background-color: {c('out_bg')}; color: {c('out_text')};
+                border: 1px solid {c('out_border')}; border-radius: 10px; padding: 8px;
+                font-family: Consolas, monospace;
+            }}
+        """)
 
     # ---- the project as a drive (W:) ------------------------------------------------
     def _refresh_drive(self, note=""):

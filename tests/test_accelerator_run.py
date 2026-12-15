@@ -132,6 +132,8 @@ class TestPayload:
         assert p["job_location"] == "acc_native_jobs.dispatch_wkube_task"
         assert p["job_kwargs"]["docker_filename"] == "Dockerfile"
         assert p["job_kwargs"]["repo_url"].endswith("CWatM_GUI")
+        assert p["job_kwargs"]["build_timeout"] == accelerator_run.DEFAULT_WAIT_SECONDS
+        assert p["timeout"] == accelerator_run.DEFAULT_TIMEOUT_SECONDS   # run time, a different field
         assert p["job_secrets"] == {} and p["children"] == []
 
 
