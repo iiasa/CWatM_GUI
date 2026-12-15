@@ -126,3 +126,62 @@ class TestForcingRangeCache:
         assert dm._forcing_dirty is True
         dm.refresh_forcing_range()
         assert len(calls) == 2
+
+
+class TestForcingRangeInBackground:
+    """The coverage read opens meteo NetCDFs (a network drive can take a minute): it runs in
+    a thread and never in the GUI thread."""
+
+    @staticmethod
+    def _wait(cond, ms=3000):
+        from PySide6.QtTest import QTest
+        for _ in range(ms // 20):
+            if cond():
+                return True
+            QTest.qWait(20)
+        return cond()
+
+    def test_the_job_runs_off_the_gui_thread_and_the_result_arrives(self, dm, qapp):
+        import threading
+        seen = {}
+
+        def job():
+            seen["thread"] = threading.current_thread()
+            return (QDate(2000, 1, 1), QDate(2010, 12, 31))
+
+        dm.set_forcing_job_provider(lambda: job)
+        dm.refresh_forcing_range()
+        assert dm.forcing_range() is None                       # nothing waited for
+        assert self._wait(lambda: dm.forcing_range() is not None)
+        assert dm.forcing_range() == (QDate(2000, 1, 1), QDate(2010, 12, 31))
+        assert seen["thread"] is not threading.main_thread()
+
+    def test_a_stale_result_is_dropped(self, dm, qapp):
+        import threading
+        gate = threading.Event()
+
+        def slow():
+            gate.wait(5)
+            return (QDate(1990, 1, 1), QDate(1991, 1, 1))
+
+        dm.set_forcing_job_provider(lambda: slow)
+        dm.refresh_forcing_range()
+        dm.invalidate_forcing_range()                           # another file was loaded
+        gate.set()
+        from PySide6.QtTest import QTest
+        QTest.qWait(200)
+        assert dm.forcing_range() is None
+
+    def test_no_job_means_unknown(self, dm, qapp):
+        dm.set_forcing_job_provider(lambda: None)
+        dm.refresh_forcing_range()
+        assert dm.forcing_range() is None and dm._forcing_dirty is False
+
+    def test_a_failing_job_gives_none(self, dm, qapp):
+        def boom():
+            raise RuntimeError("no file")
+        dm.set_forcing_job_provider(lambda: boom)
+        dm.refresh_forcing_range()
+        from PySide6.QtTest import QTest
+        QTest.qWait(150)
+        assert dm.forcing_range() is None

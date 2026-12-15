@@ -6,12 +6,14 @@ Provides functionality for creating date input widgets and validating
 chronological order constraints.
 """
 
+import threading
+
 from PySide6.QtWidgets import (
     QDateEdit, QLabel, QHBoxLayout, QCalendarWidget, QWidget, QFrame,
     QVBoxLayout, QToolButton, QGraphicsDropShadowEffect, QAbstractSpinBox,
     QBoxLayout, QSpacerItem, QSizePolicy,
 )
-from PySide6.QtCore import QDate, Qt, QPoint, QPointF, QRectF, QSize
+from PySide6.QtCore import QDate, QObject, Qt, QPoint, QPointF, QRectF, QSize, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QIcon
 
 from src.gui.utils.gui_log import get_logger
@@ -416,6 +418,29 @@ class DateTimeline(QWidget):
         self.update()
 
 
+class _ForcingLoader(QObject):
+    """Runs the forcing-coverage read (it opens meteo NetCDFs, often on a network drive
+    where one read can take a minute) in a daemon thread; the result comes back as a
+    queued signal, so the window never waits for it."""
+
+    ready = Signal(int, object)           # token, (QDate, QDate) or None
+
+    def start(self, token, job):
+        threading.Thread(target=self._run, args=(token, job), daemon=True,
+                         name="forcing-range").start()
+
+    def _run(self, token, job):
+        try:
+            result = job()
+        except Exception:
+            log.debug("forcing range job failed", exc_info=True)
+            result = None
+        try:
+            self.ready.emit(token, result)
+        except RuntimeError:              # the window closed meanwhile
+            log.debug("forcing range finished after close", exc_info=True)
+
+
 class DateManager:
     """Manages date input fields and validation.
     
@@ -445,6 +470,9 @@ class DateManager:
         # Meteo-forcing time coverage for the calendar popups (CWatMCalendar):
         # provider set by the main window, result cached until the next file load
         self._forcing_provider = None
+        self._forcing_job_provider = None   # fn() -> job callable run off the GUI thread
+        self._forcing_token = 0             # bumped by every invalidation: drops stale results
+        self._forcing_loader = None
         self._forcing_range = None    # (QDate, QDate) or None
         self._forcing_dirty = True
         # Web-style picker (option 3): 📅 buttons + frameless popups; classic
@@ -821,17 +849,29 @@ class DateManager:
         self._forcing_provider = fn
         self._forcing_dirty = True
 
+    def set_forcing_job_provider(self, fn):
+        """``fn()`` -> a zero-argument job returning (QDate, QDate) or None, or None for
+        "nothing to read". ``fn`` runs in the GUI thread (it may look at widgets and takes
+        a snapshot); the job runs in a thread, since it opens NetCDF files that can lie on
+        a slow network drive. Takes the place of the synchronous provider."""
+        self._forcing_job_provider = fn
+        self._forcing_dirty = True
+
     def invalidate_forcing_range(self):
         """Forget the cached forcing coverage (a new settings file was loaded)
         and schedule a deferred re-read, so the timeline shows the coverage band
         and dashed out-of-range segments without waiting for a click."""
         self._forcing_dirty = True
+        self._forcing_token += 1
         from PySide6.QtCore import QTimer
         QTimer.singleShot(1200, self.refresh_forcing_range)
 
     def refresh_forcing_range(self):
         """Recompute the forcing coverage if it is stale (calendar showEvent,
         timeline click)."""
+        if self._forcing_job_provider is not None:
+            self._refresh_forcing_in_background()
+            return
         if not self._forcing_dirty or self._forcing_provider is None:
             return
         self._forcing_dirty = False   # even a failed read: don't retry every open
@@ -839,6 +879,32 @@ class DateManager:
             self._forcing_range = self._forcing_provider()
         except Exception:
             self._forcing_range = None
+        if self.timeline is not None:
+            self.timeline.update()    # show the new coverage band
+
+    def _refresh_forcing_in_background(self):
+        if not self._forcing_dirty:
+            return
+        self._forcing_dirty = False   # even a failed read: don't retry every open
+        try:
+            job = self._forcing_job_provider()
+        except Exception:
+            log.debug("forcing job snapshot failed", exc_info=True)
+            job = None
+        if job is None:
+            self._forcing_range = None
+            if self.timeline is not None:
+                self.timeline.update()
+            return
+        if self._forcing_loader is None:
+            self._forcing_loader = _ForcingLoader()
+            self._forcing_loader.ready.connect(self._on_forcing_ready)
+        self._forcing_loader.start(self._forcing_token, job)
+
+    def _on_forcing_ready(self, token, result):
+        if token != self._forcing_token:
+            return                    # another file was loaded meanwhile
+        self._forcing_range = result
         if self.timeline is not None:
             self.timeline.update()    # show the new coverage band
 

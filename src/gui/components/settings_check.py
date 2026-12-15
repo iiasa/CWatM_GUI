@@ -839,6 +839,34 @@ class SettingsCheckMixin:
             log.debug("forcing range for calendar failed", exc_info=True)
             return None
 
+    def _forcing_range_job(self):
+        """Snapshot (GUI thread) of what the forcing-coverage read needs, as a job for a
+        thread: it opens the meteo NetCDFs, which can take a minute on a network drive.
+        ``None`` when there is nothing to read. Result as ``_forcing_range_for_calendar``."""
+        try:
+            content = self.text_area.toPlainText()
+            base_dir = self.working_dir()
+        except Exception:
+            log.debug("forcing range snapshot failed", exc_info=True)
+            return None
+        if not content.strip():
+            return None
+
+        def job():
+            import configparser
+            config = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                config.read_string(content)
+            except Exception:
+                return None
+            rng = self._forcing_time_range(content, config, base_dir)
+            if rng is None:
+                return None
+            _key, _row, tmin, tmax = rng
+            return (QDate(tmin.year, tmin.month, tmin.day),
+                    QDate(tmax.year, tmax.month, tmax.day))
+        return job
+
     def clear_checking(self):
         """Remove the red marks and the check-owned bookmarks that Check settingsfile
         added (leaves the user's own bookmarks). Reached via the Check settingsfile

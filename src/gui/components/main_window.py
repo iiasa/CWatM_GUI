@@ -631,6 +631,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.date_manager.end_date_edit.dateChanged.connect(self.on_field_changed)
         # The calendar popups dim days outside the meteo-forcing coverage
         self.date_manager.set_forcing_provider(self._forcing_range_for_calendar)
+        # the real read runs in a thread (a meteo file on a network drive blocked the window)
+        self.date_manager.set_forcing_job_provider(self._forcing_range_job)
         # Web-style picker (Configure > Web-style date picker), persisted
         self.date_manager.set_web_picker(
             self._settings.value("display/date_picker_web", True, type=bool))

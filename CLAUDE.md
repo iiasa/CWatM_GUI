@@ -624,6 +624,13 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   stale result (a newer build was started) is dropped and one for another tab is stored in
   that tab. Callers that need the mask at once (Set max Gauge, Show Basin's Copy Mask /
   Copy Gauge) still build synchronously.
+- **No file on a network drive is read in the GUI thread after a load.** The meteo-forcing
+  coverage (calendar dimming, the timeline's coverage band) is read by
+  `DateManager.set_forcing_job_provider` → `main_window._forcing_range_job`: the GUI thread
+  takes a snapshot (settings text, working dir), a daemon thread opens the first/last
+  NetCDF, the result returns as a queued signal and is dropped when another file was
+  loaded meanwhile. Found with `hang_watchdog` (the GUI stood 55+ s in `xr.open_dataset` on
+  a `W:` file). A new check that opens an input file must follow the same pattern.
 - **Warning label** to the right of RUN CWATM shows problems in red:
   - "Gauge is not inside the basin! Change manually or use Tools/Set Gauge."
   - "PathOut does not exists! You can use Tools/Create PathOut Folder."
