@@ -402,7 +402,13 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   frameless, rounded, drop-shadowed popup (`_CalendarPopup`, `Qt.Popup` — closes
   on outside click/Esc; clicking a day sets the field); *classic* (unticked) =
   the normal `QDateEdit` drop-down (arrows restored). Both use
-  the same `CWatMCalendar` cells; `set_web_picker` switches live. Below the
+  the same `CWatMCalendar` cells; `set_web_picker` switches live. The three fields are **chips** (colour dot + name +
+  date + calendar button; a click anywhere on a chip opens the popup) inside one rounded
+  **card** (`QFrame#dateCard`) that also holds a **Days: n** summary and, below the chips,
+  the **`DateTimeline`**. Inside the card a QSS reset zeroes the left panel's
+  margin/padding, and the date edits keep `UpDownArrows` (hidden by a 0-width QSS
+  sub-control) because `NoButtons` under a stylesheet leaves the inner line edit 1 px wide.
+  Below the
   date row sits the **`DateTimeline`** (option 4, Preferences ▸ Editor & Dates ▸ **Date timeline**,
   `display/date_timeline`): a custom-painted three-handle timeline — green =
   Start, orange = Spin, red = End on an axis covering the dates + forcing
@@ -518,6 +524,10 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   = (half size, shift) per mode, `_ANIMAL_KEEP_INSIDE = False`. The
   animal is chosen in **Preferences ▸ Display ▸ Select animal** (the Shop animals,
   `ANIMALS` registry + `display/animal`; `set_animal` applies it live).
+- **Banner logo**: Normal keeps the CWatM icon + "CWatM GUI" title; **Mikhail** shows the
+  decorative image logo; **Dark Mode** shows the text wordmark `WordmarkLogo`
+  (`widgets/wordmark_logo.py`: *CW* + a raindrop outline with a crossbar as the *a* + *tM*,
+  painted from theme tokens) — toggled by `_apply_mikhail_banner_logo`.
 - **Taskbar icon**: the app sets a Windows AppUserModelID and `assets/cwatm.ico` so
   the taskbar shows the CWatM icon (see `cwatm_gui.py`).
 - **Colour themes (Preferences ▸ Display ▸ Mode)**: `src/gui/utils/theme.py` holds three token

@@ -348,6 +348,13 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         mikhail_logo_label.setVisible(False)
         self._banner_mikhail_logo_label = mikhail_logo_label
         header_layout.addWidget(mikhail_logo_label)
+        # Dark Mode: a minimal text wordmark (CW + raindrop-A + tM) instead of the
+        # icon + title; hidden elsewhere, where it takes no layout space.
+        from src.gui.widgets.wordmark_logo import WordmarkLogo
+        wordmark = WordmarkLogo(pixel_size=title_font_size + 8)
+        wordmark.setVisible(False)
+        self._banner_wordmark = wordmark
+        header_layout.addWidget(wordmark)
         self._apply_mikhail_banner_logo()
 
         header_layout.addStretch()
@@ -428,10 +435,15 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 logo_label.setPixmap(scaled)
                 self._mikhail_logo_loaded = True
         logo_label.setVisible(is_mikhail)
+        is_dark_mode = theme.current_theme() == "dark"
+        wordmark = getattr(self, "_banner_wordmark", None)
+        if wordmark is not None:
+            wordmark.setVisible(is_dark_mode)
+            wordmark.update()
         if icon_label is not None:
-            icon_label.setVisible(not is_mikhail)
+            icon_label.setVisible(not (is_mikhail or is_dark_mode))
         if title_label is not None:
-            title_label.setVisible(not is_mikhail)
+            title_label.setVisible(not (is_mikhail or is_dark_mode))
 
     @staticmethod
     def _svg_pixmap(path, box_w, box_h):
@@ -492,26 +504,19 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._cap_output_box_width()
 
     def _cap_output_box_width(self):
-        """One shared width for the date row, the output box and the date
-        timeline: everything ends at the right edge of the last element of the
-        date row (the End Date field, or its 'Pick a date' button when the
-        web-style picker is on)."""
+        """One shared width for the date card (chips + timeline) and the output box:
+        the width the card's three chips need."""
         sa = getattr(self, "cwatminfo_box", None)
         dm = getattr(self, "date_manager", None)
-        end = getattr(dm, "end_date_edit", None) if dm else None
-        if sa is None or end is None:
+        card = getattr(dm, "card", None) if dm else None
+        if sa is None or card is None:
             return
-        right = end.geometry().right()
-        btn = getattr(dm, "_cal_buttons", {}).get('end')
-        if btn is not None and btn.isVisible():
-            right = max(right, btn.geometry().right())
-        if right > 150:  # only once the date row has actually been laid out
+        width = dm.card_width()
+        if width > 150:
             # Fixed width (not just a maximum) so the box keeps this width and the
             # trailing stretch in its container pins it to the left instead of centring.
-            sa.setFixedWidth(right)
-            tl = getattr(dm, "timeline", None)
-            if tl is not None:
-                tl.setFixedWidth(right)
+            sa.setFixedWidth(width)
+            card.setFixedWidth(width)
 
 
     def create_left_panel(self, parent_layout):

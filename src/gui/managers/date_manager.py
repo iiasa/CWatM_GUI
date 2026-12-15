@@ -153,6 +153,24 @@ class _CalendarPopup(QWidget):
         self._cal.setFocus()
 
 
+class _DateChip(QFrame):
+    """One date as a rounded chip: a dot in the handle's colour, the name, the date field
+    and the calendar button. A click on the chip (not on the date text) opens the calendar
+    of the web-style picker, so label, colour and date read as one thing."""
+
+    def __init__(self, key, manager, parent=None):
+        super().__init__(parent)
+        self._key, self._dm = key, manager
+        self.setObjectName("dateChip")
+        self.setCursor(Qt.PointingHandCursor)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton and self._dm._web_picker:
+            self._dm._open_popup(self._key)
+        else:
+            super().mousePressEvent(event)
+
+
 class DateTimeline(QWidget):
     """Three-handle date timeline (option 4), drawn below the Start/Spin/End
     fields. The fields stay the source of truth; the timeline mirrors them and
@@ -406,68 +424,92 @@ class DateManager:
         self.timeline = None
         
     def create_date_widgets(self, parent_layout):
-        """Create and setup date input widgets.
-        
-        Creates three date input widgets (start, spin, end) with calendar
-        popups and validation callbacks. Widgets are styled and connected
-        to validation methods.
-        
+        """Create the date widgets: three chips (Start / Spin / End) and the timeline,
+        together in one rounded card.
+
+        Each chip = a dot in the colour of its timeline handle, the name, the date field
+        (a ``QDateEdit``, still the source of truth) and the calendar button; the card
+        header also shows the length of the run in days.
+
         Parameters
         ----------
         parent_layout : QLayout
-            The parent layout to add the date widgets to
+            The parent layout to add the date card to
         """
-        date_layout = QHBoxLayout()
-        date_layout.setContentsMargins(0, 0, 0, 0)
+        from PySide6.QtWidgets import QSizePolicy
+        self.card = QFrame()
+        self.card.setObjectName("dateCard")
+        card_lay = QVBoxLayout(self.card)
+        card_lay.setContentsMargins(12, 10, 12, 8)
+        card_lay.setSpacing(6)
 
-        # Start Date
-        date_label = QLabel("Start Date:")
-        self.start_date_edit = QDateEdit()
-        self.start_date_edit.setDate(QDate.currentDate())
-        self.start_date_edit.setCalendarPopup(True)
-        self.start_date_edit.setCalendarWidget(CWatMCalendar('start', self))
-        # width set exactly to the date text in retheme()
-        self.start_date_edit.setMinimumHeight(28)  # 2px tighter row
-        self.start_date_edit.dateChanged.connect(self.validate_dates)
-        date_layout.addWidget(date_label)
-        date_layout.addWidget(self.start_date_edit)
-        date_layout.addWidget(self._make_cal_button('start'))
+        head = QHBoxLayout()
+        head.setContentsMargins(0, 0, 0, 0)
+        head.setSpacing(8)
+        self._chips = {}
+        self._dots = {}
+        self._names = {}
 
-        # Spin Date
-        spin_date_label = QLabel("Spin Date:")
-        self.spin_date_edit = QDateEdit()
-        self.spin_date_edit.setDate(QDate.currentDate().addDays(0))
-        self.spin_date_edit.setCalendarPopup(True)
-        self.spin_date_edit.setCalendarWidget(CWatMCalendar('spin', self))
-        self.spin_date_edit.setMinimumHeight(28)  # 2px tighter row
-        self.spin_date_edit.dateChanged.connect(self.validate_dates)
-        date_layout.addWidget(spin_date_label)
-        date_layout.addWidget(self.spin_date_edit)
-        date_layout.addWidget(self._make_cal_button('spin'))
-        
-        # End Date
-        end_date_label = QLabel("End Date:")
-        self.end_date_edit = QDateEdit()
-        self.end_date_edit.setDate(QDate.currentDate().addDays(0))
-        self.end_date_edit.setCalendarPopup(True)
-        self.end_date_edit.setCalendarWidget(CWatMCalendar('end', self))
-        self.end_date_edit.setMinimumHeight(28)  # 2px tighter row
-        self.end_date_edit.dateChanged.connect(self.validate_dates)
-        date_layout.addWidget(end_date_label)
-        date_layout.addWidget(self.end_date_edit)
-        date_layout.addWidget(self._make_cal_button('end'))
+        def make(key, title, default_days):
+            chip = _DateChip(key, self)
+            lay = QHBoxLayout(chip)
+            lay.setContentsMargins(10, 3, 5, 3)
+            lay.setSpacing(6)
+            dot = QLabel()
+            dot.setFixedSize(10, 10)
+            name = QLabel(title)
+            name.setObjectName("dateChipName")
+            edit = QDateEdit()
+            edit.setDate(QDate.currentDate().addDays(default_days))
+            edit.setCalendarPopup(True)
+            edit.setCalendarWidget(CWatMCalendar(key, self))
+            edit.setFrame(False)                       # the chip is the frame
+            edit.setMinimumHeight(26)
+            edit.dateChanged.connect(self.validate_dates)
+            lay.addWidget(dot, 0, Qt.AlignVCenter)
+            lay.addWidget(name)
+            lay.addWidget(edit)
+            lay.addWidget(self._make_cal_button(key))
+            self._chips[key], self._dots[key], self._names[key] = chip, dot, name
+            head.addWidget(chip)
+            return edit
 
-        date_layout.addStretch()
-        parent_layout.addLayout(date_layout)
+        self.start_date_edit = make('start', "Start Date", 0)
+        self.spin_date_edit = make('spin', "Spin Date", 0)
+        self.end_date_edit = make('end', "End Date", 0)
+        head.addStretch(1)
+        self.days_label = QLabel("")
+        self.days_label.setObjectName("dateDays")
+        head.addWidget(self.days_label)
+        card_lay.addLayout(head)
 
-        # Three-handle timeline below the fields (mirrors them, drag writes back);
-        # left-aligned so the width sync with the output box keeps it flush left
+        # Three-handle timeline in the same card (mirrors the fields, drag writes back)
         self.timeline = DateTimeline(self)
-        parent_layout.addWidget(self.timeline, 0, Qt.AlignLeft)
+        self.timeline.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        card_lay.addWidget(self.timeline)
         for w in self._edits().values():
             w.dateChanged.connect(lambda *_: self.timeline.update())
+            w.dateChanged.connect(lambda *_: self._update_days())
 
+        # left-aligned: the main window gives card and output box one shared width
+        parent_layout.addWidget(self.card, 0, Qt.AlignLeft)
+        self._update_days()
         self.retheme()
+
+    def _update_days(self):
+        """The length of the run (Start to End) in the card header."""
+        lbl = getattr(self, "days_label", None)
+        if lbl is None or self.start_date_edit is None or self.end_date_edit is None:
+            return
+        days = self.start_date_edit.date().daysTo(self.end_date_edit.date()) + 1
+        lbl.setText(f"Days: {days}" if days > 0 else "")
+
+    def card_width(self):
+        """The width the card needs for its three chips (the main window gives the output
+        box and the card this one width)."""
+        lay = self.card.layout()
+        lay.activate()
+        return max(self.card.sizeHint().width(), 440)
 
     def retheme(self):
         """(Re-)apply the theme's field colours to the three date widgets and
@@ -477,8 +519,13 @@ class DateManager:
         from PySide6.QtGui import QTextCharFormat, QColor
         from src.gui.utils import theme
 
-        style = (f"QDateEdit {{ background-color: {theme.c('field_bg')}; "
-                 f"color: {theme.c('field_text')}; }}")
+        # the date text sits in the chip: no frame, no own background
+        style = (f"QDateEdit {{ background-color: transparent; border: none; "
+                 f"color: {theme.c('field_text')}; padding: 0px 2px; margin: 0px; }}"
+                 + (f"QDateEdit::up-button, QDateEdit::down-button {{ width: 0px; border: none; }}"
+                    if self._web_picker else "") +
+                 f"QDateEdit QLineEdit {{ padding: 0px; margin: 0px; border: none; "
+                 f"background: transparent; color: {theme.c('field_text')}; }}")
         # The "Pick a date" BUTTONS carry the handle colour (green = Start,
         # orange = Spin, red = End): background at 70% transparency, border +
         # icon in the full colour.
@@ -529,6 +576,26 @@ class DateManager:
             }}
         """
         self._cal_qss = cal_qss
+        card = getattr(self, "card", None)
+        if card is not None:
+            # The left panel's own sheet gives every QWidget margins, padding and a
+            # background; reset all that inside the card first, then style the parts
+            # (two ids in a selector, so these beat the reset).
+            card.setStyleSheet(
+                "QFrame#dateCard QWidget { margin: 0px; padding: 0px; border: none; "
+                "border-radius: 0px; background: transparent; }"
+                f"QFrame#dateCard {{ background-color: {theme.c('surface_bg')}; "
+                f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
+                f"margin: 0px; padding: 0px; }}"
+                f"QFrame#dateCard QFrame#dateChip {{ background-color: {theme.c('field_bg')}; "
+                f"border: 1px solid {theme.c('field_border')}; border-radius: 12px; }}"
+                f"QFrame#dateCard QFrame#dateChip:hover {{ border: 1px solid {theme.c('accent')}; }}"
+                f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text_muted')}; }}"
+                f"QFrame#dateCard QLabel#dateDays {{ color: {theme.c('text_gray')}; }}")
+            for key, dot in self._dots.items():
+                dot.setStyleSheet(
+                    f"background-color: {theme.c(_key_tokens[key])}; border: none; "
+                    f"border-radius: 5px; padding: 0px; margin: 0px;")
         for key, w in self._edits().items():
             if w is None:
                 continue
@@ -540,9 +607,9 @@ class DateManager:
             if btn is not None:
                 tok = _key_tokens[key]
                 btn.setStyleSheet(
-                    f"QToolButton {{ background-color: {_tint(tok)}; "
-                    f"border: 1px solid {theme.c(tok)}; border-radius: 6px; }}"
-                    f"QToolButton:hover {{ background-color: {theme.c(tok)}; }}"
+                    f"QToolButton {{ background-color: transparent; border: none; "
+                    f"border-radius: 9px; }}"
+                    f"QToolButton:hover {{ background-color: {_tint(tok)}; }}"
                     f"QToolButton:pressed {{ background-color: {_tint(tok)}; }}")
                 btn.setIcon(self._calendar_icon(theme.c(tok)))
             cal = w.calendarWidget()   # None while the web-style picker is on
@@ -582,8 +649,8 @@ class DateManager:
         btn = QToolButton()
         btn.setCursor(Qt.PointingHandCursor)
         btn.setToolTip("Pick a date")
-        btn.setFixedSize(30, 28)
-        btn.setIconSize(QSize(20, 20))
+        btn.setFixedSize(24, 24)
+        btn.setIconSize(QSize(16, 16))
         btn.clicked.connect(lambda: self._open_popup(key))
         btn.setVisible(False)   # shown by set_web_picker(True)
         self._cal_buttons[key] = btn
@@ -645,8 +712,10 @@ class DateManager:
                 continue
             if self._web_picker:
                 edit.setCalendarPopup(False)
-                # No spin arrows - the calendar button is the way to pick
-                edit.setButtonSymbols(QAbstractSpinBox.NoButtons)
+                # No spin arrows - the calendar button is the way to pick. They are
+                # hidden by a 0-width QSS sub-control (retheme), not NoButtons:
+                # under a stylesheet NoButtons leaves the inner line edit 1 px wide.
+                edit.setButtonSymbols(QAbstractSpinBox.UpDownArrows)
             else:
                 # Going back: restore the drop-down with a fresh custom calendar
                 # (setCalendarPopup(False) may have dropped the old one).
