@@ -1240,6 +1240,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 gauges = _parse_gauges(content)
                 outlet = gauges[0] if gauges else None
             if outlet is None:
+                self._approx_error = "no outlet (MaskMap pair or Gauges)"
                 return None
             key = (round(outlet[0], 3), round(outlet[1], 3))
             cached_key, cached = getattr(self, "_approx_basin_cache", (None, None))
@@ -1250,6 +1251,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             from src.gui.widgets.academy_field_test import basin_cells
             data, lats, lons = load_ups_grid()
             ctx = None
+            self._approx_error = ""
+            if data is None:
+                self._approx_error = "the 30 arcmin grid could not be read (see gui.log)"
+            elif np.asarray(data).ndim != 2:
+                self._approx_error = f"the 30 arcmin grid has {np.asarray(data).ndim} dimensions"
             if data is not None and np.asarray(data).ndim == 2:
                 lats, lons = np.asarray(lats), np.asarray(lons)
                 cells = basin_cells(data, lats, lons, outlet[1], outlet[0])
@@ -1258,8 +1264,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                     for r, c in cells:
                         mask[r, c] = 1
                     ctx = {'type': 'grid', 'mask': mask, 'lats': lats, 'lons': lons}
+                else:
+                    self._approx_error = "no basin found at the outlet"
             self._approx_basin_cache = (key, ctx)
-            self._approx_error = ""
             return ctx
         except Exception as exc:
             self._approx_error = f"{type(exc).__name__}: {exc}"
