@@ -4,17 +4,15 @@ helpers the stylesheet builders call.
 Roles (px / weight): title 24/600 · heading 16/600 · subheading 14/600 · body 13/400 ·
 small 12/400 · caption 11/400. Only weights 400 and 600 are used.
 
-**Test phase**: the new type applies only in the themes listed in ``ENABLED_THEMES``
+**Test phase**: the new type applies only in the themes of ``theme.NEW_DESIGN_THEMES``
 (Mikhail for now); every helper returns its ``fallback`` elsewhere, so the other themes
-render exactly as before. Adding a theme to ``ENABLED_THEMES`` is the whole rollout.
+render exactly as before.
 
 Inter ships in ``assets/fonts/`` (OFL, variable font) and is registered once at start;
 without it the chain falls back to Segoe UI / the system sans."""
 import logging
 
 log = logging.getLogger(__name__)
-
-ENABLED_THEMES = ("mikhail",)
 
 FAMILY = "Inter"
 FALLBACKS = ("Segoe UI", "sans-serif")
@@ -34,7 +32,7 @@ _orig_font = None              # the application font before we changed it
 
 def enabled():
     from src.gui.utils import theme
-    return theme.current_theme() in ENABLED_THEMES
+    return theme.new_design()
 
 
 def load_fonts():

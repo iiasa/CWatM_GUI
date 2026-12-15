@@ -275,7 +275,14 @@ class DateTimeline(QWidget):
             # rounded segments, each named below the bar when it is wide enough
             edits = self._dm._edits()
             segments = []
-            if all(edits.get(k) is not None for k in ('start', 'spin', 'end')):
+            if not theme.new_design():
+                # previous design: one accent bar from Start to End
+                if edits['start'] is not None and edits['end'] is not None:
+                    sx = self._x_of(edits['start'].date(), lo, hi, x0, x1)
+                    ex = self._x_of(edits['end'].date(), lo, hi, x0, x1)
+                    painter.setPen(QPen(QColor(theme.c('accent')), 3))
+                    painter.drawLine(sx, y, ex, y)
+            elif all(edits.get(k) is not None for k in ('start', 'spin', 'end')):
                 sx = self._x_of(edits['start'].date(), lo, hi, x0, x1)
                 mx = self._x_of(edits['spin'].date(), lo, hi, x0, x1)
                 ex = self._x_of(edits['end'].date(), lo, hi, x0, x1)
@@ -473,6 +480,7 @@ class DateManager:
         self._chips = {}
         self._dots = {}
         self._names = {}
+        self._titles = {}
 
         def make(key, title, default_days):
             chip = _DateChip(key, self)
@@ -495,6 +503,7 @@ class DateManager:
             lay.addWidget(edit)
             lay.addWidget(self._make_cal_button(key))
             self._chips[key], self._dots[key], self._names[key] = chip, dot, name
+            self._titles[key] = title
             head.addWidget(chip)
             return edit
 
@@ -543,13 +552,23 @@ class DateManager:
         from PySide6.QtGui import QTextCharFormat, QColor
         from src.gui.utils import theme
 
-        # the date text sits in the chip: no frame, no own background
-        style = (f"QDateEdit {{ background-color: transparent; border: none; "
-                 f"color: {theme.c('field_text')}; padding: 0px 2px; margin: 0px; }}"
+        v2 = theme.new_design()
+        if v2:
+            # the date text sits in the chip: no frame, no own background
+            field = (f"QDateEdit {{ background-color: transparent; border: none; "
+                     f"color: {theme.c('field_text')}; padding: 0px 2px; margin: 0px; }}")
+            line = (f"QDateEdit QLineEdit {{ padding: 0px; margin: 0px; border: none; "
+                    f"background: transparent; color: {theme.c('field_text')}; }}")
+        else:
+            # the previous look: a plain field with its own background
+            field = (f"QDateEdit {{ background-color: {theme.c('field_bg')}; "
+                     f"color: {theme.c('field_text')}; padding: 0px 2px; margin: 0px; }}")
+            line = (f"QDateEdit QLineEdit {{ padding: 0px; margin: 0px; border: none; "
+                    f"background: transparent; color: {theme.c('field_text')}; }}")
+        style = (field
                  + (f"QDateEdit::up-button, QDateEdit::down-button {{ width: 0px; border: none; }}"
-                    if self._web_picker else "") +
-                 f"QDateEdit QLineEdit {{ padding: 0px; margin: 0px; border: none; "
-                 f"background: transparent; color: {theme.c('field_text')}; }}")
+                    if self._web_picker else "")
+                 + line)
         # The "Pick a date" BUTTONS carry the handle colour (green = Start,
         # orange = Spin, red = End): background at 70% transparency, border +
         # icon in the full colour.
@@ -605,17 +624,32 @@ class DateManager:
             # The left panel's own sheet gives every QWidget margins, padding and a
             # background; reset all that inside the card first, then style the parts
             # (two ids in a selector, so these beat the reset).
-            card.setStyleSheet(
-                "QFrame#dateCard QWidget { margin: 0px; padding: 0px; border: none; "
-                "border-radius: 0px; background: transparent; }"
-                f"QFrame#dateCard {{ background-color: {theme.c('surface_bg')}; "
-                f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
-                f"margin: 0px; padding: 0px; }}"
-                f"QFrame#dateCard QFrame#dateChip {{ background-color: {theme.c('field_bg')}; "
-                f"border: 1px solid {theme.c('field_border')}; border-radius: 12px; }}"
-                f"QFrame#dateCard QFrame#dateChip:hover {{ border: 1px solid {theme.c('accent')}; }}"
-                f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text_muted')}; }}"
-                f"QFrame#dateCard QLabel#dateDays {{ color: {theme.c('text_gray')}; }}")
+            reset = ("QFrame#dateCard QWidget { margin: 0px; padding: 0px; border: none; "
+                     "border-radius: 0px; background: transparent; }")
+            if v2:
+                card.setStyleSheet(
+                    reset
+                    + f"QFrame#dateCard {{ background-color: {theme.c('surface_bg')}; "
+                      f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
+                      f"margin: 0px; padding: 0px; }}"
+                      f"QFrame#dateCard QFrame#dateChip {{ background-color: {theme.c('field_bg')}; "
+                      f"border: 1px solid {theme.c('field_border')}; border-radius: 12px; }}"
+                      f"QFrame#dateCard QFrame#dateChip:hover {{ border: 1px solid {theme.c('accent')}; }}"
+                      f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text_muted')}; }}"
+                      f"QFrame#dateCard QLabel#dateDays {{ color: {theme.c('text_gray')}; }}")
+            else:
+                # no card, no chip frames: the plain row of the previous design
+                card.setStyleSheet(
+                    reset
+                    + "QFrame#dateCard { background: transparent; border: none; "
+                      "margin: 0px; padding: 0px; }"
+                    + f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text')}; }}")
+            card.layout().setContentsMargins(*((12, 10, 12, 8) if v2 else (0, 0, 0, 0)))
+            for key, chip in self._chips.items():
+                chip.layout().setContentsMargins(*((10, 3, 5, 3) if v2 else (0, 0, 4, 0)))
+                self._names[key].setText(self._titles[key] + ("" if v2 else ":"))
+                self._dots[key].setVisible(v2)
+            self.days_label.setVisible(v2)
             for key, dot in self._dots.items():
                 dot.setStyleSheet(
                     f"background-color: {theme.c(_key_tokens[key])}; border: none; "
@@ -623,6 +657,7 @@ class DateManager:
         for key, w in self._edits().items():
             if w is None:
                 continue
+            w.setFrame(not v2)          # the chip is the frame in the new design
             w.setStyleSheet(style)
             # Exactly as wide as the widget needs for the date (Qt's own hint
             # covers text + frame + the classic drop-down arrow), not wider.

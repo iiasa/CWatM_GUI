@@ -282,6 +282,16 @@ def _app_stylesheet():
     """
 
 
+# The redesign (Inter type, date chips + card, timeline segments, Accelerator window cards) is
+# tried out in these themes only; every other theme keeps its previous look. Adding a theme
+# here is the whole rollout.
+NEW_DESIGN_THEMES = ("mikhail",)
+
+
+def new_design():
+    return current_theme() in NEW_DESIGN_THEMES
+
+
 def apply_app_theme(app):
     """Apply the active theme application-wide.
 

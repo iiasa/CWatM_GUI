@@ -295,7 +295,10 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         # cleared first: in the Normal theme Qt keeps the first sheet and ignores a longer
         # one set a moment later (same as the login dialog)
         self.setStyleSheet("")
-        self.setStyleSheet(card_style_sheet() + f"""
+        # the card look only in the new design; elsewhere the plain window as before
+        card = card_style_sheet() if theme.new_design() else (
+            f"QDialog {{ background-color: {c('window_bg')}; }}")
+        self.setStyleSheet(card + f"""
             QLabel#accNote {{ color: {c('text_muted')}; }}
             QPlainTextEdit#accLog {{
                 background-color: {c('out_bg')}; color: {c('out_text')};

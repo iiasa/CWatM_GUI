@@ -622,7 +622,7 @@ class PreferencesWindow(QDialog):
             "tooltip_reverse": s.value("display/tooltip_reverse", False, type=bool),
             "level": getattr(mw, "_experience_level", "Expert"),
             "web_picker": s.value("display/date_picker_web", True, type=bool),
-            "date_timeline": s.value("display/date_timeline", True, type=bool),
+            "date_timeline": mw.date_timeline_shown(),
             "bookmark_change": s.value("editor/bookmark_change", False, type=bool),
             "use_tabs": s.value("editor/use_tabs", True, type=bool),
             "png_dpi": display_format.get_png_dpi(),

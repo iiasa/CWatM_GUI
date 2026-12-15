@@ -112,7 +112,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         cwatm_running: Boolean flag indicating if CWatM is executing
         output_file_path: Path for optional output file logging
     """
-    
+
+    # the text wordmark logo (widgets/wordmark_logo.py) replaces icon + title in these
+    # themes; empty for now - the redesign is tried out in theme.NEW_DESIGN_THEMES only
+    WORDMARK_THEMES = ()
+
     def __init__(self):
         """Initialize the main window and all its components.
         
@@ -435,7 +439,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 logo_label.setPixmap(scaled)
                 self._mikhail_logo_loaded = True
         logo_label.setVisible(is_mikhail)
-        is_dark_mode = theme.current_theme() == "dark"
+        is_dark_mode = theme.current_theme() in self.WORDMARK_THEMES
         wordmark = getattr(self, "_banner_wordmark", None)
         if wordmark is not None:
             wordmark.setVisible(is_dark_mode)
@@ -598,8 +602,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.date_manager.set_web_picker(
             self._settings.value("display/date_picker_web", True, type=bool))
         # Three-handle date timeline (Configure > Date timeline), persisted
-        self.date_manager.set_timeline_visible(
-            self._settings.value("display/date_timeline", True, type=bool))
+        self.date_manager.set_timeline_visible(self.date_timeline_shown())
         
         # PathOut controls
         self.create_pathout_controls(left_layout)
@@ -1441,6 +1444,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # Button visibility changed the date row's width -> re-sync the shared
         # width once the layout has settled
         QTimer.singleShot(0, self._cap_output_box_width)
+
+    def date_timeline_shown(self):
+        """The Date timeline setting; until the user has set it, it follows the design:
+        hidden in the new design (it showed nothing the fields do not), shown elsewhere."""
+        try:
+            if self._settings.contains("display/date_timeline"):
+                return self._settings.value("display/date_timeline", True, type=bool)
+        except Exception:
+            log.debug("date_timeline_shown: ignored", exc_info=True)
+        return not theme.new_design()
 
     def _on_date_timeline_toggled(self, checked):
         """Configure > Date timeline: show/hide the three-handle date timeline."""
@@ -2576,6 +2589,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self._left_panel.setStyleSheet(self._left_panel_style())
             self._right_panel.setStyleSheet(self._right_panel_style())
             self.date_manager.retheme()
+            self.date_manager.set_timeline_visible(self.date_timeline_shown())
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
             self._apply_gauges_field_color()
