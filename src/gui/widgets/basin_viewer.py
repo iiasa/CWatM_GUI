@@ -1158,6 +1158,73 @@ def mask_preview_layers(context, box, max_size=160, river_share=0.02):
     return {'land': land, 'river': river}
 
 
+# --------------------------------------------- optional terrain image behind the preview
+PREVIEW_WMS_URL = "https://ows.terrestris.de/osm/service"
+PREVIEW_WMS_LAYER = "SRTM30-Colored-Hillshade"       # the "Terrain" layer of Show Basin
+
+
+def mask_preview_extent(context, box):
+    """The lon/lat rectangle ``(west, south, east, north)`` of the cropped window ``box``
+    (cell edges), or ``None`` when it cannot be told. Pure numpy."""
+    if context is None or box is None:
+        return None
+    r0, r1, c0, c1 = box
+    try:
+        if context['type'] == 'raster':
+            t = context['transform']
+            west, north = t * (c0, r0)
+            east, south = t * (c1, r1)
+        else:
+            lats, lons = np.asarray(context['lats'], float), np.asarray(context['lons'], float)
+            dlat = abs(float(lats[1] - lats[0])) if lats.size > 1 else 0.0
+            dlon = abs(float(lons[1] - lons[0])) if lons.size > 1 else 0.0
+            west, east = float(lons[c0]) - dlon / 2, float(lons[c1 - 1]) + dlon / 2
+            lat_a, lat_b = float(lats[r0]), float(lats[r1 - 1])
+            south, north = min(lat_a, lat_b) - dlat / 2, max(lat_a, lat_b) + dlat / 2
+    except Exception:
+        return None
+    west, east = sorted((west, east))
+    south, north = sorted((south, north))
+    if not (east - west > 0 and north - south > 0):
+        return None
+    return (max(west, -180.0), max(south, -90.0), min(east, 180.0), min(north, 90.0))
+
+
+def wms_picture(extent, long_side=320, layer=PREVIEW_WMS_LAYER):
+    """One terrain image for ``extent`` from the OSM WMS server, as PNG bytes, or ``None``.
+    Cached per request in the per-user WMS cache (the same one Show Basin uses). Runs
+    in a worker thread. Sends only the layer name and the rectangle."""
+    if extent is None:
+        return None
+    import hashlib
+    west, south, east, north = extent
+    ratio = (east - west) / max(north - south, 1e-9)
+    width, height = (long_side, max(int(round(long_side / ratio)), 16)) if ratio >= 1 \
+        else (max(int(round(long_side * ratio)), 16), long_side)
+    query = (f"SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS={layer}&STYLES=&SRS=EPSG:4326"
+             f"&BBOX={west:.5f},{south:.5f},{east:.5f},{north:.5f}&WIDTH={width}&HEIGHT={height}"
+             f"&FORMAT=image/png")
+    try:
+        from src.gui.utils.web_assets import user_cache_dir
+        cache = os.path.join(user_cache_dir('wms'),
+                             hashlib.md5(query.encode("utf-8"), usedforsecurity=False)
+                             .hexdigest() + ".png")
+        if os.path.exists(cache):
+            with open(cache, "rb") as f:
+                return f.read()
+        import requests
+        r = requests.get(PREVIEW_WMS_URL + "?" + query, timeout=15,
+                         headers={"User-Agent": "CWatM-GUI/1.0 (basin preview)"})
+        if r.status_code != 200 or "image" not in r.headers.get("content-type", ""):
+            return None
+        with open(cache, "wb") as f:
+            f.write(r.content)
+        return r.content
+    except Exception:
+        log.debug("terrain picture not loaded", exc_info=True)
+        return None
+
+
 def find_largest_ups_gauge(settings_file: str, config_content: str, context=None):
     """Find the cell centre (lon, lat) with the largest upstream area (from ups.nc)
     that lies inside the mask map. Returns (lon, lat) or None.

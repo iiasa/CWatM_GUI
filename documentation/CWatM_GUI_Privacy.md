@@ -1,6 +1,6 @@
 # CWatM GUI - privacy policy
 
-**Version 2026-12-09 (DRAFT 8)** - covers the whole application (Part A) and the optional
+**Version 2026-12-15 (DRAFT 9)** - covers the whole application (Part A) and the optional
 CWatM account (Part B)
 
 > **Draft - not yet approved.** This policy describes what the CWatM GUI and the CWatM points
@@ -59,7 +59,7 @@ listeners.
 
 | To | When | What is sent | Why |
 |----|------|--------------|-----|
-| Map servers: `tile.openstreetmap.org`, `tile.openstreetmap.fr`, `tile.opentopomap.org`, `basemaps.cartocdn.com`, `ows.terrestris.de` (the one you choose in Preferences ▸ Display ▸ Default openstreet map) | while a map window is open (Show Basin, NetCDF, World Map, CWatM Academy maps) | the picture area and zoom of the map tiles needed, your **IP address**, and what every web request carries (such as the program name). **Not** your settings, gauge positions, basin or model data - those are drawn on your computer | the background map. Each provider's own privacy policy applies to its server |
+| Map servers: `tile.openstreetmap.org`, `tile.openstreetmap.fr`, `tile.opentopomap.org`, `basemaps.cartocdn.com`, `ows.terrestris.de` (the one you choose in Preferences ▸ Display ▸ Default openstreet map) | while a map window is open (Show Basin, NetCDF, World Map, CWatM Academy maps) - and, **only if you tick Preferences ▸ Display ▸ Terrain background of the small map** (off by default), also whenever the main window shows the small map of your basin | the picture area and zoom of the map tiles needed, your **IP address**, and what every web request carries (such as the program name). For the small map picture the request is **one terrain image of the rectangle (longitude / latitude) around your basin**, so that server learns roughly where the basin is. **Not** your settings, gauge positions or model data - those are drawn on your computer | the background map. Each provider's own privacy policy applies to its server |
 | The Accelerator login `accelerator.iiasa.ac.at` and the CWatM points service `*.wkube.iiasa.ac.at` | **only if you log in** to the optional CWatM account | see Part B | points, badges, Shop |
 | Google NotebookLM (`notebooklm.google.com`), through your own Google account | **only if you open CWatM AI and ask a question** | your question and the id of the notebook you ask; the answer comes back. You sign in to Google in your own browser; CWatM GUI and IIASA never see your Google password. Google's privacy policy applies | CWatM AI answers questions about CWatM |
 | Your web browser, for links you click: `cwatm.iiasa.ac.at`, `github.com` | when you click Help ▸ CWatM Homepage or a link | nothing from the application - your browser opens the page | information |

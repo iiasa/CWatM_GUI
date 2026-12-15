@@ -112,3 +112,42 @@ def test_no_layers_without_land():
     ctx = _grid()
     img, box = bv.mask_preview_image(ctx)
     assert bv.mask_preview_layers(ctx, box) is None
+
+
+def test_extent_of_a_grid_window_is_in_lon_lat():
+    ctx = _grid()
+    img, box = bv.mask_preview_image(ctx)
+    west, south, east, north = bv.mask_preview_extent(ctx, box)
+    assert west < east and south < north
+    # the window lies inside the grid's own extent, a half cell wider than its cell centres
+    assert west >= ctx['lons'].min() - 0.5 and east <= ctx['lons'].max() + 0.5
+    assert south >= ctx['lats'].min() - 0.5 and north <= ctx['lats'].max() + 0.5
+
+
+def test_no_extent_without_a_box():
+    assert bv.mask_preview_extent(_grid(), None) is None
+    assert bv.mask_preview_extent(None, (0, 1, 0, 1)) is None
+
+
+def test_wms_picture_asks_only_for_the_layer_and_the_rectangle(monkeypatch, tmp_path):
+    import requests
+    from src.gui.utils import web_assets
+    monkeypatch.setattr(web_assets, "user_cache_dir", lambda name: str(tmp_path))
+    seen = {}
+
+    class R:
+        status_code = 200
+        headers = {"content-type": "image/png"}
+        content = b"PNG"
+
+    def fake_get(url, timeout=None, headers=None):
+        seen["url"], seen["headers"] = url, headers
+        return R()
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    assert bv.wms_picture((10.0, 40.0, 20.0, 50.0)) == b"PNG"
+    assert seen["url"].startswith("https://ows.terrestris.de/osm/service?")
+    assert "BBOX=10.00000,40.00000,20.00000,50.00000" in seen["url"]
+    assert "gauge" not in seen["url"].lower() and "settings" not in seen["url"].lower()
+    seen.clear()
+    assert bv.wms_picture((10.0, 40.0, 20.0, 50.0)) == b"PNG" and not seen   # from the cache

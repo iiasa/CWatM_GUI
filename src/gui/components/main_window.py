@@ -1298,6 +1298,54 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             log.warning("approximate basin not built: %s", self._approx_error, exc_info=True)
             return None
 
+    def preview_basemap_enabled(self):
+        """Preferences ▸ Display ▸ Terrain background of the small map (off by default:
+        it asks a map server for one picture of the basin's area)."""
+        try:
+            return self._settings.value("display/preview_basemap", False, type=bool)
+        except Exception:
+            log.debug("preview_basemap_enabled: ignored", exc_info=True)
+            return False
+
+    def _on_preview_basemap_toggled(self, checked):
+        try:
+            self._settings.setValue("display/preview_basemap", bool(checked))
+        except Exception:
+            log.debug("_on_preview_basemap_toggled: ignored", exc_info=True)
+        self._mask_preview_backdrop_key = None
+        self._refresh_mask_preview(self._live_content())
+
+    def _update_preview_backdrop(self, ctx, box):
+        """Fetch (in a thread) or drop the terrain picture behind the basin."""
+        preview = self.mask_preview
+        if not self.preview_basemap_enabled():
+            preview.set_backdrop(None)
+            return
+        from src.gui.widgets.basin_viewer import mask_preview_extent
+        extent = mask_preview_extent(ctx, box)
+        if extent is None:
+            preview.set_backdrop(None)
+            return
+        key = tuple(round(v, 4) for v in extent)
+        if getattr(self, "_mask_preview_backdrop_key", None) == key:
+            return                                   # already loaded or loading for this area
+        self._mask_preview_backdrop_key = key
+        preview.set_backdrop(None)
+        from src.gui.widgets.mask_preview import PreviewImageLoader
+        loader = PreviewImageLoader(key, extent, self)
+        loader.loaded.connect(self._on_preview_backdrop)
+        loader.finished.connect(loader.deleteLater)
+        self._preview_loader = loader
+        loader.start()
+
+    def _on_preview_backdrop(self, key, data):
+        if key != getattr(self, "_mask_preview_backdrop_key", None) or not data:
+            return
+        from PySide6.QtGui import QImage
+        picture = QImage.fromData(data)
+        if not picture.isNull():
+            self.mask_preview.set_backdrop(picture)
+
     def _refresh_mask_preview(self, content=""):
         """The small basin picture beside the path fields: the cached mask with the gauges
         of the boxes as dots. New design only; hidden when there is no mask. The picture is
@@ -1333,6 +1381,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             image, box, layers = cached
             preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)),
                              layers)
+            self._update_preview_backdrop(ctx, box)
             preview.set_approximate(approximate)
             preview.setVisible(True)
         except Exception:

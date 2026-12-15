@@ -4,7 +4,7 @@ PathOut / MaskMap / Gauges fields of the main window.
 Custom-painted from theme tokens (no WebEngine, nothing heavy imported here); the data
 comes from ``basin_viewer.mask_preview_image`` / ``mask_preview_points``. A click asks
 the main window to open Show Basin."""
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QWidget
 
@@ -19,6 +19,8 @@ class MaskPreview(QWidget):
         self.setFixedSize(150, 104)
         self.setToolTip("The basin of the MaskMap with the gauges (click: Show Basin)")
         self._img = None            # QImage of the basin, accent coloured
+        self._base = None           # QImage of sea / land / rivers (approximate basin)
+        self._backdrop = None       # optional terrain picture
         self._shape = None          # (rows, cols)
         self._points = []           # [(fx, fy, inside)]
 
@@ -27,8 +29,10 @@ class MaskPreview(QWidget):
         ``layers`` optional ``{'land', 'river'}`` bool arrays of the same shape: the picture
         then also shows the sea, the land and the big rivers around the basin."""
         self._points = list(points or [])
+        self._base = None
         if image is None:
             self._img, self._shape = None, None
+            self._backdrop = None
         else:
             h, w = image.shape
             import numpy as np                  # already loaded when there is a mask
@@ -37,15 +41,26 @@ class MaskPreview(QWidget):
                 c = QColor(theme.c(token))
                 return (c.blue(), c.green(), c.red(), 255)       # BGRA in memory
 
-            argb = np.zeros((h, w, 4), dtype=np.uint8)
+            def qimage(arr):
+                return QImage(arr.tobytes(), w, h, 4 * w, QImage.Format_ARGB32).copy()
+
             if layers is not None and layers['land'].shape == image.shape:
-                argb[:, :] = bgra('window_bg')                   # sea
-                argb[layers['land']] = bgra('border')            # land
-                argb[layers['river']] = bgra('text_gray')        # big rivers
+                base = np.zeros((h, w, 4), dtype=np.uint8)
+                base[:, :] = bgra('window_bg')                   # sea
+                base[layers['land']] = bgra('border')            # land
+                base[layers['river']] = bgra('text_gray')        # big rivers
+                self._base = qimage(base)
+            argb = np.zeros((h, w, 4), dtype=np.uint8)
             argb[np.asarray(image, dtype=bool)] = bgra('accent')
-            self._img = QImage(argb.tobytes(), w, h, 4 * w, QImage.Format_ARGB32).copy()
+            self._img = qimage(argb)
             self.setCursor(Qt.PointingHandCursor)
             self._shape = (h, w)
+        self.update()
+
+    def set_backdrop(self, picture):
+        """A terrain picture (QImage) of the basin's area drawn under the basin, which then
+        turns half transparent so the land shows through; ``None`` removes it."""
+        self._backdrop = picture
         self.update()
 
     def set_reason(self, reason):
@@ -81,7 +96,15 @@ class MaskPreview(QWidget):
         target = QRectF(0, 0, w * scale, h * scale)
         target.moveCenter(inner.center())
         p.setRenderHint(QPainter.SmoothPixmapTransform, False)
+        if self._backdrop is not None:
+            p.setRenderHint(QPainter.SmoothPixmapTransform, True)
+            p.drawImage(target, self._backdrop)
+            p.setRenderHint(QPainter.SmoothPixmapTransform, False)
+            p.setOpacity(0.55)                       # the land shows through the basin
+        elif self._base is not None:
+            p.drawImage(target, self._base)
         p.drawImage(target, self._img)
+        p.setOpacity(1.0)
         for fx, fy, inside in self._points:
             colour = QColor(theme.c('ok_color' if inside else 'warn_color'))
             cx = target.left() + fx * target.width()
@@ -118,3 +141,17 @@ class MaskPreview(QWidget):
         box.exec()
         if box.clickedButton() is copy:
             self._copy_details()
+
+
+class PreviewImageLoader(QThread):
+    """Loads the optional terrain picture off the GUI thread."""
+
+    loaded = Signal(object, object)         # key, PNG bytes or None
+
+    def __init__(self, key, extent, parent=None):
+        super().__init__(parent)
+        self._key, self._extent = key, extent
+
+    def run(self):
+        from src.gui.widgets.basin_viewer import wms_picture
+        self.loaded.emit(self._key, wms_picture(self._extent))

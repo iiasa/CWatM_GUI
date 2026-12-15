@@ -328,6 +328,11 @@ class PreferencesWindow(QDialog):
             lay, "Date timeline",
             "Show a draggable Start/Spin/End timeline below the date fields "
             "(the band behind it is the meteo-forcing coverage)")
+        self.cb_preview_map = self._check(
+            lay, "Terrain background of the small map",
+            "Show a terrain picture of the basin's area behind the small map in the main "
+            "window. It is loaded from the map server ows.terrestris.de and tells that server "
+            "roughly where the basin is. Off by default")
         self.cb_bookmark_change = self._check(
             lay, "Bookmark Change",
             "Automatically set a bookmark on a line when it is changed (skips a "
@@ -623,6 +628,7 @@ class PreferencesWindow(QDialog):
             "level": getattr(mw, "_experience_level", "Expert"),
             "web_picker": s.value("display/date_picker_web", True, type=bool),
             "date_timeline": mw.date_timeline_shown(),
+            "preview_map": mw.preview_basemap_enabled(),
             "bookmark_change": s.value("editor/bookmark_change", False, type=bool),
             "use_tabs": s.value("editor/use_tabs", True, type=bool),
             "png_dpi": display_format.get_png_dpi(),
@@ -657,6 +663,7 @@ class PreferencesWindow(QDialog):
         self._select_data(self.cmb_level, st["level"])
         self.cb_web_picker.setChecked(st["web_picker"])
         self.cb_timeline.setChecked(st["date_timeline"])
+        self.cb_preview_map.setChecked(st["preview_map"])
         self.cb_bookmark_change.setChecked(st["bookmark_change"])
         self.cb_use_tabs.setChecked(st["use_tabs"])
         self.sp_png_dpi.setValue(st["png_dpi"])
@@ -690,6 +697,7 @@ class PreferencesWindow(QDialog):
             "level": self.cmb_level.currentData(),
             "web_picker": self.cb_web_picker.isChecked(),
             "date_timeline": self.cb_timeline.isChecked(),
+            "preview_map": self.cb_preview_map.isChecked(),
             "bookmark_change": self.cb_bookmark_change.isChecked(),
             "use_tabs": self.cb_use_tabs.isChecked(),
             "png_dpi": self.sp_png_dpi.value(),
@@ -807,6 +815,8 @@ class PreferencesWindow(QDialog):
             mw._on_web_picker_toggled(value)
         elif key == "date_timeline":
             mw._on_date_timeline_toggled(value)
+        elif key == "preview_map":
+            mw._on_preview_basemap_toggled(value)
         elif key == "bookmark_change":
             mw._on_bookmark_change_toggled(value)
         elif key == "use_tabs":
