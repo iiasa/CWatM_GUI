@@ -300,6 +300,8 @@ hiddenimports += account_hiddenimports  # CWatM account (keyring)
 datas = [
     # Include assets
     (os.path.join(spec_root, 'assets', '*'), 'assets'),
+    # Inter UI font + licence (assets/fonts - typography.py)
+    (os.path.join(spec_root, 'assets', 'fonts', '*'), 'assets/fonts'),
     # CWatM account river badges (assets/badges/<badge code>.png - badge_images.py)
     (os.path.join(spec_root, 'assets', 'badges', '*.png'), 'assets/badges'),
     # Sparkline cameo images (assets/ani/*.png - discharge_sparkline.py)

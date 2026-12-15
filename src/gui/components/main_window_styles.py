@@ -10,7 +10,7 @@ is its only reader (`main_window` keeps `_LEVEL_ALLOWED`/`_EXPERIENCE_LEVELS`, w
 drive behaviour rather than appearance).
 """
 
-from src.gui.utils import theme
+from src.gui.utils import theme, typography
 from src.gui.utils.gui_log import get_logger
 
 log = get_logger("main_window_styles")
@@ -162,8 +162,7 @@ class MainWindowStyleMixin:
                 border: 1px solid {theme.c('btn_border')};
                 border-radius: 5px;
                 color: {theme.c('btn_text')};
-                font-weight: 600;
-                font-size: 11px;
+                {typography.font_css('small', 11, 600)}
                 padding: 2px 8px;
                 min-height: 16px;
             }}
@@ -189,8 +188,7 @@ class MainWindowStyleMixin:
                 border: 2px solid {theme.c('btn_border')};
                 border-radius: 8px;
                 color: {theme.c('btn_text')};
-                font-weight: 600;
-                font-size: 13px;
+                {typography.font_css('body', 13, 600)}
                 padding: 8px 16px;
                 min-height: 32px;
             }}
@@ -214,8 +212,7 @@ class MainWindowStyleMixin:
                 border: 1px solid {theme.c('btn_border')};
                 border-radius: 5px;
                 color: {theme.c('btn_text')};
-                font-weight: 600;
-                font-size: 11px;
+                {typography.font_css('small', 11, 600)}
                 padding: 2px 8px;
                 min-height: 16px;
             }}
@@ -243,8 +240,7 @@ class MainWindowStyleMixin:
                 border: 1px solid {theme.c('dirty_border')};
                 border-radius: 5px;
                 color: {theme.c('btn_text')};
-                font-weight: 600;
-                font-size: 11px;
+                {typography.font_css('small', 11, 600)}
                 padding: 2px 8px;
                 min-height: 16px;
             }}

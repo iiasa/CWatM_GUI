@@ -27,7 +27,7 @@ from src.gui.utils.progress_clock import ProgressClock
 from src.gui.widgets.discharge_sparkline import DischargeSparkline
 from src.gui.widgets.options_window import OptionsWindow
 from src.gui.utils import display_format
-from src.gui.utils import theme
+from src.gui.utils import theme, typography
 from src.gui.utils.gui_log import get_logger
 from src.gui.utils.meta_netcdf import get_meta
 from src.gui.utils.window_geometry import scaled_default_size
@@ -1885,9 +1885,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         title_label = QLabel("CWatM - Community Water Model")
         title_label.setStyleSheet(f"""
             QLabel {{
-                font-family: 'Segoe UI', sans-serif;
-                font-weight: 700;
-                font-size: 18px;
+                font-family: {typography.family_css()};
+                {typography.font_css('heading', 18, 700)}
                 color: {theme.c('accent')};
                 padding: 15px 0px 10px 0px;
                 text-align: center;
@@ -1939,8 +1938,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         )
         info_text.setStyleSheet(f"""
             QLabel {{
-                font-family: 'Segoe UI', sans-serif;
-                font-size: 12px;
+                font-family: {typography.family_css()};
+                font-size: {typography.px('small', 12)}px;
                 color: {theme.c('text')};
                 line-height: 1.4;
                 margin-bottom: 20px;
@@ -1953,9 +1952,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         gui_version_header = QLabel(f"CWatM GUI version {GUI_VERSION}")
         gui_version_header.setStyleSheet(f"""
             QLabel {{
-                font-family: 'Segoe UI', sans-serif;
-                font-weight: 700;
-                font-size: 14px;
+                font-family: {typography.family_css()};
+                {typography.font_css('subheading', 14, 700)}
                 color: {theme.c('accent')};
                 margin-top: 0px;
                 margin-bottom: 0px;
@@ -1966,9 +1964,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         version_header = QLabel("CWatM Version")
         version_header.setStyleSheet(f"""
             QLabel {{
-                font-family: 'Segoe UI', sans-serif;
-                font-weight: 700;
-                font-size: 14px;
+                font-family: {typography.family_css()};
+                {typography.font_css('subheading', 14, 700)}
                 color: {theme.c('accent')};
                 margin-top: 10px;
                 margin-bottom: 10px;

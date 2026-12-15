@@ -300,3 +300,5 @@ def apply_app_theme(app):
         app.setStyle(_orig_style_name)
         app.setPalette(_orig_palette)
         app.setStyleSheet("")
+    from src.gui.utils import typography
+    typography.apply_app_font(app)
