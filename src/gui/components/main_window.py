@@ -621,8 +621,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.mask_preview = MaskPreview()
         self.mask_preview.setVisible(theme.new_design())   # an empty frame until a mask exists
         self.mask_preview.clicked.connect(self.show_basin)
-        date_row.addWidget(self.mask_preview, 0, Qt.AlignTop)
-        date_row.addStretch(1)
+        # fold-out interactive map (built lazily; the small picture is its folded state)
+        from src.gui.widgets.mask_map_view import MaskMapPanel
+        self.map_panel = MaskMapPanel(
+            self.mask_preview,
+            expanded=self._settings.value("display/map_expanded", False, type=bool),
+            basemap=self._map_basemap_layer())
+        self.map_panel.expandedChanged.connect(self._on_map_expanded)
+        self.map_panel.gaugeAdded.connect(self._on_map_gauge_added)
+        self.map_panel.gaugeRemoved.connect(self._on_map_gauge_removed)
+        date_row.addWidget(self.map_panel, 1, Qt.AlignTop)   # takes the width left of the date card
         left_layout.addLayout(date_row)
         
         # Connect date change signals to dirty-state marking / auto-apply
@@ -1362,6 +1370,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             if ctx is None:
                 self._mask_preview_cache = (None, None)
                 preview.set_data(None, [])
+                self.map_panel.update_map(None, None, [])
                 preview.set_reason(getattr(self, "_approx_error", ""))
                 preview.setVisible(theme.new_design())    # an empty frame says "No map"
                 return
@@ -1376,16 +1385,64 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self._mask_preview_cache = (ctx, cached)
             if cached is None:
                 preview.set_data(None, [])
+                self.map_panel.update_map(None, None, [])
                 preview.setVisible(True)
                 return
             image, box, layers = cached
-            preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)),
-                             layers)
+            gauges = _parse_gauges(content)
+            preview.set_data(image, mask_preview_points(ctx, box, gauges), layers)
             self._update_preview_backdrop(ctx, box)
             preview.set_approximate(approximate)
             preview.setVisible(True)
+            self._update_map_panel(ctx, image, box, gauges)
         except Exception:
             log.debug("mask preview not updated", exc_info=True)
+        finally:
+            panel = getattr(self, "map_panel", None)
+            if panel is not None:
+                panel.refresh_layout()
+
+    def _map_basemap_layer(self):
+        """WMS layer of the interactive map: Preferences ▸ Display ▸ Default openstreet map."""
+        from src.gui.widgets.mask_map_view import DEFAULT_LAYER, LAYERS
+        key = self._default_basemap()
+        return key if key in LAYERS else DEFAULT_LAYER
+
+    def _update_map_panel(self, ctx, image, box, gauges):
+        """Give the interactive map the basin, its lon/lat rectangle and the gauges."""
+        panel = getattr(self, "map_panel", None)
+        if panel is None:
+            return
+        from src.gui.widgets.basin_viewer import _point_in_mask, geographic_extent
+        extent = geographic_extent(ctx, box)
+        rows = []
+        for lon, lat in gauges:
+            try:
+                rows.append((lon, lat, bool(_point_in_mask(ctx, lon, lat))))
+            except Exception:
+                log.debug("gauge not placed on the map", exc_info=True)
+        panel.update_map(image if extent is not None else None, extent, rows)
+
+    def _on_map_expanded(self, on):
+        try:
+            self._settings.setValue("display/map_expanded", bool(on))
+        except Exception:
+            log.debug("_on_map_expanded: ignored", exc_info=True)
+
+    def _on_map_gauge_added(self, lon, lat):
+        """A click on the interactive map in gauge mode: append the point to Gauges."""
+        field = self.gauges_field
+        text = field.text().strip()
+        field.setText((text + " " if text else "") + f"{lon:.4f} {lat:.4f}")
+
+    def _on_map_gauge_removed(self, index):
+        """A click on a gauge pin in gauge mode: drop that gauge from the Gauges box."""
+        from src.gui.widgets.basin_viewer import _parse_coord_pairs
+        pairs = _parse_coord_pairs(self.gauges_field.text()) or []
+        if 0 <= index < len(pairs):
+            del pairs[index]
+            self.gauges_field.setText(
+                " ".join(f"{lon:.4f} {lat:.4f}" for lon, lat in pairs))
 
     def open_excel_workbook(self):
         """Excel ▸ Crops/Reservoirs: open the settings Excel_settings_file in an
@@ -1850,6 +1907,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
     def _set_default_basemap(self, key):
         """Persist the default OpenStreetMap basemap chosen in the Configure menu."""
         self._settings.setValue("basin/default_basemap", key)
+        panel = getattr(self, "map_panel", None)
+        if panel is not None:
+            panel.set_basemap(self._map_basemap_layer())
         self.status_bar.showMessage(f"Default OpenStreetMap basemap: {key}")
 
     def _set_animal(self, name):

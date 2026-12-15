@@ -1190,6 +1190,27 @@ def mask_preview_extent(context, box):
     return (max(west, -180.0), max(south, -90.0), min(east, 180.0), min(north, 90.0))
 
 
+def geographic_extent(context, box):
+    """Like ``mask_preview_extent`` but ``None`` for a projected (x/y in metres) mask or
+    grid, whose coordinates are no lon/lat - the interactive map of the main window draws
+    only geographic data."""
+    ext = mask_preview_extent(context, box)
+    if ext is None:
+        return None
+    try:
+        if context['type'] == 'raster':
+            r0, r1, c0, c1 = box
+            t = context['transform']
+            xs = [t * (c0, r0), t * (c1, r1)]
+            if any(abs(x) > 180.0 or abs(y) > 90.0 for x, y in xs):
+                return None
+        elif not grid_is_latlon(context['lats'], context['lons']):
+            return None
+    except Exception:
+        return None
+    return ext
+
+
 def wms_picture(extent, long_side=320, layer=PREVIEW_WMS_LAYER):
     """One terrain image for ``extent`` from the OSM WMS server, as PNG bytes, or ``None``.
     Cached per request in the per-user WMS cache (the same one Show Basin uses). Runs
