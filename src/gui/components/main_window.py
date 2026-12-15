@@ -435,7 +435,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if logo_label is None:
             return
         is_mikhail = theme.current_theme() == "mikhail"
-        if is_mikhail and not getattr(self, "_mikhail_logo_loaded", False):
+        box_w, box_h = (150, 64) if theme.new_design() else (260, 130)   # thin banner
+        if is_mikhail and getattr(self, "_mikhail_logo_box", None) != (box_w, box_h):
             from src.gui.utils.assets import asset_path
             source = QPixmap(asset_path("cwatm_companion.png"))
             if not source.isNull():
@@ -444,14 +445,13 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 # physical pixels on a scaled (HiDPI) display and blurs no
                 # matter how good the source is. The shipped PNG is shot well
                 # above this box's physical size, so this is a mild downscale.
-                box_w, box_h = 260, 130
                 dpr = self.devicePixelRatioF()
                 scaled = source.scaled(
                     round(box_w * dpr), round(box_h * dpr),
                     Qt.KeepAspectRatio, Qt.SmoothTransformation)
                 scaled.setDevicePixelRatio(dpr)
                 logo_label.setPixmap(scaled)
-                self._mikhail_logo_loaded = True
+                self._mikhail_logo_box = (box_w, box_h)
         logo_label.setVisible(is_mikhail)
         is_dark_mode = theme.current_theme() in self.WORDMARK_THEMES
         wordmark = getattr(self, "_banner_wordmark", None)
@@ -497,7 +497,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             return
         from src.gui.utils.assets import asset_path
         name = "iiasa-logo-dark.svg" if theme.is_dark() else "iiasa-logo.svg"
-        pixmap = self._svg_pixmap(asset_path(name), 180, 90)
+        # new design: a thin banner - the logo is about half as high
+        pixmap = self._svg_pixmap(asset_path(name), *((120, 48) if theme.new_design() else (180, 90)))
         if not pixmap.isNull():
             label.setPixmap(pixmap)
         else:
