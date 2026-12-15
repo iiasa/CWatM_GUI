@@ -591,6 +591,15 @@ def _schedule_startup_tasks(window):
     QTimer.singleShot(0, lambda: _bring_to_front(window))
     QTimer.singleShot(_FOREGROUND_RETRY_MS, lambda: _bring_to_front(window))
 
+    # Diagnostics: when the window stops answering, gui.log gets the stack of every thread
+    # (utils/hang_watchdog.py) - the only way to see what blocks it on a user's machine.
+    try:
+        from src.gui.utils.hang_watchdog import HangWatchdog
+        window._hang_watchdog = HangWatchdog(window)
+        window._hang_watchdog.start()
+    except Exception:
+        log.warning("hang watchdog not started", exc_info=True)
+
     # Warm the heavy modules up in the background while the user reads the UI
     # (report §4.1) - keeps the first Run / Show Basin / Check Data responsive.
     QTimer.singleShot(_WARMUP_DELAY_MS, _warm_up_heavy_modules)
