@@ -413,7 +413,7 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   `display/date_timeline`): a custom-painted three-handle timeline — green =
   Start, orange = Spin, red = End on an axis covering the dates + forcing
   range, forcing coverage as a light band (`changed_line` token), Start→End as
-  an accent bar, a tick on today, year labels at the axis ends. The **date row,
+  two accent segments (Start→Spin dimmed = spin-up, Spin→End full = the run, each named under the bar when wide enough), a tick on today, year labels at the axis ends. The **date row,
   output box and timeline share one width** — all end at the right edge of the
   date row's last element (`_cap_output_box_width`, re-synced on resize and on
   a picker-mode switch). Dragging a

@@ -271,13 +271,23 @@ class DateTimeline(QWidget):
             if lo <= today <= hi:
                 tx = self._x_of(today, lo, hi, x0, x1)
                 painter.drawLine(tx, y - 6, tx, y + 6)
-            # Start -> End run window as an accent bar
+            # Start -> Spin = spin-up (dimmed), Spin -> End = the run (full accent): two
+            # rounded segments, each named below the bar when it is wide enough
             edits = self._dm._edits()
-            if edits['start'] is not None and edits['end'] is not None:
+            segments = []
+            if all(edits.get(k) is not None for k in ('start', 'spin', 'end')):
                 sx = self._x_of(edits['start'].date(), lo, hi, x0, x1)
+                mx = self._x_of(edits['spin'].date(), lo, hi, x0, x1)
                 ex = self._x_of(edits['end'].date(), lo, hi, x0, x1)
-                painter.setPen(QPen(QColor(theme.c('accent')), 3))
-                painter.drawLine(sx, y, ex, y)
+                accent = QColor(theme.c('accent'))
+                dim = QColor(accent)
+                dim.setAlpha(90)
+                painter.setPen(Qt.NoPen)
+                for a, b, colour, name in ((sx, mx, dim, "Spin-up"), (mx, ex, accent, "Run")):
+                    if b - a > 0:
+                        painter.setBrush(colour)
+                        painter.drawRoundedRect(a, y - 3, b - a, 6, 3, 3)
+                        segments.append((a, b, name))
             # Axis end labels (year of lo / hi)
             painter.setPen(QColor(theme.c('text_gray')))
             f = painter.font()
@@ -287,6 +297,20 @@ class DateTimeline(QWidget):
                              str(lo.year()))
             painter.drawText(x1 - 60, y + 8, 60, 12, Qt.AlignRight | Qt.AlignTop,
                              str(hi.year()))
+            # Segment names under the bar (skipped when the segment is too narrow or its
+            # label would run into the year labels at the axis ends)
+            if segments and not self._drag_key:
+                from src.gui.utils import i18n
+                metrics = painter.fontMetrics()
+                painter.setPen(QColor(theme.c('text_muted')))
+                for a, b, name in segments:
+                    text = i18n.tr(name)
+                    width = metrics.horizontalAdvance(text)
+                    mid = (a + b) // 2
+                    if b - a >= width + 12 and x0 + 34 < mid - width // 2 \
+                            and mid + width // 2 < x1 - 34:
+                        painter.drawText(mid - width // 2, y + 8, width + 2, 12,
+                                         Qt.AlignHCenter | Qt.AlignTop, text)
             # Handles (dragged one last = on top, with its date above the track)
             handles = self._handles()
             if self._drag_key:
