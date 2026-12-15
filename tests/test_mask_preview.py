@@ -52,3 +52,43 @@ def test_gauge_points_inside_and_outside():
     pts = bv.mask_preview_points(ctx, box, [(inside_lon, inside_lat), outside])
     assert [p[2] for p in pts] == [True, False]
     assert all(0.0 <= fx <= 1.0 and 0.0 <= fy <= 1.0 for fx, fy, _ in pts)
+
+
+class _Host:
+    """The bits of the main window that _approximate_basin_context reads."""
+    class _Field:
+        def __init__(self, text):
+            self._t = text
+
+        def text(self):
+            return self._t
+
+    def __init__(self, maskmap):
+        self.maskmap_field = self._Field(maskmap)
+
+
+def _grid_30min(monkeypatch):
+    from src.gui.widgets import academy_outlet_map
+    lats = np.arange(89.75, -90, -0.5)
+    lons = np.arange(-179.75, 180, 0.5)
+    data = np.full((lats.size, lons.size), 1.0)        # every cell a headwater
+    monkeypatch.setattr(academy_outlet_map, "load_ups_grid", lambda path=None: (data, lats, lons))
+    return lats, lons
+
+
+def test_outlet_from_the_maskmap_or_else_the_first_gauge(monkeypatch):
+    from src.gui.components.main_window import CWatMMainWindow
+    _grid_30min(monkeypatch)
+    content = "[MASK_OUTLET]\nGauges = 16.9 48.1\n"
+    ctx = CWatMMainWindow._approximate_basin_context(_Host("11.0 48.0"), content)
+    assert ctx is not None and int(ctx['mask'].sum()) >= 1
+    again = CWatMMainWindow._approximate_basin_context  # cached per outlet on the host
+    host = _Host("")
+    first = again(host, content)
+    assert first is again(host, content)
+
+
+def test_no_outlet_no_basin(monkeypatch):
+    from src.gui.components.main_window import CWatMMainWindow
+    _grid_30min(monkeypatch)
+    assert CWatMMainWindow._approximate_basin_context(_Host("/data/mask.tif"), "[X]\n") is None

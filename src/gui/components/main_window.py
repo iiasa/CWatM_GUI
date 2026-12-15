@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QPlainTextEdit, QStatusBar, QFrame,
     QLineEdit, QApplication, QScrollArea, QToolTip,
-    QSizePolicy, QMessageBox, QDialog, QInputDialog, QFileDialog,
+    QSizePolicy, QSpacerItem, QMessageBox, QDialog, QInputDialog, QFileDialog,
     QSplitter, QTextBrowser, QTabWidget, QCheckBox
 )
 from PySide6.QtCore import Qt, QEvent, QObject, QTimer, QSettings, QUrl, QDate
@@ -589,8 +589,18 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         separator2.setContentsMargins(0, 1, 0, 1)  # Ultra-minimal margins
         left_layout.addWidget(separator2)
 
-        # Date controls
-        self.date_manager.create_date_widgets(left_layout)
+        # Date controls (the small mask picture sits right of the date card)
+        date_row = QHBoxLayout()
+        date_row.setContentsMargins(0, 0, 0, 0)
+        date_row.setSpacing(8)
+        self.date_manager.create_date_widgets(date_row)
+        from src.gui.widgets.mask_preview import MaskPreview
+        self.mask_preview = MaskPreview()
+        self.mask_preview.setVisible(theme.new_design())   # an empty frame until a mask exists
+        self.mask_preview.clicked.connect(self.show_basin)
+        date_row.addWidget(self.mask_preview, 0, Qt.AlignTop)
+        date_row.addStretch(1)
+        left_layout.addLayout(date_row)
         
         # Connect date change signals to dirty-state marking / auto-apply
         self.date_manager.start_date_edit.dateChanged.connect(self.on_field_changed)
@@ -625,11 +635,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.create_excel_controls(fields_col)
 
         fields_row.addLayout(fields_col, 1)
-        from src.gui.widgets.mask_preview import MaskPreview
-        self.mask_preview = MaskPreview()
-        self.mask_preview.setVisible(False)       # shown when there is a mask (new design)
-        self.mask_preview.clicked.connect(self.show_basin)
-        fields_row.addWidget(self.mask_preview, 0, Qt.AlignTop)
         left_layout.addLayout(fields_row)
         
         # Separator with ultra-minimal spacing
@@ -746,11 +751,50 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # RUN CWatM button with progress
         self.create_run_cwatm_button(parent_layout)
         
+    def _arrange_run_row(self):
+        """Place the RUN CWATM button and its hint labels: one row in the previous design;
+        in the new design the hints sit under the button, so the panel can be narrow
+        (half screen). Re-run on a Mode switch."""
+        grid = getattr(self, "_run_grid", None)
+        if grid is None:
+            return
+        widgets = (self.run_cwatm_button, self.model_indicator_label, self.save_hint_label,
+                   self.changed_fields_label, self.warning_label)
+        for w in widgets:
+            grid.removeWidget(w)
+        for item in [grid.itemAtPosition(0, 5)]:
+            if item is not None:
+                grid.removeItem(item)
+        for c in range(6):
+            grid.setColumnStretch(c, 0)
+        button, model, save, changed, warning = widgets
+        if theme.new_design():
+            grid.addWidget(button, 0, 0)
+            grid.addWidget(model, 0, 1)
+            grid.addWidget(save, 0, 2, 1, 3)
+            grid.addWidget(changed, 1, 0, 1, 5)
+            grid.addWidget(warning, 2, 0, 1, 5)
+            grid.setColumnStretch(4, 1)
+        else:
+            grid.addWidget(button, 0, 0)
+            grid.addWidget(model, 0, 1)
+            grid.addWidget(save, 0, 2)
+            grid.addWidget(changed, 0, 3)
+            grid.addWidget(warning, 0, 4)
+            grid.setColumnStretch(3, 1)
+            grid.setColumnStretch(4, 1)
+            grid.addItem(QSpacerItem(0, 0, QSizePolicy.Expanding, QSizePolicy.Minimum), 0, 5)
+            grid.setColumnStretch(5, 0)
+
     def create_run_cwatm_button(self, parent_layout):
         """Create RUN CWatM button and output area with progress clock"""
         # RUN CWatM button
-        run_cwatm_layout = QHBoxLayout()
-        run_cwatm_layout.setSpacing(5)  # Minimal horizontal spacing
+        # A grid, so the hint labels can sit right of the button (previous design) or under
+        # it (new design: the left panel stays narrow, see _arrange_run_row)
+        run_cwatm_layout = QGridLayout()
+        self._run_grid = run_cwatm_layout
+        run_cwatm_layout.setHorizontalSpacing(5)  # Minimal horizontal spacing
+        run_cwatm_layout.setVerticalSpacing(2)
         run_cwatm_layout.setContentsMargins(0, 1, 0, 1)  # Minimal vertical margins
         
         self.run_cwatm_button = QPushButton("RUN CWatM")
@@ -762,20 +806,17 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._run_btn_state = "idle"  # idle / ready (blue) / running (red)
         self.run_cwatm_button.setStyleSheet(self._run_button_idle_style())
         self.run_cwatm_button.clicked.connect(self.run_cwatm)
-        run_cwatm_layout.addWidget(self.run_cwatm_button)
 
         # Red indicator: RUN CWATM runs a USER-DEFINED CWatM (Windowed Run's gear,
         # Expert tick) - hidden while the standard model is used. refresh_model_indicator
         self.model_indicator_label = QLabel("")
         self.model_indicator_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        run_cwatm_layout.addWidget(self.model_indicator_label)
 
         # "Save changes to use them!" hint right of RUN CWatM: shown whenever there
         # are unsaved edits (editor / left-window field / Excel), hidden after a save.
         self.save_hint_label = QLabel("")
         self.save_hint_label.setStyleSheet(
             f"QLabel {{ color: {theme.c('warn_color')}; font-weight: bold; }}")
-        run_cwatm_layout.addWidget(self.save_hint_label)
 
         # Changed-fields hint right of RUN CWatM (blue): which fields differ from the
         # loaded/saved file, i.e. the run will use the new values.
@@ -783,7 +824,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.changed_fields_label.setWordWrap(True)
         self.changed_fields_label.setStyleSheet(
             f"QLabel {{ color: {theme.c('hint_color')}; }}")
-        run_cwatm_layout.addWidget(self.changed_fields_label, 1)
 
         # Warning label to the right of RUN CWatM - shows problems (e.g. gauges not in
         # the mask) in red. Empty when everything is fine.
@@ -791,12 +831,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.warning_label.setWordWrap(True)
         self.warning_label.setStyleSheet(
             f"QLabel {{ color: {theme.c('warn_color')}; font-weight: bold; }}")
-        run_cwatm_layout.addWidget(self.warning_label, 1)
 
         # ("Write output to cwatm_out.txt" checkbox removed — now controlled by the
         # Settings > "Write output" menu tick box.)
 
-        run_cwatm_layout.addStretch()
+        self._arrange_run_row()
         parent_layout.addLayout(run_cwatm_layout)
         parent_layout.addSpacing(1)  # Minimal spacing after run button
         self.refresh_model_indicator()
@@ -1159,6 +1198,50 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.warning_label.setText("\n".join(warnings))
 
 
+    def _approximate_basin_context(self, content):
+        """A mask context drawn from the Academy's bundled global 30 arcmin upstream grid
+        when the real mask cannot be built here (data only on the cluster, a MaskMap that
+        is just an outlet): the basin upstream of the outlet - the MaskMap when it is one
+        ``lon lat`` pair, else the first gauge. Coarse, for the small picture only.
+        Cached by outlet; ``None`` when there is no outlet or the grid cannot be read."""
+        try:
+            from src.gui.widgets.basin_viewer import _parse_gauges
+            tokens = (self.maskmap_field.text() if getattr(self, "maskmap_field", None)
+                      else "").replace(",", " ").split()
+            outlet = None
+            if len(tokens) == 2:
+                try:
+                    outlet = (float(tokens[0]), float(tokens[1]))
+                except ValueError:
+                    outlet = None
+            if outlet is None:
+                gauges = _parse_gauges(content)
+                outlet = gauges[0] if gauges else None
+            if outlet is None:
+                return None
+            key = (round(outlet[0], 3), round(outlet[1], 3))
+            cached_key, cached = getattr(self, "_approx_basin_cache", (None, None))
+            if cached_key == key:
+                return cached
+            import numpy as np
+            from src.gui.widgets.academy_outlet_map import load_ups_grid
+            from src.gui.widgets.academy_field_test import basin_cells
+            data, lats, lons = load_ups_grid()
+            ctx = None
+            if data is not None and np.asarray(data).ndim == 2:
+                lats, lons = np.asarray(lats), np.asarray(lons)
+                cells = basin_cells(data, lats, lons, outlet[1], outlet[0])
+                if cells:
+                    mask = np.zeros(np.asarray(data).shape, dtype=np.uint8)
+                    for r, c in cells:
+                        mask[r, c] = 1
+                    ctx = {'type': 'grid', 'mask': mask, 'lats': lats, 'lons': lons}
+            self._approx_basin_cache = (key, ctx)
+            return ctx
+        except Exception:
+            log.debug("approximate basin not built", exc_info=True)
+            return None
+
     def _refresh_mask_preview(self, content=""):
         """The small basin picture beside the path fields: the cached mask with the gauges
         of the boxes as dots. New design only; hidden when there is no mask. The picture is
@@ -1167,11 +1250,15 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if preview is None:
             return
         try:
+            approximate = False
             ctx = self._mask_context if theme.new_design() else None
+            if ctx is None and theme.new_design():
+                ctx = self._approximate_basin_context(content)
+                approximate = ctx is not None
             if ctx is None:
                 self._mask_preview_cache = (None, None)
                 preview.set_data(None, [])
-                preview.setVisible(False)
+                preview.setVisible(theme.new_design())    # an empty frame says "No map"
                 return
             from src.gui.widgets.basin_viewer import (
                 _parse_gauges, mask_preview_image, mask_preview_points)
@@ -1181,10 +1268,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self._mask_preview_cache = (ctx, cached)
             if cached is None:
                 preview.set_data(None, [])
-                preview.setVisible(False)
+                preview.setVisible(True)
                 return
             image, box = cached
             preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)))
+            preview.set_approximate(approximate)
             preview.setVisible(True)
         except Exception:
             log.debug("mask preview not updated", exc_info=True)
@@ -2682,6 +2770,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self._right_panel.setStyleSheet(self._right_panel_style())
             self.date_manager.retheme()
             self.date_manager.set_timeline_visible(self.date_timeline_shown())
+            self._arrange_run_row()
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
             self.excel_field.setStyleSheet(self._field_style())

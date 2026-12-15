@@ -9,6 +9,7 @@ chronological order constraints.
 from PySide6.QtWidgets import (
     QDateEdit, QLabel, QHBoxLayout, QCalendarWidget, QWidget, QFrame,
     QVBoxLayout, QToolButton, QGraphicsDropShadowEffect, QAbstractSpinBox,
+    QBoxLayout, QSpacerItem, QSizePolicy,
 )
 from PySide6.QtCore import QDate, Qt, QPoint, QPointF, QRectF, QSize
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QIcon
@@ -481,6 +482,8 @@ class DateManager:
         self._dots = {}
         self._names = {}
         self._titles = {}
+        self._chip_spacers = {}
+        self._head = head
 
         def make(key, title, default_days):
             chip = _DateChip(key, self)
@@ -501,6 +504,10 @@ class DateManager:
             lay.addWidget(dot, 0, Qt.AlignVCenter)
             lay.addWidget(name)
             lay.addWidget(edit)
+            # takes the free width of a chip in the stacked (new) design, none in the row
+            spacer = QSpacerItem(0, 0, QSizePolicy.Fixed, QSizePolicy.Minimum)
+            lay.addSpacerItem(spacer)
+            self._chip_spacers[key] = spacer
             lay.addWidget(self._make_cal_button(key))
             self._chips[key], self._dots[key], self._names[key] = chip, dot, name
             self._titles[key] = title
@@ -542,7 +549,8 @@ class DateManager:
         box and the card this one width)."""
         lay = self.card.layout()
         lay.activate()
-        return max(self.card.sizeHint().width(), 440)
+        from src.gui.utils import theme
+        return max(self.card.sizeHint().width(), 300 if theme.new_design() else 440)
 
     def retheme(self):
         """(Re-)apply the theme's field colours to the three date widgets and
@@ -645,6 +653,15 @@ class DateManager:
                       "margin: 0px; padding: 0px; }"
                     + f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text')}; }}")
             card.layout().setContentsMargins(*((12, 10, 12, 8) if v2 else (0, 0, 0, 0)))
+            # new design: the three chips stacked, so the left panel stays narrow (half
+            # screen); previous design: one row
+            self._head.setDirection(QBoxLayout.TopToBottom if v2 else QBoxLayout.LeftToRight)
+            for spacer in self._chip_spacers.values():
+                spacer.changeSize(0, 0, QSizePolicy.Expanding if v2 else QSizePolicy.Fixed,
+                                  QSizePolicy.Minimum)
+            for chip in self._chips.values():
+                chip.layout().invalidate()
+            self._head.invalidate()
             for key, chip in self._chips.items():
                 chip.layout().setContentsMargins(*((10, 3, 5, 3) if v2 else (0, 0, 4, 0)))
                 self._names[key].setText(self._titles[key] + ("" if v2 else ":"))

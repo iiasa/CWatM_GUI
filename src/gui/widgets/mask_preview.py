@@ -8,7 +8,7 @@ from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from src.gui.utils import theme
+from src.gui.utils import i18n, theme
 
 
 class MaskPreview(QWidget):
@@ -39,6 +39,13 @@ class MaskPreview(QWidget):
             self._shape = (h, w)
         self.update()
 
+    def set_approximate(self, approximate):
+        """True when the picture is the coarse Academy-grid basin, not the real mask."""
+        self.setToolTip(i18n.tr(
+            "An approximate basin from the outlet (30 arcmin grid; click: Show Basin)"
+            if approximate else
+            "The basin of the MaskMap with the gauges (click: Show Basin)"))
+
     def has_data(self):
         return self._img is not None
 
@@ -50,6 +57,8 @@ class MaskPreview(QWidget):
         p.setBrush(QColor(theme.c('surface_bg')))
         p.drawRoundedRect(frame, 10, 10)
         if self._img is None:
+            p.setPen(QColor(theme.c('text_gray')))
+            p.drawText(frame, Qt.AlignCenter | Qt.TextWordWrap, i18n.tr("No map"))
             return
         inner = frame.adjusted(8, 8, -8, -8)
         h, w = self._shape
