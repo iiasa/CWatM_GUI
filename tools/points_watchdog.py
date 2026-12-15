@@ -12,8 +12,8 @@ Up -> nothing else happens. Down (no answer, 5xx, or no
 tunnel name is still in use, the old job is still running (just slow to answer): nothing
 is started twice, the next run looks again.
 
-After a start it keeps asking ``/health`` for up to 10 minutes (the visits keep the new app
-from stopping as "no visitor" and show whether it came up).
+After a start it waits up to 25 minutes for ``/health`` (a start took 11 minutes once) and then visits
+it every minute for 17 minutes - Accelerator stops an app that gets no visitor in its first 15 minutes.
 
 Meant for the Windows Task Scheduler on a computer that is logged in to ``accli``; the
 service's job ends after 7 days at the latest (see ``accelerator_backend/README.md``).
@@ -51,7 +51,23 @@ def is_up(url, get=None, timeout=90):
         return False
 
 
-def wait_until_up(url, minutes=10, get=None, sleep=None, clock=None):
+def keep_visiting(url, minutes=17, every=60, get=None, sleep=None, clock=None):
+    """Visit ``/health`` every ``every`` seconds for ``minutes`` - the first 15 minutes after
+    the app started are the ones in which Accelerator wants a visitor. Returns how many
+    visits were answered."""
+    import time
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    deadline = clock() + minutes * 60
+    answered = 0
+    while clock() < deadline:
+        if is_up(url, get=get, timeout=30):
+            answered += 1
+        sleep(every)
+    return answered
+
+
+def wait_until_up(url, minutes=25, get=None, sleep=None, clock=None):
     """Keep visiting ``/health`` until it answers (or ``minutes`` have passed)."""
     import time
     sleep = sleep or time.sleep
@@ -104,7 +120,13 @@ def main(argv=None):
     started, text = dispatch()
     log("DOWN - " + text)
     if started:
-        log("up after the start" if wait_until_up(url) else "still not answering after 10 minutes")
+        # a start can take over 10 minutes (job 27639: pod Pending for 11 min) - wait long
+        if wait_until_up(url):
+            log("up after the start - visiting it for the first 17 minutes")
+            n = keep_visiting(url)
+            log(f"visited {n} times; check that the job is still PROCESSING")
+        else:
+            log("still not answering after 25 minutes")
     return 0 if started else 1
 
 

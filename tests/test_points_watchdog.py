@@ -77,6 +77,7 @@ def test_main_dispatches_when_down_and_check_only_does_not(monkeypatch, tmp_path
     called = []
     monkeypatch.setattr(wd, "dispatch", lambda: called.append(1) or (True, "dispatched"))
     monkeypatch.setattr(wd, "wait_until_up", lambda url, **k: True)
+    monkeypatch.setattr(wd, "keep_visiting", lambda url, **k: 17)
     assert wd.main(["--check"]) == 1 and not called
     assert wd.main([]) == 0 and called
 
@@ -85,3 +86,18 @@ def test_the_visits_look_like_a_browsers():
     seen = {}
     wd.is_up("https://x", get=lambda u, timeout, headers=None: seen.update(h=headers) or R())
     assert "Mozilla" in seen["h"]["User-Agent"] and "text/html" in seen["h"]["Accept"]
+
+
+def test_keep_visiting_visits_every_minute_for_the_given_time():
+    t = [0.0]
+
+    def clock():
+        return t[0]
+
+    def sleep(s):
+        t[0] += s
+    seen = []
+    n = wd.keep_visiting("https://x", minutes=5, every=60,
+                         get=lambda u, timeout, headers=None: seen.append(u) or R(),
+                         sleep=sleep, clock=clock)
+    assert n == 5 and len(seen) == 5
