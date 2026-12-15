@@ -36,34 +36,68 @@ class AcceleratorRunWorker(QThread):
     update = Signal(object, str)        # parsed state (dict), log text
     failed = Signal(str)                # readable reason
     finished_run = Signal(object, str)  # final parsed state, log text
+    retrying = Signal(str, str, int, int)   # dead job id, reason, attempt, attempts
 
-    def __init__(self, project, settings_path, name, timeout, content=None, parent=None):
+    def __init__(self, project, settings_path, name, timeout, content=None, parent=None,
+                 wait=None, pause=None, attempts=None):
         super().__init__(parent)
         self._project, self._settings, self._name = project, settings_path, name
         self._timeout = timeout
         self._content = content
+        # read at call time (not as defaults) so the module values stay adjustable
+        self._wait = accelerator_run.DEFAULT_WAIT_SECONDS if wait is None else wait
+        self._pause = accelerator_run.RETRY_PAUSE_SECONDS if pause is None else pause
+        self._attempts = accelerator_run.MAX_ATTEMPTS if attempts is None else attempts
         self._stop = False
 
     def stop(self):
         self._stop = True
 
-    def run(self):
-        try:
-            job_id = accelerator_run.dispatch(self._project, self._name, self._settings,
-                                              self._timeout, content=self._content)
-        except accelerator_run.AcceleratorRunError as exc:
-            self.failed.emit(str(exc))
-            return
-        except Exception as exc:                    # never leave the window waiting
-            log.warning("dispatch failed", exc_info=True)
-            self.failed.emit(f"{type(exc).__name__}: {exc}")
-            return
-        self.dispatched.emit(job_id)
-        polls = accelerator_run.max_polls(self._timeout)
-        parsed, text = None, ""
-        for i in range(polls):
+    def _sleep(self, seconds):
+        for _ in range(int(seconds * 4)):            # stoppable sleep
             if self._stop:
                 return
+            self.msleep(250)
+
+    def run(self):
+        """Dispatch and watch; when the cluster ends the job before it starts (it was
+        preempted and Accelerator does not retry), dispatch a new one - within the wait time."""
+        began = time.monotonic()
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                job_id = accelerator_run.dispatch(self._project, self._name, self._settings,
+                                                  self._timeout, content=self._content)
+            except accelerator_run.AcceleratorRunError as exc:
+                self.failed.emit(str(exc))
+                return
+            except Exception as exc:                    # never leave the window waiting
+                log.warning("dispatch failed", exc_info=True)
+                self.failed.emit(f"{type(exc).__name__}: {exc}")
+                return
+            self.dispatched.emit(job_id)
+            lost = self._watch(job_id)
+            if lost is None:
+                return
+            out_of_time = time.monotonic() - began + self._pause > self._wait
+            if attempt >= self._attempts or out_of_time:
+                log.info("job %s lost (%s), no more attempts", job_id, lost)
+                self.failed.emit(f"Job {job_id} was ended by a busy cluster and not retried. "
+                                 "Please try again later.")
+                return
+            self.retrying.emit(job_id, lost, attempt, self._attempts)
+            self._sleep(self._pause)
+            if self._stop:
+                return
+
+    def _watch(self, job_id):
+        """Poll the job. Returns ``None`` when the run ended or was stopped, or the reason
+        when the cluster lost the job before it started."""
+        polls = accelerator_run.max_polls(self._timeout)
+        for i in range(polls):
+            if self._stop:
+                return None
             try:
                 parsed, text, completed = accelerator_run.fetch_job_log(self._project, job_id)
             except accelerator_run.AcceleratorRunError as exc:
@@ -71,15 +105,15 @@ class AcceleratorRunWorker(QThread):
                 completed = False                   # transient - keep watching
             else:
                 self.update.emit(parsed, text)
+                if parsed.get("lost"):
+                    return parsed["lost"]
                 if completed:
                     self.finished_run.emit(parsed, text)
-                    return
-            for _ in range(accelerator_run.POLL_INTERVAL_SECONDS * 4):   # stoppable sleep
-                if self._stop:
-                    return
-                self.msleep(250)
+                    return None
+            self._sleep(accelerator_run.POLL_INTERVAL_SECONDS)
         self.failed.emit("Stopped watching: the job did not report an end in time. "
                          "Check it in Accelerator.")
+        return None
 
 
 class _CommandWorker(QThread):
@@ -393,6 +427,7 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
                                             accelerator_run.DEFAULT_TIMEOUT_SECONDS,
                                             content, self)
         self._worker.dispatched.connect(self._on_dispatched)
+        self._worker.retrying.connect(self._on_retrying)
         self._worker.update.connect(self._on_update)
         self._worker.finished_run.connect(self._on_done)
         self._worker.failed.connect(self._on_failed)
@@ -428,6 +463,11 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def _on_dispatched(self, job_id):
         self._set_status(f"Job {job_id} started on Accelerator - building and running, "
                          f"this can take a few minutes.")
+
+    def _on_retrying(self, job_id, reason, attempt, attempts):
+        log.info("job %s lost (%s): attempt %s of %s", job_id, reason, attempt, attempts)
+        self._set_status(f"Job {job_id} was ended by a busy cluster. Please stop it in the "
+                         f"job list. Trying again ({attempt}/{attempts}).")
 
     def _show_log(self, text):
         if text != self.log_box.toPlainText():

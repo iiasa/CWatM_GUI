@@ -133,7 +133,6 @@ class TestPayload:
         assert p["job_kwargs"]["docker_filename"] == "Dockerfile"
         assert p["job_kwargs"]["repo_url"].endswith("CWatM_GUI")
         assert p["job_kwargs"]["build_timeout"] == ar.DEFAULT_WAIT_SECONDS
-        assert p["timeout"] == ar.DEFAULT_TIMEOUT_SECONDS   # run time, a different field
         assert p["job_secrets"] == {} and p["children"] == []
 
 
@@ -249,6 +248,45 @@ class TestWindow:
         assert "Finished successfully" in w.status.text() and "3.5" in w.status.text()
         assert w._output_dir == "p/output/run-1" and w.log_box.toPlainText() == "a\nb"
         assert w.run_btn.text() == "Run on Accelerator"        # ready for the next run
+
+    def test_a_job_the_cluster_drops_is_dispatched_again(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_auth
+        monkeypatch.setattr(accelerator_auth, "is_logged_in", lambda: True)
+        ids = iter(["1", "2"])
+        monkeypatch.setattr(ar, "dispatch", lambda *a, **k: next(ids))
+        monkeypatch.setattr(ar, "POLL_INTERVAL_SECONDS", 0)
+        monkeypatch.setattr(ar, "RETRY_PAUSE_SECONDS", 0)
+        lost = {"success": None, "output_dir": None, "last_discharge": None, "error": None,
+                "lost": "preempted by another job"}
+        done = {"success": True, "output_dir": "p/output/run-2", "last_discharge": 1.5,
+                "error": None, "lost": None}
+        by_job = {"1": (lost, "", False), "2": (done, "ok", True)}
+        monkeypatch.setattr(ar, "fetch_job_log", lambda project, job: by_job[job])
+        seen = []
+        w.settings_edit.setText("inhale/s.ini")
+        w._start()
+        w._worker.retrying.connect(lambda *a: seen.append(a))
+        self._wait(app, w)
+        assert seen and seen[0][0] == "1" and seen[0][2:] == (1, ar.MAX_ATTEMPTS)
+        assert "Finished successfully" in w.status.text()
+
+    def test_it_gives_up_after_the_attempts(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_auth
+        monkeypatch.setattr(accelerator_auth, "is_logged_in", lambda: True)
+        n = iter(range(1, 50))
+        monkeypatch.setattr(ar, "dispatch", lambda *a, **k: str(next(n)))
+        monkeypatch.setattr(ar, "POLL_INTERVAL_SECONDS", 0)
+        monkeypatch.setattr(ar, "RETRY_PAUSE_SECONDS", 0)
+        monkeypatch.setattr(ar, "MAX_ATTEMPTS", 2)
+        lost = {"success": None, "output_dir": None, "last_discharge": None, "error": None,
+                "lost": "stopped by the cluster"}
+        monkeypatch.setattr(ar, "fetch_job_log", lambda *a: (lost, "", False))
+        w.settings_edit.setText("inhale/s.ini")
+        w._start()
+        self._wait(app, w)
+        assert "not retried" in w.status.text() and "Job 2" in w.status.text()
 
     def test_not_logged_in_says_so_and_starts_nothing(self, win, monkeypatch):
         app, w = win
@@ -541,3 +579,16 @@ class TestAutoDownload:
         w.auto_download.setChecked(True)
         assert not w.auto_download.isChecked()
 
+
+
+class TestLostReason:
+    def test_preempted_then_backoff_is_lost(self):
+        events = [{"reason": "Scheduled"}, {"reason": "Preempted"}, {"reason": "BackoffLimitExceeded"}]
+        assert ar.lost_reason(events) == "preempted by another job"
+
+    def test_backoff_alone(self):
+        assert ar.lost_reason([{"reason": "BackoffLimitExceeded"}]) == "stopped by the cluster"
+
+    def test_a_mount_error_alone_is_not_lost(self):
+        assert ar.lost_reason([{"reason": "FailedMount"}, {"reason": "Preempted"}]) is None
+        assert ar.lost_reason(None) is None

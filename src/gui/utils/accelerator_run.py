@@ -38,6 +38,10 @@ DEFAULT_TIMEOUT_SECONDS = 3600
 # how long Accelerator may wait for a free node and the image before it gives up - its
 # job field ``build_timeout`` (``timeout`` above is the run time). Seconds assumed, like timeout.
 DEFAULT_WAIT_SECONDS = 1800
+# when the cluster drops a job before it starts (preempted, then no retry), the window
+# dispatches a new one after this pause, at most this many times and within the wait above
+RETRY_PAUSE_SECONDS = 60
+MAX_ATTEMPTS = 5
 # keep watching a little longer than the job's own timeout: build + queue time come first
 POLL_GRACE_SECONDS = 10 * 60
 POLL_INTERVAL_SECONDS = 8
@@ -238,6 +242,16 @@ def parse_job_log(log_text, project, job_completed):
             "output_dir": out_dir, "progress": progress}
 
 
+def lost_reason(events):
+    """Pure: a short reason when the cluster itself ended the job before it started - the job
+    reached its backoff limit after being preempted (the status then stays 'preparing'
+    forever) - else ``None``. ``events`` are the manifest's cluster events."""
+    reasons = {str(e.get("reason", "")) for e in events or []}
+    if "BackoffLimitExceeded" not in reasons:
+        return None
+    return "preempted by another job" if "Preempted" in reasons else "stopped by the cluster"
+
+
 def summarize_events(events):
     """Cluster events as readable lines - the only clue for a failure before any code ran."""
     if not events:
@@ -314,7 +328,9 @@ def fetch_job_log(project, job_id):
     source = pick_primary_source(first.get("sources"))
     completed = bool(first.get("job_completed"))
     if not source:
-        return parse_job_log("", project, completed), "", completed
+        empty = parse_job_log("", project, completed)
+        empty["lost"] = lost_reason(first.get("events"))
+        return empty, "", completed
     chunks = [c for c in first.get("chunks", []) if c.get("source") == source]
     before = first.get("before") if first.get("has_more_before") else None
     pages = 0
@@ -334,6 +350,7 @@ def fetch_job_log(project, job_id):
     parsed = parse_job_log(text, project, completed)
     if parsed["success"] is False and not parsed["error"] and completed:
         parsed["error"] = summarize_events(first.get("events"))
+    parsed["lost"] = None if parsed["success"] is not None else lost_reason(first.get("events"))
     return parsed, text, completed
 
 

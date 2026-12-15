@@ -1779,3 +1779,5 @@ Tauri client (`tauri-app/src/lib/accelerator/jobs.ts`, `jobStatus.ts`, `outputs.
   and path are kept for the session only (nothing new is stored); results stay in the project
   (`<project>/output/run-…`) until downloaded.
 
+**Busy cluster**: when the cluster drops the job before it starts (events `Preempted` then `BackoffLimitExceeded`; Accelerator keeps the status at *preparing*), `lost_reason(events)` flags it in `parse`d state (`lost`). `AcceleratorRunWorker` then dispatches a new job after `RETRY_PAUSE_SECONDS` (60 s), at most `MAX_ATTEMPTS` (5) times and within `DEFAULT_WAIT_SECONDS` (30 min); the status names the dead job (it must be stopped by hand in the project's job list - there is no cancel call). The job field `build_timeout` (= how long Accelerator may wait for a node and the image, seconds assumed) carries the same wait; `timeout` is the run time. The window uses the login dialog's card style (`account_dialogs.card_style_sheet`).
+
