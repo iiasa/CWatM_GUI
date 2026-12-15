@@ -72,6 +72,8 @@ class ConfigParser:
                     self.settings_values['maskmap'] = value_clean
                 elif key_clean == 'gauges':
                     self.settings_values['gauges'] = value_clean
+                elif key_clean == 'excel_settings_file':
+                    self.settings_values['excel_settings_file'] = value_clean
 
         return self.date_values, self.settings_values
     
@@ -170,7 +172,7 @@ class ConfigParser:
                 key_clean = key.strip().lower()
                 value_clean = value.strip()
                 
-                if key_clean in ['pathout', 'maskmap', 'gauges']:
+                if key_clean in ['pathout', 'maskmap', 'gauges', 'excel_settings_file']:
                     current_values[key_clean] = value_clean
                     
         return current_values

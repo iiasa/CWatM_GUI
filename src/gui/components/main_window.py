@@ -612,6 +612,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
 
         # Gauges controls (under MaskMap)
         self.create_gauges_controls(left_layout)
+
+        # Excel settings file (path + Open) - only shown when the file has the key
+        self.create_excel_controls(left_layout)
         
         # Separator with ultra-minimal spacing
         separator3 = QFrame()
@@ -980,6 +983,38 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         parent_layout.addLayout(gauges_layout)
         parent_layout.addSpacing(1)
 
+    def create_excel_controls(self, parent_layout):
+        """The settings' ``Excel_settings_file`` (crops, reservoirs, transfers ...): its path
+        and an Open button for the Excel editor. The row is shown only when the loaded file
+        has that key (and, for now, in the new design)."""
+        self.excel_row = QWidget()
+        row = QHBoxLayout(self.excel_row)
+        row.setSpacing(2)
+        row.setContentsMargins(0, 0, 0, 0)
+        label = QLabel("Excel:")
+        label.setFixedWidth(100)
+        self._path_labels.append((label, 100))
+        row.addWidget(label)
+        self.excel_field = QLineEdit()
+        self.excel_field.setPlaceholderText("Enter or edit the Excel settings file here...")
+        screen_height = QApplication.primaryScreen().availableGeometry().height()
+        input_height = max(24, min(28, screen_height // 28))
+        self.excel_field.setMinimumHeight(input_height)
+        self.excel_field.setMinimumWidth(120)
+        self.excel_field.setStyleSheet(self._field_style())
+        self.excel_field.textChanged.connect(self.on_field_changed)
+        row.addWidget(self.excel_field)
+        self.excel_open_btn = QPushButton("Open")
+        self.excel_open_btn.setToolTip(
+            "Open the Excel settings file (crops, reservoirs, transfers ...) in the Excel editor")
+        self.excel_open_btn.setMinimumHeight(input_height)
+        self.excel_open_btn.clicked.connect(self.open_excel_workbook)
+        row.addWidget(self.excel_open_btn)
+        row.addStretch()
+        self.excel_row.setVisible(False)
+        parent_layout.addWidget(self.excel_row)
+        parent_layout.addSpacing(1)
+
     def _live_content(self):
         """Settings content with the MaskMap and Gauges entries replaced by the CURRENT
         text-box values, so the gauge-in-mask check reflects what is shown in the boxes
@@ -1003,6 +1038,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             updates['gauges'] = self.gauges_field.text().strip()
         if getattr(self, "pathout_field", None) is not None:
             updates['pathout'] = self.pathout_field.text().strip()
+        if getattr(self, "excel_field", None) is not None and self.excel_field.text().strip():
+            updates['excel_settings_file'] = self.excel_field.text().strip()
         if updates and content:
             try:
                 content = self.config_parser.update_settings(content, updates)
@@ -1626,7 +1663,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             log.debug("date fields not readable for hint", exc_info=True)
         for label, attr in (('PathOut', 'pathout_field'),
                             ('MaskMap', 'maskmap_field'),
-                            ('Gauges', 'gauges_field')):
+                            ('Gauges', 'gauges_field'),
+                            ('Excel', 'excel_field')):
             field = getattr(self, attr, None)
             if field is not None:
                 vals[label] = field.text().strip()
@@ -2178,6 +2216,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if not actions:
             return
         enabled = self._has_excel_settings_file(content)
+        row = getattr(self, "excel_row", None)
+        if row is not None:
+            row.setVisible(bool(enabled and theme.new_design()))
         for act in actions:
             try:
                 act.setEnabled(enabled)
@@ -2385,6 +2426,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self.gauges_field.setText(settings_values['gauges'])
             else:
                 self.gauges_field.setText("")
+
+            # Update Excel settings file field
+            self.excel_field.setText(settings_values.get('excel_settings_file', ""))
             
             # Restore position
             if target_line is not None:
@@ -2592,6 +2636,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.date_manager.set_timeline_visible(self.date_timeline_shown())
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
+            self.excel_field.setStyleSheet(self._field_style())
+            self._update_excel_menu_enabled()
             self._apply_gauges_field_color()
             self.changed_fields_label.setStyleSheet(
                 f"QLabel {{ color: {theme.c('hint_color')}; }}")
@@ -2727,6 +2773,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self.maskmap_field.setText(settings_values.get('maskmap', ""))
             if getattr(self, "gauges_field", None) is not None:
                 self.gauges_field.setText(settings_values.get('gauges', ""))
+            if getattr(self, "excel_field", None) is not None:
+                self.excel_field.setText(settings_values.get('excel_settings_file', ""))
         except Exception:
             log.warning("field re-sync after undo/redo failed", exc_info=True)
         finally:
@@ -2766,11 +2814,13 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             current_pathout = self.pathout_field.text().strip()
             current_maskmap = self.maskmap_field.text().strip()
             current_gauges = self.gauges_field.text().strip()
+            current_excel = self.excel_field.text().strip()
 
             dates_changed = self.date_manager.dates_changed_from_config(current_config_dates)
             settings_changed = (current_config_settings.get('pathout', '') != current_pathout or
                                 current_config_settings.get('maskmap', '') != current_maskmap or
-                                current_config_settings.get('gauges', '') != current_gauges)
+                                current_config_settings.get('gauges', '') != current_gauges or
+                                current_config_settings.get('excel_settings_file', '') != current_excel)
             if not (dates_changed or settings_changed):
                 return
 
@@ -2789,6 +2839,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                     settings_dict['maskmap'] = current_maskmap
                 if current_config_settings.get('gauges', '') != current_gauges:
                     settings_dict['gauges'] = current_gauges
+                if current_config_settings.get('excel_settings_file', '') != current_excel:
+                    settings_dict['excel_settings_file'] = current_excel
                 updated_content = self.config_parser.update_settings(updated_content, settings_dict)
 
             # Update the in-memory content and refresh the view WITHOUT saving to disk.
@@ -3052,6 +3104,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self.pathout_field.setText(settings_values.get('pathout', ""))
                 self.maskmap_field.setText(settings_values.get('maskmap', ""))
                 self.gauges_field.setText(settings_values.get('gauges', ""))
+                self.excel_field.setText(settings_values.get('excel_settings_file', ""))
             except Exception:
                 log.warning("field sync after save failed", exc_info=True)
             finally:
