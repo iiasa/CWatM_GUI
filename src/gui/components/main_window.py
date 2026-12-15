@@ -69,6 +69,20 @@ _LEVEL_ALLOWED = {
 }
 
 
+class _HintLabel(QLabel):
+    """A label that takes no room while it is empty (new design): the RUN hints sit in
+    their own rows under the button, and an empty row would only leave a gap."""
+
+    hide_when_empty = False
+
+    def setText(self, text):
+        super().setText(text)
+        self._sync_visibility()
+
+    def _sync_visibility(self):
+        self.setVisible(bool(self.text()) or not self.hide_when_empty)
+
+
 class _LeftPanelFitter(QObject):
     """Re-fits the left panel when its content wants a different size (a language with
     longer words, a bigger theme font): ``LayoutRequest`` is what a child's changed size
@@ -768,6 +782,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         for c in range(6):
             grid.setColumnStretch(c, 0)
         button, model, save, changed, warning = widgets
+        for w in (model, save, changed, warning):
+            w.hide_when_empty = theme.new_design()
+            w._sync_visibility()
         if theme.new_design():
             grid.addWidget(button, 0, 0)
             grid.addWidget(model, 0, 1)
@@ -809,25 +826,25 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
 
         # Red indicator: RUN CWATM runs a USER-DEFINED CWatM (Windowed Run's gear,
         # Expert tick) - hidden while the standard model is used. refresh_model_indicator
-        self.model_indicator_label = QLabel("")
+        self.model_indicator_label = _HintLabel("")
         self.model_indicator_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
 
         # "Save changes to use them!" hint right of RUN CWatM: shown whenever there
         # are unsaved edits (editor / left-window field / Excel), hidden after a save.
-        self.save_hint_label = QLabel("")
+        self.save_hint_label = _HintLabel("")
         self.save_hint_label.setStyleSheet(
             f"QLabel {{ color: {theme.c('warn_color')}; font-weight: bold; }}")
 
         # Changed-fields hint right of RUN CWatM (blue): which fields differ from the
         # loaded/saved file, i.e. the run will use the new values.
-        self.changed_fields_label = QLabel("")
+        self.changed_fields_label = _HintLabel("")
         self.changed_fields_label.setWordWrap(True)
         self.changed_fields_label.setStyleSheet(
             f"QLabel {{ color: {theme.c('hint_color')}; }}")
 
         # Warning label to the right of RUN CWatM - shows problems (e.g. gauges not in
         # the mask) in red. Empty when everything is fine.
-        self.warning_label = QLabel("")
+        self.warning_label = _HintLabel("")
         self.warning_label.setWordWrap(True)
         self.warning_label.setStyleSheet(
             f"QLabel {{ color: {theme.c('warn_color')}; font-weight: bold; }}")
