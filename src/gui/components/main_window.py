@@ -497,8 +497,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             return
         from src.gui.utils.assets import asset_path
         name = "iiasa-logo-dark.svg" if theme.is_dark() else "iiasa-logo.svg"
-        # new design: a thin banner - the logo is about half as high
-        pixmap = self._svg_pixmap(asset_path(name), *((170, 60) if theme.new_design() else (180, 90)))
+        if theme.new_design() and theme.is_dark():
+            # new design: the white IIASA emblem with "IIASA" (no long name), thin banner
+            source = QPixmap(asset_path("iiasa-emblem-white.png"))
+            pixmap = QPixmap()
+            if not source.isNull():
+                dpr = self.devicePixelRatioF()
+                pixmap = source.scaledToHeight(round(56 * dpr), Qt.SmoothTransformation)
+                pixmap.setDevicePixelRatio(dpr)
+        else:
+            pixmap = self._svg_pixmap(asset_path(name), 180, 90)
         if not pixmap.isNull():
             label.setPixmap(pixmap)
         else:

@@ -23,23 +23,30 @@ class WordmarkLogo(QWidget):
         self.updateGeometry()
         self.update()
 
+    # a "computer language" look: the first of these the system has
+    _FAMILIES = ["JetBrains Mono", "Cascadia Mono", "Cascadia Code", "Consolas",
+                 "DejaVu Sans Mono", "Courier New"]
+    _MARGIN = 16.0                 # space to the left edge of the banner
+
     def _font(self):
-        font = QFont("Segoe UI")
-        font.setStyleHint(QFont.SansSerif)
-        font.setWeight(QFont.Light)
+        font = QFont()
+        font.setFamilies(self._FAMILIES)
+        font.setStyleHint(QFont.Monospace)
+        font.setFixedPitch(True)
+        font.setWeight(QFont.Normal)
         font.setPixelSize(self._px)
-        font.setLetterSpacing(QFont.AbsoluteSpacing, self._px * 0.04)
         return font
 
     def _parts(self):
         fm = QFontMetricsF(self._font())
-        gap = self._px * 0.06
-        drop_w = self._px * 0.62
+        gap = self._px * 0.02
+        drop_w = fm.horizontalAdvance("a") * 1.05          # one character cell wide
         return fm, gap, drop_w, fm.horizontalAdvance("CW"), fm.horizontalAdvance("tM")
 
     def sizeHint(self):
         fm, gap, drop_w, left, right = self._parts()
-        return QSize(int(left + drop_w + right + 2 * gap + 4), int(self._px * 1.5))
+        return QSize(int(left + drop_w + right + 2 * gap + 2 * self._MARGIN),
+                     int(self._px * 1.5))
 
     def minimumSizeHint(self):
         return self.sizeHint()
@@ -55,7 +62,7 @@ class WordmarkLogo(QWidget):
         accent = QColor(theme.c('accent'))
         base = (self.height() + fm.ascent() - fm.descent()) / 2.0   # text baseline
         p.setPen(text_col)
-        x = 2.0
+        x = self._MARGIN
         p.drawText(QPointF(x, base), "CW")
         x += left + gap
         # the drop: apex up, round belly - the cap height of the letters
