@@ -1,5 +1,5 @@
-"""Minimal text-based banner logo for Dark Mode: ``CW`` + a raindrop that stands for
-the ``a`` (a drop outline with a crossbar reads as an *A*) + ``tM``.
+"""Minimal text-based banner logo: ``CW`` + a raindrop that stands for
+the ``a`` (a plain drop outline) + ``tM``.
 
 Custom-painted, every colour a theme token read at paint time, so a Mode switch only
 needs ``update()``. No image file, so it is sharp at any scale."""
@@ -35,11 +35,12 @@ class WordmarkLogo(QWidget):
         font.setFixedPitch(True)
         font.setWeight(QFont.Normal)
         font.setPixelSize(self._px)
+        font.setLetterSpacing(QFont.AbsoluteSpacing, self._px * 0.09)   # a little air
         return font
 
     def _parts(self):
         fm = QFontMetricsF(self._font())
-        gap = self._px * 0.02
+        gap = self._px * 0.09
         drop_w = fm.horizontalAdvance("a") * 1.05          # one character cell wide
         return fm, gap, drop_w, fm.horizontalAdvance("CW"), fm.horizontalAdvance("tM")
 
@@ -82,9 +83,6 @@ class WordmarkLogo(QWidget):
         p.setPen(pen)
         p.setBrush(Qt.NoBrush)
         p.drawPath(path)
-        bar_y = cy + r * 0.12      # the crossbar that turns the drop into an A
-        half = r * 0.55
-        p.drawLine(QPointF(cx - half, bar_y), QPointF(cx + half, bar_y))
         x += drop_w + gap
         p.setPen(text_col)
         p.setFont(font)
