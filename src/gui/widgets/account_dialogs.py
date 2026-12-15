@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (QDialog, QWidget, QVBoxLayout, QHBoxLayout, QForm
                                QTableWidgetItem, QHeaderView, QAbstractItemView,
                                QGridLayout, QScrollArea)
 
-from src.gui.utils import theme, accelerator_config, i18n
+from src.gui.utils import theme, accelerator_config, i18n, typography
 from src.gui.utils.open_path import open_link
 from src.gui.utils.gui_log import get_logger
 from src.gui.utils.window_geometry import scaled_default_size
@@ -122,8 +122,8 @@ class BadgeViewer(QDialog):
         lay.addWidget(self.medal, 0, Qt.AlignHCenter)
         title = QLabel(name)
         title.setAlignment(Qt.AlignCenter)
-        title.setStyleSheet(f"color: {theme.c('accent')}; font-size: 22px; "
-                            "font-weight: 700;")
+        title.setStyleSheet(f"color: {theme.c('accent')}; "
+                            f"{typography.font_css('title', 22, 700)}")
         lay.addWidget(title)
         for line in lines:
             if not line:
@@ -254,11 +254,10 @@ class _AccountDialogBase(QDialog):
         self.setStyleSheet(f"""
             QLabel#accHead {{
                 color: {theme.c('accent')};
-                font-size: 18px;
-                font-weight: 700;
+                {typography.font_css('heading', 18, 700)}
             }}
             QLabel#accNote {{ color: {theme.c('text_gray')}; }}
-            QLabel#accBadges {{ font-size: 14px; }}
+            QLabel#accBadges {{ font-size: {typography.px('subheading', 14)}px; }}
             QFrame#accLine {{ color: {theme.c('border')}; }}
         """)
 
@@ -661,7 +660,7 @@ def card_style_sheet():
     c = theme.c
     return f"""
             QDialog {{ background-color: {c('window_bg')}; }}
-            QLabel#accHead {{ font-size: 24px; font-weight: 700; color: {c('text')}; }}
+            QLabel#accHead {{ {typography.font_css('title', 24, 700)} color: {c('text')}; }}
             QLabel#accNote {{ color: {c('text_muted')}; }}
             QFrame#loginCard {{
                 background-color: {c('surface_bg')};
@@ -672,7 +671,7 @@ def card_style_sheet():
                 background-color: {c('accent')};
                 color: {c('menu_sel_text')};
                 border-radius: 14px;
-                font-weight: 700;
+                font-weight: {typography.weight('subheading', 700)};
             }}
             QLabel#loginStep, QLabel#loginTick {{ color: {c('text')}; }}
             QCheckBox::indicator {{
@@ -696,7 +695,7 @@ def card_style_sheet():
                 selection-background-color: {c('sel_bg')};
             }}
             QLineEdit:focus {{ border: 1px solid {c('accent')}; }}
-            QLineEdit#loginCode {{ font-size: 14px; }}
+            QLineEdit#loginCode {{ font-size: {typography.px('subheading', 14)}px; }}
             QPushButton {{
                 background-color: transparent;
                 color: {c('text')};

@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (QDialog, QWidget, QFrame, QVBoxLayout, QHBoxLayou
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtGui import QFont, QIcon
 
-from src.gui.utils import theme, display_format, run_ledger, i18n
+from src.gui.utils import theme, display_format, run_ledger, i18n, typography
 from src.gui.utils.gui_log import get_logger
 from src.gui.utils.window_geometry import scaled_default_size
 
@@ -868,8 +868,7 @@ class PreferencesWindow(QDialog):
             }}
             QLabel#prefHead {{
                 color: {theme.c('accent')};
-                font-size: 16px;
-                font-weight: 700;
+                {typography.font_css('heading', 16, 700)}
                 padding-bottom: 2px;
             }}
             QLabel#prefSub {{

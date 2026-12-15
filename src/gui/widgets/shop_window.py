@@ -25,7 +25,7 @@ from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QLabel, QLayout,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
-from src.gui.utils import i18n
+from src.gui.utils import i18n, typography
 from src.gui.utils import account_shop as S
 from src.gui.utils.gui_log import get_logger
 from src.gui.widgets.account_dialogs import _AccountDialogBase, _open_single
@@ -92,7 +92,7 @@ class ShopWindow(_AccountDialogBase):
         head.setObjectName("accHead")
         outer.addWidget(head)
         self.lbl_balance = QLabel("")
-        self.lbl_balance.setStyleSheet("font-size: 14px; font-weight: 600;")
+        self.lbl_balance.setStyleSheet(typography.font_css('subheading', 14, 600))
         outer.addWidget(self.lbl_balance)
         outer.addWidget(self._note(
             "Spend the droplets your full CWatM runs earned (every point comes with a "
@@ -183,7 +183,7 @@ class ShopWindow(_AccountDialogBase):
 
     def _section(self, title):
         lbl = QLabel(title)
-        lbl.setStyleSheet("font-size: 14px; font-weight: 700;")
+        lbl.setStyleSheet(typography.font_css('subheading', 14, 700))
         self.body_lay.addWidget(lbl)
 
     def _add_levels(self, status):
