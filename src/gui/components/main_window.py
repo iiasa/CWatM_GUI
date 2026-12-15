@@ -1064,8 +1064,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             "Open the Excel settings file (crops, reservoirs, transfers ...) in the Excel editor")
         self.excel_open_btn.setMinimumHeight(input_height)
         self.excel_open_btn.clicked.connect(self.open_excel_workbook)
-        row.addWidget(self.excel_open_btn)
-        row.addStretch()
+        row.addWidget(self.excel_open_btn)         # no trailing stretch: the path gets the width
         self.excel_row.setVisible(False)
         parent_layout.addWidget(self.excel_row)
         parent_layout.addSpacing(1)
