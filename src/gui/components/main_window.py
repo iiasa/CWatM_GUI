@@ -1067,19 +1067,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         label.setFixedWidth(76)                    # + the arrow = the 100 px of the other labels
         self._path_labels.append((label, 76))
         row.addWidget(label)
-        # a small green arrow right of the word opens the Excel editor
-        self.excel_open_btn = QToolButton()
-        self.excel_open_btn.setText("\u2197")
-        self.excel_open_btn.setFixedSize(22, 22)
-        self.excel_open_btn.setCursor(Qt.PointingHandCursor)
+        # a small round arrow right of the word opens the Excel editor
+        from src.gui.widgets.arrow_button import ArrowButton
+        self.excel_open_btn = ArrowButton()
         self.excel_open_btn.setToolTip(
             "Open the Excel settings file (crops, reservoirs, transfers ...) in the Excel editor")
-        self.excel_open_btn.setStyleSheet(
-            f"QToolButton {{ color: {theme.c('ok_color')}; background: transparent; "
-            f"border: 1px solid {theme.c('ok_color')}; border-radius: 11px; "
-            f"font-size: 11pt; font-weight: bold; padding: 0px; margin: 0px; }}"
-            f"QToolButton:hover {{ background-color: {theme.c('ok_color')}; "
-            f"color: {theme.c('menu_sel_text')}; }}")
         self.excel_open_btn.clicked.connect(self.open_excel_workbook)
         row.addWidget(self.excel_open_btn)
         self.excel_field = QLineEdit()
@@ -2827,12 +2819,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
             self.excel_field.setStyleSheet(self._field_style())
-            self.excel_open_btn.setStyleSheet(
-                f"QToolButton {{ color: {theme.c('ok_color')}; background: transparent; "
-                f"border: 1px solid {theme.c('ok_color')}; border-radius: 11px; "
-                f"font-size: 11pt; font-weight: bold; padding: 0px; margin: 0px; }}"
-                f"QToolButton:hover {{ background-color: {theme.c('ok_color')}; "
-                f"color: {theme.c('menu_sel_text')}; }}")
+            self.excel_open_btn.update()
             self._update_excel_menu_enabled()
             self._refresh_mask_preview(self._live_content())
             self._apply_gauges_field_color()

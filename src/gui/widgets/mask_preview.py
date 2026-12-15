@@ -6,7 +6,7 @@ comes from ``basin_viewer.mask_preview_image`` / ``mask_preview_points``. A clic
 the main window to open Show Basin."""
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QWidget
 
 from src.gui.utils import i18n, theme
 
@@ -82,6 +82,30 @@ class MaskPreview(QWidget):
             p.drawEllipse(QRectF(cx - 3.5, cy - 3.5, 7, 7))
 
     def mouseReleaseEvent(self, event):
-        if (self._img is not None and event.button() == Qt.LeftButton
-                and self.rect().contains(event.position().toPoint())):
+        if event.button() != Qt.LeftButton or not self.rect().contains(event.position().toPoint()):
+            return
+        if self._img is not None:
             self.clicked.emit()
+        else:
+            self._show_details()
+
+    def contextMenuEvent(self, event):
+        menu = QMenu(self)
+        menu.addAction(i18n.tr("Copy details")).triggered.connect(self._copy_details)
+        menu.exec(event.globalPos())
+
+    def _copy_details(self):
+        QApplication.clipboard().setText(self.toolTip())
+
+    def _show_details(self):
+        """The reason there is no picture, as text the user can select and copy."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Information)
+        box.setWindowTitle(i18n.tr("No map"))
+        box.setText(self.toolTip())
+        box.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
+        copy = box.addButton(i18n.tr("Copy details"), QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Close)
+        box.exec()
+        if box.clickedButton() is copy:
+            self._copy_details()
