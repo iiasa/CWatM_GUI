@@ -14,7 +14,7 @@ import time
 
 from PySide6.QtCore import QThread, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QFileDialog, QInputDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QCheckBox, QDialog, QFrame, QFileDialog, QInputDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QVBoxLayout, QApplication,
 )
 
@@ -161,24 +161,26 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def _build_ui(self, project, path):
         self.setStyleSheet(f"QDialog {{ background-color: {theme.c('window_bg')}; }}")
         lay = QVBoxLayout(self)
-        intro = QLabel(
-            "Runs CWatM on Accelerator, on a settings file that is already in an "
-            "Accelerator project (the project is available to the job as /mnt/wdrv, so "
-            "nothing is copied). Results are written to the project, in a folder of "
-            "their own. Log in with the account button first.")
+        intro = QLabel("Run CWatM on Accelerator. Log in with the account button first.")
         intro.setWordWrap(True)
         intro.setStyleSheet(f"color: {theme.c('text_muted')};")
         lay.addWidget(intro)
-        hint = QLabel(
-            "Which way? Small runs and tests: mount the project as drive W: and run on this "
-            "computer (RUN CWATM). Large or long runs, or when your computer should stay free: "
-            "run on Accelerator with this window. The same settings file works for both.")
-        hint.setWordWrap(True)
+        hint = QFrame()
         hint.setObjectName("accelHint")
         hint.setStyleSheet(
-            f"QLabel#accelHint {{ background-color: {theme.c('surface_bg')}; "
-            f"border: 1px solid {theme.c('border')}; border-radius: 10px; padding: 8px 12px; "
+            f"QFrame#accelHint {{ background-color: {theme.c('surface_bg')}; "
+            f"border: 1px solid {theme.c('border')}; border-radius: 10px; }}"
+            f"QFrame#accelHint QLabel {{ background: transparent; border: none; "
             f"color: {theme.c('text')}; }}")
+        hint_lay = QVBoxLayout(hint)
+        hint_lay.setContentsMargins(12, 8, 12, 8)
+        hint_lay.setSpacing(2)
+        for text in ("Settings from the GUI (nothing is uploaded) or from the project. "
+                     "Paths: /mnt/wdrv/\u2026",
+                     "Small tests: mount as W: and run here. Large runs: run on Accelerator."):
+            line = QLabel(text)
+            line.setWordWrap(True)
+            hint_lay.addWidget(line)
         lay.addWidget(hint)
         grid = QGridLayout()
         grid.addWidget(QLabel("Accelerator project:"), 0, 0)
