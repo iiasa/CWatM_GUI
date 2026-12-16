@@ -3539,12 +3539,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             from src.gui.widgets.basin_viewer2 import show_basin2
             # the mask built in the background already holds ups.nc and the mask: reuse them
             # (only while it belongs to the MaskMap in the box)
-            context = None
-            try:
-                if self._mask_context_key == self.maskmap_field.text().strip():
-                    context = self._mask_context
-            except Exception:
-                log.debug("show_basin: mask context not reused", exc_info=True)
+            context = self._mask_context_for_basin()
             show_basin2(config_content, self.file_manager.get_current_file_path(),
                         parent=self, default_basemap=self._default_basemap(),
                         mask_context=context)
@@ -3552,6 +3547,28 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         except Exception as e:
             print(f"Error loading basin: {str(e)}", file=sys.stderr)
             self.status_bar.showMessage(f"Error loading basin: {str(e)}")
+
+    def _mask_context_for_basin(self):
+        """What Show Basin may reuse of the mask built in the background: the finished mask,
+        or - while the build still runs - a callable that waits for it (run in Show Basin's
+        thread), so the two do not read the same slow drive at once. ``None`` when the mask in
+        the box is not the one that was built."""
+        try:
+            if self._mask_context_key != self.maskmap_field.text().strip():
+                return None
+            running = [b for b in getattr(self, "_mask_builders", []) if not b.finished.is_set()]
+            if running:
+                builder = running[-1]
+
+                def wait_for_build():
+                    print("Show Basin: waiting for the basin mask that is still being built ...")
+                    builder.finished.wait()
+                    return builder.context if builder.token == self._mask_build_token else None
+                return wait_for_build
+            return self._mask_context
+        except Exception:
+            log.debug("show_basin: mask context not reused", exc_info=True)
+            return None
 
     def open_options_window(self):
         """Open the options window for managing boolean configuration options"""

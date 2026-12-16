@@ -283,7 +283,7 @@ def data_from_context(context):
 def show_basin2(config_content, settings_file, parent=None,
                 default_basemap="standard", mask_context=None):
     """Load the basin data (same loaders as Show Basin) and open BasinWindow2.
-    ``mask_context`` is the main window's already built mask: when it carries the ups data
+    ``mask_context`` is the main window's already built mask (or a callable returning it, which may wait for the build to finish): when it carries the ups data
     nothing is read from disk (ups.nc and the mask generation took minutes on a slow drive)."""
     if not _B2_AVAILABLE:
         # the cause (usually folium or QtWebEngine missing in this Python) said in a window,
@@ -305,7 +305,10 @@ def show_basin2(config_content, settings_file, parent=None,
         """Everything that reads files (ups.nc and the mask can lie on a slow network
         drive) - runs in a thread behind a busy dialog, never in the GUI thread."""
         import time
-        ready = data_from_context(mask_context)
+        # a callable may wait for a mask build that is still running (two readers of the same
+        # slow drive at once just slow each other down); it runs here, in the thread
+        context = mask_context() if callable(mask_context) else mask_context
+        ready = data_from_context(context)
         if ready is not None:
             print("Show Basin: using the basin data already loaded")
             return ready

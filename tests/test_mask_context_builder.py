@@ -138,3 +138,22 @@ def test_a_stale_build_is_dropped(qapp, monkeypatch, host):
     from PySide6.QtTest import QTest
     QTest.qWait(150)
     assert host._mask_context == {"new": True}                  # the old result did not win
+
+
+def test_a_waiter_gets_the_context_of_a_running_build(qapp, monkeypatch, host):
+    gate = threading.Event()
+
+    def slow(settings, content):
+        gate.wait(5)
+        return {"mask": 1, "basin_data": 2}
+    monkeypatch.setattr("src.gui.widgets.basin_viewer.build_mask_context", slow)
+    host._mask_build_token = 0
+    host._rebuild_mask_cache(force=True, background=True)
+    builder = host._mask_builders[-1]
+    assert not builder.finished.is_set()
+    got = []
+    waiter = threading.Thread(target=lambda: got.append((builder.finished.wait(3), builder.context)))
+    waiter.start()
+    gate.set()
+    waiter.join(3)
+    assert got == [(True, {"mask": 1, "basin_data": 2})]

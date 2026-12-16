@@ -23,7 +23,14 @@ class MaskContextBuilder(QObject):
 
     built = Signal(int, object)
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.token = None
+        self.context = None                  # the result, set before ``finished`` is
+        self.finished = threading.Event()    # set when the build is over (any thread may wait)
+
     def start(self, token, settings_file, content):
+        self.token = token
         thread = threading.Thread(target=self._run, args=(token, settings_file, content),
                                   name="mask-context", daemon=True)
         thread.start()
@@ -38,6 +45,8 @@ class MaskContextBuilder(QObject):
             log.warning("mask context not built", exc_info=True)
         log.info("mask context built in %.1f s (%s)", time.time() - began,
                  "ok" if context is not None else "none")
+        self.context = context
+        self.finished.set()
         try:
             self.built.emit(token, context)
         except RuntimeError:            # the window is already gone
