@@ -174,3 +174,13 @@ def test_status_bar_messages_are_translated(qapp, isolated_qsettings):
         assert bar.currentMessage() == "Save"
     finally:
         i18n.set_language("en")
+
+
+def test_a_crlf_checkout_of_the_table_still_matches_multi_line_texts(tmp_path):
+    """git autocrlf on Windows leaves \\r\\n inside a quoted multi-line field; Qt texts use \\n."""
+    from src.gui.utils import i18n
+    path = tmp_path / "t.csv"
+    path.write_bytes(('No,English,German\r\n1,"Line one\r\nLine two","Zeile eins\r\nZeile zwei"\r\n')
+                     .encode("utf-8"))
+    cat = i18n.load_catalog("de", str(path))
+    assert cat.translate("Line one\nLine two") == "Zeile eins\nZeile zwei"

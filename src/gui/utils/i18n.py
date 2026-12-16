@@ -181,6 +181,10 @@ def csv_path():
     return candidates[0]
 
 
+def _lf(text):
+    return (text or "").replace("\r\n", "\n")
+
+
 def load_catalog(language, path=None):
     """The Catalog for ``language`` read from the CSV; None if it cannot be read."""
     column = _COLUMNS.get(language)
@@ -190,7 +194,9 @@ def load_catalog(language, path=None):
     try:
         with open(path, encoding="utf-8-sig", newline="") as fh:
             rows = csv.DictReader(fh)
-            return Catalog(((r.get("English", ""), r.get(column, "")) for r in rows),
+            # a checkout with CRLF line endings (git autocrlf on Windows) leaves "\r\n" inside
+            # a quoted multi-line field, but Qt texts use "\n": normalise, or such rows never match
+            return Catalog(((_lf(r.get("English", "")), _lf(r.get(column, ""))) for r in rows),
                            colon=_COLON.get(language, ":"))
     except Exception:
         log.warning("cannot read the translation table %s", path, exc_info=True)

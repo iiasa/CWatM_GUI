@@ -584,7 +584,7 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   *Read the full privacy notice* link and the badge progress text (those windows are built
   fresh on every open, so a construction-time `tr()` follows a switch). A text that is a
   number or a count is built so that **no word needs a plural** (`💧 10`, `Droplets still
-  needed: {n}`), because a template cannot inflect. **Coverage is enforced**:
+  needed: {n}`), because a template cannot inflect. The table loader normalises `\r\n` to `\n` (a CRLF checkout leaves `\r\n` inside multi-line fields). **Coverage is enforced**:
   `tools/i18n_gap.py` finds the texts the GUI puts on screen, and
   `tests/test_i18n_backlog.py` fails for a text that is neither a table row nor on the
   shrinking backlog `translations/untranslated_baseline.txt` (translate texts, then
@@ -630,7 +630,7 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   takes a snapshot (settings text, working dir), a daemon thread opens the first/last
   NetCDF, the result returns as a queued signal and is dropped when another file was
   loaded meanwhile. Found with `hang_watchdog` (the GUI stood 55+ s in `xr.open_dataset` on
-  a `W:` file). A new check that opens an input file must follow the same pattern.
+  a `W:` file; on a lazily fetching mount such as `accli mount` the first read of a meteo file can pull gigabytes, so the read is also **not scheduled after a load while the timeline is hidden** - the new design's default - but only when a calendar opens or the timeline is clicked). A new check that opens an input file must follow the same pattern.
   Show Basin loads ups.nc + the mask the same way (`basin_viewer2.run_with_busy_dialog`: a
   daemon thread behind a modal busy dialog with a **Cancel** button; the GUI thread spins an event loop and **never** blocks in a `wait()` — Esc and the close button do nothing), so a click on the small map never freezes the window.
 - **Warning label** to the right of RUN CWATM shows problems in red:

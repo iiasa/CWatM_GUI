@@ -863,6 +863,8 @@ class DateManager:
         and dashed out-of-range segments without waiting for a click."""
         self._forcing_dirty = True
         self._forcing_token += 1
+        if self.timeline is not None and self.timeline.isHidden():
+            return          # nobody sees the band: read it only when a calendar / the timeline asks
         from PySide6.QtCore import QTimer
         QTimer.singleShot(1200, self.refresh_forcing_range)
 

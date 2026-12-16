@@ -288,6 +288,9 @@ def show_basin2(config_content, settings_file, parent=None,
     def load():
         """Everything that reads files (ups.nc and the mask can lie on a slow network
         drive) - runs in a thread behind a busy dialog, never in the GUI thread."""
+        import time
+        began = time.time()
+        print(f"Show Basin: reading {resolved} ...")      # shows in the output box which file
         if not resolved or not os.path.exists(resolved):
             print(f"Basin file not found: {resolved}", file=sys.stderr)
             return None
@@ -296,11 +299,12 @@ def show_basin2(config_content, settings_file, parent=None,
             return None
         # lats/lons let a region MaskMap raster be pasted at its geographic position in
         # the (often global) ups grid - see BasinViewer._load_mask_data
+        print(f"Show Basin: {os.path.basename(resolved)} read in {time.time() - began:.1f} s")
         return data, la, lo, viewer._load_mask_data(settings_file, data.shape, la, lo)
 
     loaded = run_with_busy_dialog(
         parent, "Show Basin",
-        "Loading the basin data...\n(files on a network drive can take a while)", load)
+        "Loading the basin data... (files on a network drive can take a while)", load)
     if loaded is None:
         return
     basin_data, lats, lons, mask_data = loaded
