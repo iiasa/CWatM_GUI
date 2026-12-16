@@ -1354,7 +1354,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             return None
 
     def preview_basemap_enabled(self):
-        """Preferences ▸ Display ▸ Terrain background of the small map (off by default:
+        """Preferences ▸ Display ▸ Map background of the small map (off by default:
         it asks a map server for one picture of the basin's area)."""
         try:
             return self._settings.value("display/preview_basemap", False, type=bool)
@@ -1370,24 +1370,32 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._mask_preview_backdrop_key = None
         self._refresh_mask_preview(self._live_content())
 
+    def _preview_layer(self):
+        """WMS layer behind the small map: the one chosen under Preferences ▸ Display ▸
+        Default openstreet map, i.e. the background Show Basin opens with."""
+        layers = ("OSM-WMS", "TOPO-OSM-WMS", "SRTM30-Colored-Hillshade", "Dark")
+        key = self._default_basemap()
+        return key if key in layers else "OSM-WMS"
+
     def _update_preview_backdrop(self, ctx, box):
-        """Fetch (in a thread) or drop the terrain picture behind the basin."""
+        """Fetch (in a thread) or drop the background picture behind the basin."""
         preview = self.mask_preview
         if not self.preview_basemap_enabled():
             preview.set_backdrop(None)
             return
-        from src.gui.widgets.basin_viewer import mask_preview_extent
-        extent = mask_preview_extent(ctx, box)
+        from src.gui.widgets.basin_viewer import geographic_extent
+        extent = geographic_extent(ctx, box)
         if extent is None:
             preview.set_backdrop(None)
             return
-        key = tuple(round(v, 4) for v in extent)
+        layer = self._preview_layer()
+        key = tuple(round(v, 4) for v in extent) + (layer,)
         if getattr(self, "_mask_preview_backdrop_key", None) == key:
             return                                   # already loaded or loading for this area
         self._mask_preview_backdrop_key = key
         preview.set_backdrop(None)
         from src.gui.widgets.mask_preview import PreviewImageLoader
-        loader = PreviewImageLoader(key, extent, self)
+        loader = PreviewImageLoader(key, extent, layer, self)
         loader.loaded.connect(self._on_preview_backdrop)
         loader.finished.connect(loader.deleteLater)
         self._preview_loader = loader
@@ -1422,13 +1430,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 return
             from src.gui.widgets.basin_viewer import (
                 _parse_gauges, mask_preview_image, mask_preview_layers, mask_preview_points)
+            # the approximate basin and a map background get the land around the basin, like
+            # Show Basin's zoomed view; a plain picture of a real mask hugs the basin
+            pad = 0.9 if (approximate or self.preview_basemap_enabled()) else 0.08
             cached_ctx, cached = getattr(self, "_mask_preview_cache", (None, None))
-            if cached_ctx is not ctx:
-                # the approximate basin gets the land around it (sea, land, big rivers)
-                found = mask_preview_image(ctx, pad=0.9 if approximate else 0.08)
+            if cached_ctx is not ctx or getattr(self, "_mask_preview_pad", None) != pad:
+                found = mask_preview_image(ctx, pad=pad)
                 cached = None if found is None else (
                     found[0], found[1], mask_preview_layers(ctx, found[1]))
                 self._mask_preview_cache = (ctx, cached)
+                self._mask_preview_pad = pad
             if cached is None:
                 preview.set_data(None, [])
                 preview.setVisible(True)
@@ -1905,6 +1916,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
     def _set_default_basemap(self, key):
         """Persist the default OpenStreetMap basemap chosen in the Configure menu."""
         self._settings.setValue("basin/default_basemap", key)
+        self._mask_preview_backdrop_key = None       # the small map follows the same background
+        try:
+            self._refresh_mask_preview(self._live_content())
+        except Exception:
+            log.debug("_set_default_basemap: preview not refreshed", exc_info=True)
         self.status_bar.showMessage(f"Default OpenStreetMap basemap: {key}")
 
     def _set_animal(self, name):

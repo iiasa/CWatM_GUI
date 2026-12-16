@@ -300,10 +300,11 @@ class PreferencesWindow(QDialog):
                   "Animal shown on the live discharge plot - the animals you bought "
                   "in the Shop (all of them with the animal Cheat on the Account page)")
         self.cb_preview_map = self._check(
-            lay, "Terrain background of the small map",
-            "Show a terrain picture of the basin's area behind the small map in the main "
-            "window. It is loaded from the map server ows.terrestris.de and tells that server "
-            "roughly where the basin is. Off by default")
+            lay, "Map background of the small map",
+            "Show the background map chosen under Default openstreet map (OSM, Topographic, "
+            "Terrain or Dark) behind the small map in the main window, like Show Basin. It is "
+            "loaded from the map server ows.terrestris.de and tells that server roughly where "
+            "the basin is. Off by default")
         self.cb_tooltip_reverse = self._check(
             lay, "Tooltip reverse",
             "Show tooltips with the text and background colours swapped "

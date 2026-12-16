@@ -19,6 +19,7 @@ class MaskPreview(QWidget):
         self.setFixedSize(150, 104)
         self.setToolTip("The basin of the MaskMap with the gauges (click: Show Basin)")
         self._img = None            # QImage of the basin, accent coloured
+        self._img_green = None      # the same basin in Show Basin's mask green (over a map)
         self._base = None           # QImage of sea / land / rivers (approximate basin)
         self._backdrop = None       # optional terrain picture
         self._shape = None          # (rows, cols)
@@ -31,7 +32,7 @@ class MaskPreview(QWidget):
         self._points = list(points or [])
         self._base = None
         if image is None:
-            self._img, self._shape = None, None
+            self._img, self._img_green, self._shape = None, None, None
             self._backdrop = None
         else:
             h, w = image.shape
@@ -53,13 +54,17 @@ class MaskPreview(QWidget):
             argb = np.zeros((h, w, 4), dtype=np.uint8)
             argb[np.asarray(image, dtype=bool)] = bgra('accent')
             self._img = qimage(argb)
+            green = np.zeros((h, w, 4), dtype=np.uint8)
+            green[np.asarray(image, dtype=bool)] = (0, 170, 0, 255)    # BGRA, as Show Basin's mask
+            self._img_green = qimage(green)
             self.setCursor(Qt.PointingHandCursor)
             self._shape = (h, w)
         self.update()
 
     def set_backdrop(self, picture):
-        """A terrain picture (QImage) of the basin's area drawn under the basin, which then
-        turns half transparent so the land shows through; ``None`` removes it."""
+        """A background map picture (QImage) of the basin's area drawn under the basin, which
+        then turns green and half transparent like Show Basin's mask so the map shows
+        through; ``None`` removes it."""
         self._backdrop = picture
         self.update()
 
@@ -100,13 +105,15 @@ class MaskPreview(QWidget):
             p.setRenderHint(QPainter.SmoothPixmapTransform, True)
             p.drawImage(target, self._backdrop)
             p.setRenderHint(QPainter.SmoothPixmapTransform, False)
-            p.setOpacity(0.55)                       # the land shows through the basin
-        elif self._base is not None:
-            p.drawImage(target, self._base)
-        p.drawImage(target, self._img)
+            p.setOpacity(0.45)                       # the map shows through the basin
+            p.drawImage(target, self._img_green)
+        else:
+            if self._base is not None:
+                p.drawImage(target, self._base)
+            p.drawImage(target, self._img)
         p.setOpacity(1.0)
         for fx, fy, inside in self._points:
-            colour = QColor(theme.c('ok_color' if inside else 'warn_color'))
+            colour = QColor("#e74c3c")               # the red gauge pins of Show Basin
             cx = target.left() + fx * target.width()
             cy = target.top() + fy * target.height()
             p.setPen(QPen(QColor("#ffffff"), 1.5))
@@ -148,10 +155,10 @@ class PreviewImageLoader(QThread):
 
     loaded = Signal(object, object)         # key, PNG bytes or None
 
-    def __init__(self, key, extent, parent=None):
+    def __init__(self, key, extent, layer, parent=None):
         super().__init__(parent)
-        self._key, self._extent = key, extent
+        self._key, self._extent, self._layer = key, extent, layer
 
     def run(self):
         from src.gui.widgets.basin_viewer import wms_picture
-        self.loaded.emit(self._key, wms_picture(self._extent))
+        self.loaded.emit(self._key, wms_picture(self._extent, layer=self._layer))
