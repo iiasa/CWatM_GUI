@@ -4,9 +4,9 @@ PathOut / MaskMap / Gauges fields of the main window.
 Custom-painted from theme tokens (no WebEngine, nothing heavy imported here); the data
 comes from ``basin_viewer.mask_preview_image`` / ``mask_preview_points``. A click asks
 the main window to open Show Basin."""
-from PySide6.QtCore import QRectF, Qt, QThread, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen
-from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QWidget
+from PySide6.QtCore import QRectF, QSize, Qt, QThread, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSizePolicy, QWidget
 
 from src.gui.utils import i18n, theme
 
@@ -16,14 +16,57 @@ class MaskPreview(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(150, 104)
-        self.setToolTip("The basin of the MaskMap with the gauges (click: Show Basin)")
+        # as tall as the date card beside it (the row stretches it), a fixed width
+        self.setMinimumSize(190, 120)
+        self.setMaximumWidth(260)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self._approximate = False
+        self._stats = None          # (area_km2, length_km)
+        self._refresh_tip()
         self._img = None            # QImage of the basin, accent coloured
         self._img_green = None      # the same basin in Show Basin's mask green (over a map)
         self._base = None           # QImage of sea / land / rivers (approximate basin)
         self._backdrop = None       # optional terrain picture
         self._shape = None          # (rows, cols)
         self._points = []           # [(fx, fy, inside)]
+
+    def sizeHint(self):
+        return QSize(220, 150)
+
+    def set_stats(self, stats):
+        """``(area_km2, length_km)`` of the basin shown, or ``None``: written under the
+        picture and in the tooltip."""
+        self._stats = stats
+        self._refresh_tip()
+        self.update()
+
+    @staticmethod
+    def _number(value):
+        """A number with spaces as thousands separators, no decimals."""
+        return f"{value:,.0f}".replace(",", " ")
+
+    def _caption(self):
+        """``(area text, length text)`` for the strip under the picture, or ``None``."""
+        if self._stats is None:
+            return None
+        sign = "~" if self._approximate else ""
+        area, length = self._stats
+        return (f"{i18n.tr('Area')} {sign}{self._number(area)} km\u00b2",
+                f"{i18n.tr('Length')} {sign}{self._number(length)} km")
+
+    def _refresh_tip(self):
+        if self._stats is None:
+            self.setToolTip(
+                "An approximate basin from the outlet (30 arcmin grid; click: Show Basin)"
+                if self._approximate else
+                "The basin of the MaskMap (green) with the gauges (red dots) - click: Show Basin")
+            return
+        area, length = self._stats
+        sign = "~" if self._approximate else ""
+        self.setToolTip(
+            "Basin area {area} km\u00b2, length {length} km (the longest distance across it). "
+            "Green: the basin, red dots: the gauges. Click: Show Basin"
+            .format(area=sign + self._number(area), length=sign + self._number(length)))
 
     def set_data(self, image, points, layers=None):
         """``image`` a 2D bool array (or None to clear), ``points`` [(fx, fy, inside)],
@@ -33,6 +76,7 @@ class MaskPreview(QWidget):
         self._base = None
         if image is None:
             self._img, self._img_green, self._shape = None, None, None
+            self._stats = None
             self._backdrop = None
         else:
             h, w = image.shape
@@ -76,10 +120,8 @@ class MaskPreview(QWidget):
 
     def set_approximate(self, approximate):
         """True when the picture is the coarse Academy-grid basin, not the real mask."""
-        self.setToolTip(i18n.tr(
-            "An approximate basin from the outlet (30 arcmin grid; click: Show Basin)"
-            if approximate else
-            "The basin of the MaskMap with the gauges (click: Show Basin)"))
+        self._approximate = bool(approximate)
+        self._refresh_tip()
 
     def has_data(self):
         return self._img is not None
@@ -96,6 +138,11 @@ class MaskPreview(QWidget):
             p.drawText(frame, Qt.AlignCenter | Qt.TextWordWrap, i18n.tr("No map"))
             return
         inner = frame.adjusted(8, 8, -8, -8)
+        caption = self._caption()
+        strip = 0.0
+        if caption is not None:
+            strip = 34.0
+            inner = inner.adjusted(0, 0, 0, -strip)
         h, w = self._shape
         scale = min(inner.width() / w, inner.height() / h)
         target = QRectF(0, 0, w * scale, h * scale)
@@ -118,7 +165,31 @@ class MaskPreview(QWidget):
             cy = target.top() + fy * target.height()
             p.setPen(QPen(QColor("#ffffff"), 1.5))
             p.setBrush(colour)
-            p.drawEllipse(QRectF(cx - 3.5, cy - 3.5, 7, 7))
+            p.drawEllipse(QRectF(cx - 4, cy - 4, 8, 8))
+        if caption is not None:
+            self._paint_caption(p, frame, strip, caption)
+
+    def _paint_caption(self, p, frame, strip, caption):
+        """Area and length under the picture, with the legend dots (basin / gauge)."""
+        p.setOpacity(1.0)
+        font = QFont(self.font())
+        font.setPixelSize(12)
+        p.setFont(font)
+        top = frame.bottom() - strip - 2
+        p.setPen(QPen(QColor(theme.c('border')), 1))
+        p.drawLine(int(frame.left() + 10), int(top), int(frame.right() - 10), int(top))
+        p.setPen(QColor(theme.c('text')))
+        left = frame.left() + 12
+        p.drawText(QRectF(left, top + 3, frame.width() - 24, 15), Qt.AlignLeft | Qt.AlignVCenter,
+                   caption[0])
+        p.drawText(QRectF(left, top + 17, frame.width() - 24, 15), Qt.AlignLeft | Qt.AlignVCenter,
+                   caption[1])
+        # legend: green square = basin, red dot = gauge
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(0, 170, 0))
+        p.drawRect(QRectF(frame.right() - 40, top + 8, 9, 9))
+        p.setBrush(QColor("#e74c3c"))
+        p.drawEllipse(QRectF(frame.right() - 24, top + 8, 9, 9))
 
     def mouseReleaseEvent(self, event):
         if event.button() != Qt.LeftButton or not self.rect().contains(event.position().toPoint()):

@@ -621,7 +621,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.mask_preview = MaskPreview()
         self.mask_preview.setVisible(theme.new_design())   # an empty frame until a mask exists
         self.mask_preview.clicked.connect(self.show_basin)
-        date_row.addWidget(self.mask_preview, 0, Qt.AlignTop)
+        date_row.addWidget(self.mask_preview, 0)      # stretches to the height of the date card
         date_row.addStretch(1)
         left_layout.addLayout(date_row)
         
@@ -1429,24 +1429,30 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 preview.setVisible(theme.new_design())    # an empty frame says "No map"
                 return
             from src.gui.widgets.basin_viewer import (
-                _parse_gauges, mask_preview_image, mask_preview_layers, mask_preview_points)
-            # the approximate basin and a map background get the land around the basin, like
-            # Show Basin's zoomed view; a plain picture of a real mask hugs the basin
-            pad = 0.9 if (approximate or self.preview_basemap_enabled()) else 0.08
+                _parse_gauges, mask_preview_image, mask_preview_layers, mask_preview_points,
+                mask_preview_stats)
+            # a map background and the approximate basin get some land around the basin; a
+            # plain picture of a real mask hugs it. Close, so the basin fills the picture.
+            if self.preview_basemap_enabled():
+                pad = 0.3
+            else:
+                pad = 0.6 if approximate else 0.08
             cached_ctx, cached = getattr(self, "_mask_preview_cache", (None, None))
             if cached_ctx is not ctx or getattr(self, "_mask_preview_pad", None) != pad:
                 found = mask_preview_image(ctx, pad=pad)
                 cached = None if found is None else (
-                    found[0], found[1], mask_preview_layers(ctx, found[1]))
+                    found[0], found[1], mask_preview_layers(ctx, found[1]),
+                    mask_preview_stats(ctx))
                 self._mask_preview_cache = (ctx, cached)
                 self._mask_preview_pad = pad
             if cached is None:
                 preview.set_data(None, [])
                 preview.setVisible(True)
                 return
-            image, box, layers = cached
-            preview.set_data(image, mask_preview_points(ctx, box, _parse_gauges(content)),
-                             layers)
+            image, box, layers, stats = cached
+            gauges = _parse_gauges(content)
+            preview.set_data(image, mask_preview_points(ctx, box, gauges), layers)
+            preview.set_stats(stats)
             self._update_preview_backdrop(ctx, box)
             preview.set_approximate(approximate)
             preview.setVisible(True)
@@ -1911,7 +1917,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         """Return the default basemap chosen in Configure ▸ Default openstreet map.
         This is now a Show Basin2 WMS layer name (e.g. "OSM-WMS"); the classic Show
         Basin ignores an unknown key and falls back to its own "standard" tiles."""
-        return self._settings.value("basin/default_basemap", "OSM-WMS")
+        return self._settings.value("basin/default_basemap", theme.default_basemap())
 
     def _set_default_basemap(self, key):
         """Persist the default OpenStreetMap basemap chosen in the Configure menu."""

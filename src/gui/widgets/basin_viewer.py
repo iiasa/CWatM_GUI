@@ -1065,7 +1065,7 @@ def gauges_in_maskmap(settings_file: str, config_content: str):
 
 
 # ------------------------------------------------------------------ small mask preview
-def mask_preview_image(context, max_size=160, pad=0.08):
+def mask_preview_image(context, max_size=240, pad=0.08):
     """The basin of a mask context as a small boolean picture for the main window's
     preview: ``(img, box)`` with ``img`` a 2D bool array (north at the top, at most
     ``max_size`` px on the longer side, thin rivers kept by max pooling) and ``box`` the
@@ -1124,7 +1124,7 @@ def mask_preview_points(context, box, gauges):
     return out
 
 
-def mask_preview_layers(context, box, max_size=160, river_share=0.02):
+def mask_preview_layers(context, box, max_size=240, river_share=0.02):
     """The land around the basin for the preview, cut and pooled exactly like
     ``mask_preview_image`` (same ``box`` and ``max_size``): ``{'land': bool, 'river': bool}``
     2D arrays, or ``None`` when the context carries no ``'land'`` / ``'ups'`` (only the
@@ -1190,7 +1190,58 @@ def mask_preview_extent(context, box):
     return (max(west, -180.0), max(south, -90.0), min(east, 180.0), min(north, 90.0))
 
 
-def wms_picture(extent, long_side=320, layer=PREVIEW_WMS_LAYER):
+def mask_preview_stats(context):
+    """``(area_km2, length_km)`` of the basin of a mask context, or ``None`` for a mask that
+    is not geographic lon/lat or has no inside cell. Area = the sum of the inside cells'
+    areas on a sphere; length = the longest distance across the basin (the farthest pair
+    of cells, found with two farthest-point passes - exact enough for a number shown to
+    three digits). Pure numpy, no Qt."""
+    if context is None:
+        return None
+    try:
+        mask = np.asarray(context['mask']) == 1
+        rows, cols = np.nonzero(mask)
+        if rows.size == 0:
+            return None
+        if context['type'] == 'raster':
+            t = context['transform']
+            xs, ys = t * (cols + 0.5, rows + 0.5)
+            lon, lat = np.asarray(xs, float), np.asarray(ys, float)
+            dlon, dlat = abs(float(t.a)), abs(float(t.e))
+            if np.abs(lat).max() > 90 or np.abs(lon).max() > 360:
+                return None
+        else:
+            lats = np.asarray(context['lats'], float)
+            lons = np.asarray(context['lons'], float)
+            if not grid_is_latlon(lats, lons):
+                return None
+            lat, lon = lats[rows], lons[cols]
+            dlat = abs(float(lats[1] - lats[0])) if lats.size > 1 else 0.5
+            dlon = abs(float(lons[1] - lons[0])) if lons.size > 1 else 0.5
+        radius = 6371.0
+        area = float((radius ** 2 * np.radians(dlon) * np.abs(
+            np.sin(np.radians(lat + dlat / 2)) - np.sin(np.radians(lat - dlat / 2)))).sum())
+        if lat.size > 40000:                                   # the farthest pair needs no more
+            keep = np.linspace(0, lat.size - 1, 40000).astype(int)
+            lat, lon = lat[keep], lon[keep]
+        p1 = np.radians(lat)
+        p2 = np.radians(lon)
+
+        def far(i):
+            a = np.sin((p1 - p1[i]) / 2) ** 2 + np.cos(p1[i]) * np.cos(p1) * np.sin((p2 - p2[i]) / 2) ** 2
+            d = 2 * radius * np.arcsin(np.minimum(1.0, np.sqrt(a)))
+            j = int(d.argmax())
+            return j, float(d[j])
+        j, _ = far(0)
+        k, _ = far(j)
+        j2, length = far(k)
+        return area, length
+    except Exception:
+        log.debug("basin statistics not computed", exc_info=True)
+        return None
+
+
+def wms_picture(extent, long_side=480, layer=PREVIEW_WMS_LAYER):
     """One terrain image for ``extent`` from the OSM WMS server, as PNG bytes, or ``None``.
     Cached per request in the per-user WMS cache (the same one Show Basin uses). Runs
     in a worker thread. Sends only the layer name and the rectangle."""

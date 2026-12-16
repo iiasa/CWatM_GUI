@@ -151,3 +151,43 @@ def test_wms_picture_asks_only_for_the_layer_and_the_rectangle(monkeypatch, tmp_
     assert "gauge" not in seen["url"].lower() and "settings" not in seen["url"].lower()
     seen.clear()
     assert bv.wms_picture((10.0, 40.0, 20.0, 50.0)) == b"PNG" and not seen   # from the cache
+
+
+def test_stats_area_and_length_of_a_one_degree_block():
+    mask = np.zeros((10, 10), dtype=np.uint8)
+    mask[2:4, 2:5] = 1                                  # 2 x 3 cells of 1 degree at ~lat 50
+    ctx = {'type': 'grid', 'mask': mask, 'lats': np.linspace(55, 46, 10), 'lons': np.arange(10.0)}
+    area, length = bv.mask_preview_stats(ctx)
+    assert 40e3 < area < 50e3                           # six cells of about 7 500 km2 at 52 N
+    assert 150 < length < 200                           # centres 1 x 2 degrees apart
+
+
+def test_stats_are_none_for_projected_or_empty_masks():
+    empty = {'type': 'grid', 'mask': np.zeros((4, 4), np.uint8),
+             'lats': np.arange(4.0), 'lons': np.arange(4.0)}
+    assert bv.mask_preview_stats(empty) is None
+    assert bv.mask_preview_stats(None) is None
+    utm = {'type': 'grid', 'mask': np.ones((4, 4), np.uint8),
+           'lats': np.linspace(6.9e6, 6.8e6, 4), 'lons': np.linspace(4e5, 5e5, 4)}
+    assert bv.mask_preview_stats(utm) is None
+
+
+def test_preview_caption_and_tooltip_carry_the_numbers(qapp):
+    from src.gui.widgets.mask_preview import MaskPreview
+    w = MaskPreview()
+    w.set_data(np.ones((4, 4), dtype=bool), [])
+    w.set_stats((807000.0, 1530.0))
+    cap = w._caption()
+    assert "807 000" in cap[0] and "1 530" in cap[1]
+    assert "807 000" in w.toolTip() and "1 530" in w.toolTip()
+    w.set_approximate(True)
+    assert w._caption()[0].split()[1].startswith("~")
+    w.deleteLater()
+
+
+def test_dark_themes_default_to_the_dark_basemap(monkeypatch):
+    from src.gui.utils import theme
+    monkeypatch.setattr(theme, "_current", "mikhail")
+    assert theme.default_basemap() == "Dark"
+    monkeypatch.setattr(theme, "_current", "normal")
+    assert theme.default_basemap() == "OSM-WMS"

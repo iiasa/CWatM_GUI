@@ -51,8 +51,8 @@ BASEMAPS = [("OSM", "OSM-WMS"), ("Topographic", "TOPO-OSM-WMS"),
 
 def _saved_basemap(settings):
     """The persisted default basemap, migrating an old (XYZ) key to OSM-WMS."""
-    saved = settings.value("basin/default_basemap", "OSM-WMS")
-    return saved if saved in {k for _l, k in BASEMAPS} else "OSM-WMS"
+    saved = settings.value("basin/default_basemap", theme.default_basemap())
+    return saved if saved in {k for _l, k in BASEMAPS} else theme.default_basemap()
 
 
 def _saved_notebook(settings):
