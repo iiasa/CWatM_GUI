@@ -990,9 +990,12 @@ def build_mask_context(settings_file: str, config_content: str):
             # --- Coordinate-based mask: generate a basin and align to the ups grid ---
             ups_path = viewer._find_ups_path()
             if not ups_path:
+                print("Basin mask: no ups.nc entry in the settings (routing section)",
+                      file=sys.stderr)
                 return None
             resolved_ups = viewer._resolve_placeholders(ups_path)
             if not resolved_ups or not os.path.exists(resolved_ups):
+                print(f"Basin mask: ups.nc not found: {resolved_ups}", file=sys.stderr)
                 return None
             import time
             began = time.time()
@@ -1010,6 +1013,8 @@ def build_mask_context(settings_file: str, config_content: str):
             mask = viewer._load_mask_data(settings_file, basin_data.shape,
                                           lats, lons)
             if mask is None:
+                print("Basin mask: the basin could not be generated from the outlet "
+                      "(see the CWatM messages above)", file=sys.stderr)
                 return None
             print(f"Basin mask: basin generated in {time.time() - began:.1f} s")
             return {
@@ -1249,6 +1254,27 @@ def mask_preview_stats(context):
     except Exception:
         log.debug("basin statistics not computed", exc_info=True)
         return None
+
+
+def geographic_extent(context, box):
+    """Like ``mask_preview_extent`` but ``None`` for a projected (x/y in metres) mask or
+    grid, whose coordinates are no lon/lat - the small map's background picture is a lon/lat
+    rectangle and makes no sense for those."""
+    ext = mask_preview_extent(context, box)
+    if ext is None:
+        return None
+    try:
+        if context['type'] == 'raster':
+            r0, r1, c0, c1 = box
+            t = context['transform']
+            xs = [t * (c0, r0), t * (c1, r1)]
+            if any(abs(x) > 180.0 or abs(y) > 90.0 for x, y in xs):
+                return None
+        elif not grid_is_latlon(context['lats'], context['lons']):
+            return None
+    except Exception:
+        return None
+    return ext
 
 
 def wms_picture(extent, long_side=480, layer=PREVIEW_WMS_LAYER):

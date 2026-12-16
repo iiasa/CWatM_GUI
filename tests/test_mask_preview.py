@@ -191,3 +191,12 @@ def test_dark_themes_default_to_the_dark_basemap(monkeypatch):
     assert theme.default_basemap() == "Dark"
     monkeypatch.setattr(theme, "_current", "normal")
     assert theme.default_basemap() == "OSM-WMS"
+
+
+def test_geographic_extent_for_lonlat_and_none_for_projected():
+    ctx = {'type': 'grid', 'mask': np.ones((6, 6), np.uint8),
+           'lats': np.linspace(50, 40, 6), 'lons': np.linspace(10, 20, 6)}
+    ext = bv.geographic_extent(ctx, (0, 6, 0, 6))
+    assert ext is not None and ext[0] < 10 and ext[2] > 20
+    utm = dict(ctx, lats=np.linspace(6.9e6, 6.8e6, 6), lons=np.linspace(4e5, 5e5, 6))
+    assert bv.geographic_extent(utm, (0, 6, 0, 6)) is None
