@@ -98,8 +98,11 @@ def test_animal_codes_cover_the_sparkline_animals():
     assert USE_IMAGE_ANIMALS is True                     # images are the standard
     images = {name for name, _path in image_animals()}
     assert images, "no animal images in assets/ani"
-    # every image and every emoji animal is a Shop item (the mole a reward one)
-    assert images | {name for name, _emoji in ANIMALS} <= set(S.ANIMAL_CODES)
+    # every emoji animal is a Shop item (the mole a reward one); an image in assets/ani
+    # may lack a Shop code (a new figure not for sale yet: never offered), but every
+    # animal the Shop sells must have its image there
+    assert {name for name, _emoji in ANIMALS} <= set(S.ANIMAL_CODES)
+    assert set(S.ANIMAL_NAMES.values()) <= images
     # the item codes of migrations ..._shop_animals_v2.sql + ..._shop_salmon.sql
     assert set(S.ANIMAL_CODES.values()) == {
         "trout", "catfish", "clownfish", "otter", "beaver", "octopus", "bottle", "mole",
