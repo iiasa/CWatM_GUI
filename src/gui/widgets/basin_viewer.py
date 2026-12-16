@@ -994,6 +994,9 @@ def build_mask_context(settings_file: str, config_content: str):
             resolved_ups = viewer._resolve_placeholders(ups_path)
             if not resolved_ups or not os.path.exists(resolved_ups):
                 return None
+            import time
+            began = time.time()
+            print(f"Basin mask: reading {os.path.basename(resolved_ups)} ...")
             basin_data, lats, lons = viewer._load_netcdf_data(resolved_ups)
             if basin_data is None:
                 return None
@@ -1001,10 +1004,14 @@ def build_mask_context(settings_file: str, config_content: str):
             lons = np.asarray(lons)
             if lats.ndim != 1 or lons.ndim != 1:
                 return None
+            print(f"Basin mask: {os.path.basename(resolved_ups)} read in {time.time() - began:.1f} s;"
+                  " generating the basin from the outlet ...")
+            began = time.time()
             mask = viewer._load_mask_data(settings_file, basin_data.shape,
                                           lats, lons)
             if mask is None:
                 return None
+            print(f"Basin mask: basin generated in {time.time() - began:.1f} s")
             return {
                 'type': 'grid',
                 'mask': (np.asarray(mask) == 1).astype(np.uint8),

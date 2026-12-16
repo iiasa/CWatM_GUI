@@ -122,6 +122,7 @@ class MaskPreview(QWidget):
         """True when the picture is the coarse Academy-grid basin, not the real mask."""
         self._approximate = bool(approximate)
         self._refresh_tip()
+        self.update()                          # the caption shows a ~ for an approximate basin
 
     def has_data(self):
         return self._img is not None
