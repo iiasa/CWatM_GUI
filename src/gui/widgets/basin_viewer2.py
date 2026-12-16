@@ -266,9 +266,25 @@ def run_with_busy_dialog(parent, title, text, fn):
 _KEEP_ALIVE = []        # signal objects of cancelled loads (their thread is still running)
 
 
+def data_from_context(context):
+    """``(basin_data, lats, lons, mask)`` from the mask context of the main window when it
+    was built from a coordinate MaskMap (a grid on the ups.nc grid that kept the ups data),
+    else ``None``: Show Basin then reads the files itself."""
+    try:
+        if (context and context.get('type') == 'grid' and context.get('basin_data') is not None
+                and np.asarray(context['mask']).shape == np.asarray(context['basin_data']).shape):
+            return (context['basin_data'], context['lats'], context['lons'],
+                    context['mask'])
+    except Exception:
+        log.debug("mask context not usable for Show Basin", exc_info=True)
+    return None
+
+
 def show_basin2(config_content, settings_file, parent=None,
-                default_basemap="standard"):
-    """Load the basin data (same loaders as Show Basin) and open BasinWindow2."""
+                default_basemap="standard", mask_context=None):
+    """Load the basin data (same loaders as Show Basin) and open BasinWindow2.
+    ``mask_context`` is the main window's already built mask: when it carries the ups data
+    nothing is read from disk (ups.nc and the mask generation took minutes on a slow drive)."""
     if not _B2_AVAILABLE:
         # the cause (usually folium or QtWebEngine missing in this Python) said in a window,
         # not only in gui.log
@@ -289,6 +305,10 @@ def show_basin2(config_content, settings_file, parent=None,
         """Everything that reads files (ups.nc and the mask can lie on a slow network
         drive) - runs in a thread behind a busy dialog, never in the GUI thread."""
         import time
+        ready = data_from_context(mask_context)
+        if ready is not None:
+            print("Show Basin: using the basin data already loaded")
+            return ready
         began = time.time()
         print(f"Show Basin: reading {resolved} ...")      # shows in the output box which file
         if not resolved or not os.path.exists(resolved):

@@ -632,7 +632,7 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   loaded meanwhile. Found with `hang_watchdog` (the GUI stood 55+ s in `xr.open_dataset` on
   a `W:` file; on a lazily fetching mount such as `accli mount` the first read of a meteo file can pull gigabytes, so the read is also **not scheduled after a load while the timeline is hidden** - the new design's default - but only when a calendar opens or the timeline is clicked). A new check that opens an input file must follow the same pattern.
   Show Basin loads ups.nc + the mask the same way (`basin_viewer2.run_with_busy_dialog`: a
-  daemon thread behind a modal busy dialog with a **Cancel** button; the GUI thread spins an event loop and **never** blocks in a `wait()` — Esc and the close button do nothing), so a click on the small map never freezes the window.
+  daemon thread behind a modal busy dialog with a **Cancel** button, and it **reuses the main window's mask context** when that came from a coordinate MaskMap (`basin_viewer2.data_from_context`: the context keeps `basin_data`, so ups.nc and the mask are not read/generated a second time); the GUI thread spins an event loop and **never** blocks in a `wait()` — Esc and the close button do nothing), so a click on the small map never freezes the window.
 - **Warning label** to the right of RUN CWATM shows problems in red:
   - "Gauge is not inside the basin! Change manually or use Tools/Set Gauge."
   - "PathOut does not exists! You can use Tools/Create PathOut Folder."

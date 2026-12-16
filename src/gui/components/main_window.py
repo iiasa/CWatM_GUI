@@ -3537,8 +3537,17 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 return
             # Lazy import (§4.1): pulls in numpy/xarray + folium + QtWebEngine
             from src.gui.widgets.basin_viewer2 import show_basin2
+            # the mask built in the background already holds ups.nc and the mask: reuse them
+            # (only while it belongs to the MaskMap in the box)
+            context = None
+            try:
+                if self._mask_context_key == self.maskmap_field.text().strip():
+                    context = self._mask_context
+            except Exception:
+                log.debug("show_basin: mask context not reused", exc_info=True)
             show_basin2(config_content, self.file_manager.get_current_file_path(),
-                        parent=self, default_basemap=self._default_basemap())
+                        parent=self, default_basemap=self._default_basemap(),
+                        mask_context=context)
             self.status_bar.showMessage("Basin closed")
         except Exception as e:
             print(f"Error loading basin: {str(e)}", file=sys.stderr)

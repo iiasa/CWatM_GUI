@@ -1010,6 +1010,9 @@ def build_mask_context(settings_file: str, config_content: str):
                 'mask': (np.asarray(mask) == 1).astype(np.uint8),
                 'lats': lats,
                 'lons': lons,
+                # kept so Show Basin need not read ups.nc and generate the mask a second
+                # time (on a slow drive that is minutes)
+                'basin_data': basin_data,
             }
     except Exception as e:
         print(f"Error building mask context: {e}", file=sys.stderr)

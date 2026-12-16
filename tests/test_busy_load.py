@@ -70,3 +70,19 @@ def test_cancel_returns_at_once_without_waiting_for_the_thread(qapp):
     assert bv2.run_with_busy_dialog(None, "Show Basin", "wait", slow) is None
     assert time.time() - began < 2
     gate.set()
+
+
+def test_show_basin_reuses_the_mask_context_with_ups_data():
+    import numpy as np
+    ups = np.arange(12.0).reshape(3, 4)
+    ctx = {'type': 'grid', 'mask': (ups > 5).astype(np.uint8), 'lats': np.arange(3.0),
+           'lons': np.arange(4.0), 'basin_data': ups}
+    data, lats, lons, mask = bv2.data_from_context(ctx)
+    assert data is ups and mask.shape == ups.shape
+    assert bv2.data_from_context(None) is None
+    assert bv2.data_from_context({'type': 'raster', 'mask': np.ones((2, 2))}) is None
+    no_ups = dict(ctx)
+    del no_ups['basin_data']
+    assert bv2.data_from_context(no_ups) is None
+    wrong = dict(ctx, mask=np.ones((2, 2), np.uint8))
+    assert bv2.data_from_context(wrong) is None
