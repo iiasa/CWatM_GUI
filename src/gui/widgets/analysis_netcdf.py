@@ -80,7 +80,7 @@ except Exception as _e:  # pragma: no cover - import guard
 
 # EPSG:4326 WMS basemaps (same set as Show Basin2).
 from src.gui.widgets.basin_viewer2 import (
-    _B2_PROVIDERS, _B2_DEFAULT_LAYER, _strip_unused_assets, _inline_remote_assets,
+    _B2_PROVIDERS, _B2_DEFAULT_LAYER, DARK_TERRAIN_CSS, _strip_unused_assets, _inline_remote_assets,
     _read_geojson_file, _read_shapefile,
 )
 from src.gui.widgets.basin_viewer import grid_is_latlon
@@ -709,6 +709,7 @@ class NetcdfWindow(NetcdfDataBase):
                ".folium-map{position:absolute!important;top:0;left:0;"
                "width:100%!important;height:100%!important;}"
                ".leaflet-image-layer{image-rendering:pixelated;image-rendering:crisp-edges;}"
+               + DARK_TERRAIN_CSS +
                ".leaflet-container,.leaflet-grab,"
                ".leaflet-dragging .leaflet-grab{cursor:default!important;}"
                ".nc-pin{width:24px;height:24px;border-radius:50% 50% 50% 0;"
@@ -825,10 +826,12 @@ class NetcdfWindow(NetcdfDataBase):
             });};
           window.setBasemap=function(layer){
             if(PROJ)return; // projected x/y grid: no lon/lat basemap
+            var dark=false; // "<layer>:dark" = that layer with the dark filter
+            if(layer.indexOf(':dark')>0){layer=layer.split(':')[0];dark=true;}
             if(window._tile){MAP.removeLayer(window._tile);}
             window._tile=L.tileLayer.wms('osmtile://wms/service',{layers:layer,
               format:'image/png',version:'1.1.1',transparent:false,maxZoom:19,
-              opacity:window._baseOp,
+              opacity:window._baseOp,className:dark?'cwatm-dark-terrain':'',
               attribution:'(c) OpenStreetMap contributors'}).addTo(MAP);
             if(window._tile.bringToBack)window._tile.bringToBack();};
           window.setBaseOpacity=function(o){window._baseOp=o;

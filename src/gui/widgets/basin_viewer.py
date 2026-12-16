@@ -1284,6 +1284,7 @@ def wms_picture(extent, long_side=480, layer=PREVIEW_WMS_LAYER):
     if extent is None:
         return None
     import hashlib
+    layer = str(layer).split(":")[0]          # "<layer>:dark" is darkened by the caller
     west, south, east, north = extent
     ratio = (east - west) / max(north - south, 1e-9)
     width, height = (long_side, max(int(round(long_side / ratio)), 16)) if ratio >= 1 \

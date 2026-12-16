@@ -1373,7 +1373,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
     def _preview_layer(self):
         """WMS layer behind the small map: the one chosen under Preferences ▸ Display ▸
         Default openstreet map, i.e. the background Show Basin opens with."""
-        layers = ("OSM-WMS", "TOPO-OSM-WMS", "SRTM30-Colored-Hillshade", "Dark")
+        layers = ("OSM-WMS", "TOPO-OSM-WMS", "SRTM30-Colored-Hillshade",
+                  "SRTM30-Colored-Hillshade:dark", "Dark")
         key = self._default_basemap()
         return key if key in layers else "OSM-WMS"
 
@@ -1407,6 +1408,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         from PySide6.QtGui import QImage
         picture = QImage.fromData(data)
         if not picture.isNull():
+            if str(key[-1]).endswith(":dark"):               # key = extent + (layer,)
+                from src.gui.widgets.mask_preview import darken_terrain
+                picture = darken_terrain(picture)
             self.mask_preview.set_backdrop(picture)
 
     def _refresh_mask_preview(self, content=""):

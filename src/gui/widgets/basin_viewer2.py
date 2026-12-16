@@ -72,10 +72,16 @@ except Exception as _e:  # pragma: no cover - import guard
 # Web-Mercator OSM XYZ tiles the classic viewer uses; WMS returns imagery in the
 # map's own CRS). The value is the WMS LAYERS name sent to the terrestris OSM WMS
 # through the osmtile:// scheme handler (Python-fetched, cached, proxy-proof).
+# "<layer>:dark" is that layer with the page's dark filter (``DARK_TERRAIN_CSS``): the Terrain
+# relief on a dark sea, for a dark theme. The WMS request always uses the part before the colon.
 _B2_PROVIDERS = [
+    ("Terrain dark", "SRTM30-Colored-Hillshade:dark"),
     ("OSM", "OSM-WMS"), ("Topographic", "TOPO-OSM-WMS"),
     ("Terrain", "SRTM30-Colored-Hillshade"), ("Dark", "Dark"),
 ]
+# invert + hue-rotate keeps the hues and turns the bright sea / low land dark
+DARK_TERRAIN_CSS = (".cwatm-dark-terrain{filter:invert(1) hue-rotate(180deg) "
+                    "brightness(.9) saturate(.9);}")
 _B2_DEFAULT_LAYER = "OSM-WMS"
 
 
@@ -710,6 +716,7 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         css = ("<style>html,body{width:100%;height:100%;margin:0;padding:0;}"
                ".folium-map{position:absolute!important;top:0;left:0;"
                "width:100%!important;height:100%!important;}"
+               + DARK_TERRAIN_CSS +
                ".leaflet-image-layer{image-rendering:pixelated;"
                "image-rendering:crisp-edges;}"
                # Arrow cursor over the map (not the Leaflet grab/hand cursor).
@@ -820,10 +827,12 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
             window._mask.setOpacity(window.maskVisible?window._op:0);};
           window.setBasemap=function(layer){
             if(PROJ)return; // projected x/y grid: no lon/lat basemap
+            var dark=false; // "<layer>:dark" = that layer with the dark filter
+            if(layer.indexOf(':dark')>0){layer=layer.split(':')[0];dark=true;}
             if(window._tile){MAP.removeLayer(window._tile);}
             window._tile=L.tileLayer.wms('osmtile://wms/service',{layers:layer,
               format:'image/png',version:'1.1.1',transparent:false,maxZoom:19,
-              opacity:window._baseOp,
+              opacity:window._baseOp,className:dark?'cwatm-dark-terrain':'',
               attribution:'(c) OpenStreetMap contributors'}).addTo(MAP);
             if(window._tile.bringToBack)window._tile.bringToBack();};
           window.setBaseOpacity=function(o){window._baseOp=o;

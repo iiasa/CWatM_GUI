@@ -200,3 +200,42 @@ def test_geographic_extent_for_lonlat_and_none_for_projected():
     assert ext is not None and ext[0] < 10 and ext[2] > 20
     utm = dict(ctx, lats=np.linspace(6.9e6, 6.8e6, 6), lons=np.linspace(4e5, 5e5, 6))
     assert bv.geographic_extent(utm, (0, 6, 0, 6)) is None
+
+
+def test_darkened_terrain_turns_white_sea_dark_and_keeps_alpha(qapp):
+    from PySide6.QtGui import QColor, QImage
+    from src.gui.widgets.mask_preview import darken_terrain
+    img = QImage(4, 2, QImage.Format_RGBA8888)
+    img.fill(QColor(255, 255, 255, 255))                       # white sea
+    img.setPixelColor(1, 0, QColor(60, 140, 70, 255))          # green land
+    out = darken_terrain(img)
+    sea, land = out.pixelColor(0, 0), out.pixelColor(1, 0)
+    assert sea.red() < 40 and sea.green() < 40 and sea.blue() < 40
+    assert land.green() > land.red()                           # the hue stays greenish
+    assert out.pixelColor(0, 0).alpha() == 255 and out.width() == 4
+
+
+def test_a_dark_layer_key_requests_the_base_layer(monkeypatch):
+    seen = {}
+
+    class R:
+        status_code = 200
+        headers = {"content-type": "image/png"}
+        content = b"png"
+
+    def fake_get(url, **kw):
+        seen["url"] = url
+        return R()
+    import requests
+    monkeypatch.setattr(requests, "get", fake_get)
+    monkeypatch.setattr("src.gui.utils.web_assets.user_cache_dir",
+                        lambda name: __import__("tempfile").mkdtemp())
+    assert bv.wms_picture((10.0, 40.0, 20.0, 50.0), layer="SRTM30-Colored-Hillshade:dark") == b"png"
+    assert "LAYERS=SRTM30-Colored-Hillshade&" in seen["url"] and ":dark" not in seen["url"]
+
+
+def test_preferences_and_show_basin_offer_the_same_basemaps():
+    from src.gui.widgets import basin_viewer2 as b2
+    from src.gui.widgets import preferences_window as pw
+    assert [k for _l, k in pw.BASEMAPS] == [k for _l, k in b2._B2_PROVIDERS]
+    assert pw.BASEMAPS[0][1].endswith(":dark")                 # Terrain dark is the first option

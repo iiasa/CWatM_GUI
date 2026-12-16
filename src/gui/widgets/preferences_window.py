@@ -45,7 +45,8 @@ ACADEMY_POINTS = 5
 # basin_viewer2 (kept in sync with its _B2_PROVIDERS).
 _ANIMAL_PREVIEW = 64   # px, the bigger picture of the selected animal (Display page)
 
-BASEMAPS = [("OSM", "OSM-WMS"), ("Topographic", "TOPO-OSM-WMS"),
+BASEMAPS = [("Terrain dark", "SRTM30-Colored-Hillshade:dark"),
+            ("OSM", "OSM-WMS"), ("Topographic", "TOPO-OSM-WMS"),
             ("Terrain", "SRTM30-Colored-Hillshade"), ("Dark", "Dark")]
 
 

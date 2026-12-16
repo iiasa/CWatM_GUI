@@ -222,6 +222,24 @@ class MaskPreview(QWidget):
             self._copy_details()
 
 
+def darken_terrain(image):
+    """The "Terrain dark" look for a picture: colours inverted and the hue turned back (CSS
+    ``invert(1) hue-rotate(180deg) brightness(.9)``, the filter Show Basin puts on the Terrain
+    layer), so the bright sea and low land go dark and the relief keeps its colours."""
+    import numpy as np
+    img = image.convertToFormat(QImage.Format_RGBA8888)
+    w, h = img.width(), img.height()
+    raw = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(h, img.bytesPerLine() // 4, 4)
+    arr = raw[:, :w].astype(np.float32) / 255.0
+    rgb = 1.0 - arr[..., :3]
+    hue180 = np.array([[-0.574, 1.43, 0.144],
+                       [0.426, 0.430, 0.144],
+                       [0.426, 1.43, -0.856]], dtype=np.float32)       # CSS hue-rotate(180deg)
+    arr[..., :3] = np.clip(rgb @ hue180.T, 0.0, 1.0) * 0.9
+    data = np.ascontiguousarray((arr * 255.0 + 0.5).astype(np.uint8))
+    return QImage(data.tobytes(), w, h, 4 * w, QImage.Format_RGBA8888).copy()
+
+
 class PreviewImageLoader(QThread):
     """Loads the optional terrain picture off the GUI thread."""
 
