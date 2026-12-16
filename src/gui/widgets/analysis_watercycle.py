@@ -33,6 +33,7 @@ from PySide6.QtCore import Qt, QTimer, QPointF, Signal
 from PySide6.QtGui import QIcon, QPainter, QColor, QPen, QBrush
 
 from src.gui.utils import theme
+from src.gui.utils.display_format import sci3
 from src.gui.utils.window_geometry import scaled_default_size
 from src.gui.widgets.analysis_plot_base import PlotlyWindowBase
 
@@ -889,6 +890,10 @@ class WatercycleWindow(PlotlyWindowBase):
             [['snowEvap'], 'Snow evapo', ['M'], 'flux', 'Evapotranspiration', 'All'],
             [['EvapoChannel'], 'Channel evaporation', ['M'], 'flux', 'Evapotranspiration', 'All'],
             [['EvapWaterBodyM'], 'Water bodies evaporation', ['M'], 'flux', 'Evapotranspiration', 'All'],
+            # part of CWatM's totalET (landcoverType.py) - without it the children
+            # do not add up to the Evapotranspiration wedge; skipped when the csv
+            # has no water demand (column missing)
+            [['addtoevapotrans'], 'Irrigation loss evaporation', ['M'], 'flux', 'Evapotranspiration', 'All'],
             [['actTransTotal_forest'], 'Forest', ['M'], 'flux', 'Transpiration', 'All'],
             [['actTransTotal_grasslands'], 'Others', ['M'], 'flux', 'Transpiration', 'All'],
             [['actTransTotal_paddy'], 'Paddy', ['M'], 'flux', 'Transpiration', 'All'],
@@ -1026,6 +1031,7 @@ class WatercycleWindow(PlotlyWindowBase):
             'Evapotranspiration': '#669C53', 'Transpiration': '#669C53',
             'Bare soil evapo': '#699C4F', 'Interception evapo': '#265312',
             'Open water evapo': '#60C4DE', 'Snow evapo': '#8fd1d1', 'Channel evaporation': '#60C4DE',
+            'Irrigation loss evaporation': '#9C8A53',
             'Forest': '#265312', 'Others': '#81c066', 'Paddy': '#B66934', 'non-Paddy': '#B66934',
             'Fossil groundwater': '#8B6347', 'Unmet demand lost': '#B83232',
         }
@@ -1060,11 +1066,13 @@ class WatercycleWindow(PlotlyWindowBase):
                 prec = 3
             if fra1 < 0.001:
                 prec = 4
-            prec1 = 2
             fraction.append("Percent: {:.{prec}%}".format(fra1, prec=prec))
-            volume.append("Volume: {:.{prec1}} km<sup>3</sup>".format(v / convert, prec1=prec1))
+            # volume per year: the window's volume / its length in years (a window
+            # shorter than a year, e.g. Jan-Mar, is scaled up by 1 / its fraction)
+            volyear = v / convert / noyears if noyears else 0.
+            volume.append("Vol./year: " + sci3(volyear) + " km<sup>3</sup>")   # 1.34E+5
 
-            mmyear = v / cellAreaSum * 1000 / noyears if cellAreaSum else 0.
+            mmyear = v / cellAreaSum * 1000 / noyears if cellAreaSum and noyears else 0.
             if part == discharge_idx:
                 otherunit.append("Discharge: {:.2f} m<sup>3</sup>s".format(discharge))
             else:
@@ -1074,7 +1082,7 @@ class WatercycleWindow(PlotlyWindowBase):
             csv_rows.append([
                 parents[part] if part else "",
                 labels[part] if part else "Water balance",
-                round(v / convert, 6),
+                round(volyear, 6),
                 round(mmyear, 3),
                 round(fra1 * 100, 3),
                 round(float(discharge), 3) if part == discharge_idx else ""])
@@ -1096,7 +1104,7 @@ class WatercycleWindow(PlotlyWindowBase):
         self._csv_data = (
             [("Basin", name), ("lon", self.lon), ("lat", self.lat),
              ("Period", date_range_str), ("Area_km2", round(area_km2, 3))],
-            ["Group", "Component", "Volume_km3", "mm_per_year", "Percent",
+            ["Group", "Component", "Volume_km3_per_year", "mm_per_year", "Percent",
              "Discharge_m3s"],
             csv_rows)
 
