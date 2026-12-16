@@ -49,7 +49,7 @@ from PySide6.QtGui import QIcon
 from src.gui.utils import i18n
 from src.gui.utils.window_geometry import GeometryMemoryMixin, scaled_default_size
 from src.gui.utils import display_format
-from src.gui.utils import theme
+from src.gui.utils import theme, typography
 from src.gui.utils.gui_log import get_logger
 
 # Reuse the classic viewer's display-agnostic helpers (marker sources, colour
@@ -83,6 +83,24 @@ _B2_PROVIDERS = [
 DARK_TERRAIN_CSS = (".cwatm-dark-terrain{filter:invert(1) hue-rotate(180deg) "
                     "brightness(.9) saturate(.9);}")
 _B2_DEFAULT_LAYER = "OSM-WMS"
+
+
+def mix_to_opacities(mix):
+    """The in-map **Data <-> Terrain** slider (0..100) as ``(basemap opacity, data opacity)``:
+    0 = only the data (on white), 0..50 fades the map in, 50 = data over the full map,
+    50..100 fades the data out, 100 = only the terrain. Pure, mirrored by ``setMix`` in the
+    page's JS."""
+    mix = max(0.0, min(100.0, float(mix)))
+    if mix <= 50.0:
+        return mix / 50.0, 1.0
+    return 1.0, (100.0 - mix) / 50.0
+
+
+def mix_from_transparency(percent):
+    """Start position of the slider from Preferences ▸ Display ▸ Initial map transparency
+    (0..100, default 100): 100 gives 75 (the map fully visible under the data at half
+    strength - the look this setting always produced), 0 gives 50."""
+    return 50.0 + 0.25 * max(0.0, min(100.0, float(percent)))
 
 
 def _strip_unused_assets(html):
@@ -426,6 +444,12 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         _t = max(0.0, min(1.0, display_format.get_transparency() / 100.0))
         self._base_opacity = _t               # OSM basemap opacity (slider)
         self._overlay_opacity = 1.0 - 0.5 * _t  # ups.nc/mask overlay opacity
+        # New design: the slider sits ON the map (Data <-> Terrain, translucent) instead of
+        # in a row under it; the page applies it itself, Python only seeds the start value.
+        self._mix_mode = theme.new_design() and not self._projected
+        self._mix = mix_from_transparency(display_format.get_transparency())
+        if self._mix_mode:
+            self._base_opacity, self._overlay_opacity = mix_to_opacities(self._mix)
         if self._projected:
             # No basemap underneath -> show the data fully opaque on white.
             self._base_opacity = 0.0
@@ -468,11 +492,17 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         lay.setContentsMargins(10, 10, 10, 10)
         lay.setSpacing(8)
 
+        new = theme.new_design()
         head = QLabel(title)
         head.setAlignment(Qt.AlignCenter)
-        head.setStyleSheet(
-            "font-family: 'Segoe UI', sans-serif; font-size: 15px; "
-            f"font-weight: 700; color: {theme.c('text')}; padding: 4px;")
+        if new:
+            head.setStyleSheet(
+                f"{typography.font_css('heading', 15, 600)} color: {theme.c('accent')}; "
+                "padding: 4px;")
+        else:
+            head.setStyleSheet(
+                "font-family: 'Segoe UI', sans-serif; font-size: 15px; "
+                f"font-weight: 700; color: {theme.c('text')}; padding: 4px;")
         lay.addWidget(head)
 
         self.web_view = QWebEngineView()
@@ -480,11 +510,17 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         lay.addWidget(self.web_view, 1)
 
         self.info_label = QLabel("Click on the map to see coordinates and values")
-        self.info_label.setStyleSheet(
-            "font-family: 'Segoe UI', 'Consolas', monospace; font-size: 12px; "
-            f"color: {theme.c('text')}; padding: 6px 10px; "
-            f"background: {theme.c('surface_bg')}; "
-            f"border: 1px solid {theme.c('border')}; border-radius: 6px;")
+        if new:
+            self.info_label.setStyleSheet(
+                f"{typography.font_css('small', 12, 400)} color: {theme.c('text')}; "
+                f"padding: 8px 12px; background: {theme.c('surface_bg')}; "
+                f"border: 1px solid {theme.c('border')}; border-radius: 12px;")
+        else:
+            self.info_label.setStyleSheet(
+                "font-family: 'Segoe UI', 'Consolas', monospace; font-size: 12px; "
+                f"color: {theme.c('text')}; padding: 6px 10px; "
+                f"background: {theme.c('surface_bg')}; "
+                f"border: 1px solid {theme.c('border')}; border-radius: 6px;")
         lay.addWidget(self.info_label)
 
         blue = """
@@ -501,6 +537,20 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         """
         red = blue.replace("#87ceeb", "#f1948a").replace("#5dade2", "#e74c3c") \
                   .replace("#add8e6", "#f5b7b1")
+        if new:
+            # flat outlined buttons in the theme's own colours: the mask group in the accent,
+            # the gauge group in the warning colour (the pins on the map are red)
+            def outlined(colour):
+                return (f"QPushButton {{ {typography.font_css('small', 12, 600)} "
+                        f"color: {theme.c('text')}; background: transparent; "
+                        f"border: 1px solid {colour}; border-radius: 12px; "
+                        "padding: 6px 14px; min-width: 70px; min-height: 26px; }"
+                        f"QPushButton:hover {{ color: {colour}; background: {theme.c('surface_bg')}; }}"
+                        f"QPushButton:checked {{ background: {colour}; color: {theme.c('window_bg')}; }}"
+                        f"QPushButton:disabled {{ color: {theme.c('text_gray')}; "
+                        f"border-color: {theme.c('border')}; }}")
+            blue = outlined(theme.c('accent'))
+            red = outlined(theme.c('warn_color'))
 
         row = QHBoxLayout()
         row.setSpacing(10)
@@ -565,25 +615,30 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         self.basemap_combo.currentIndexChanged.connect(self._on_basemap_changed)
         row2.addWidget(self.basemap_combo)
 
-        tl = QLabel("OSM transparency:")
-        tl.setStyleSheet(f"font-size: 11px; color: {theme.c('text')};")
-        row2.addWidget(tl)
-        self.opacity_slider = QSlider(Qt.Horizontal)
-        self.opacity_slider.setRange(0, 100)
-        self.opacity_slider.setToolTip(
-            "0% = OSM hidden + ups.nc fully opaque (only the data, on white); "
-            "100% = OSM fully visible + ups.nc 50% opaque on top")
-        self.opacity_slider.setValue(int(self._base_opacity * 100))
-        self.opacity_slider.valueChanged.connect(self._on_opacity_changed)
-        row2.addWidget(self.opacity_slider, 1)
+        self.opacity_slider = None
+        if self._mix_mode:
+            row2.addStretch(1)                    # the slider is on the map itself
+        else:
+            tl = QLabel("OSM transparency:")
+            tl.setStyleSheet(f"font-size: 11px; color: {theme.c('text')};")
+            row2.addWidget(tl)
+            self.opacity_slider = QSlider(Qt.Horizontal)
+            self.opacity_slider.setRange(0, 100)
+            self.opacity_slider.setToolTip(
+                "0% = OSM hidden + ups.nc fully opaque (only the data, on white); "
+                "100% = OSM fully visible + ups.nc 50% opaque on top")
+            self.opacity_slider.setValue(int(self._base_opacity * 100))
+            self.opacity_slider.valueChanged.connect(self._on_opacity_changed)
+            row2.addWidget(self.opacity_slider, 1)
         if self._projected:
             # Projected (non lat/lon) grid: there is no OSM basemap to select/fade.
             note = ("No OpenStreetMap basemap: the grid uses projected x/y "
                     "coordinates (not lat/lon)")
             self.basemap_combo.setEnabled(False)
             self.basemap_combo.setToolTip(note)
-            self.opacity_slider.setEnabled(False)
-            self.opacity_slider.setToolTip(note)
+            if self.opacity_slider is not None:
+                self.opacity_slider.setEnabled(False)
+                self.opacity_slider.setToolTip(note)
         lay.addLayout(row2)
 
     def _build_menubar(self, lay):
@@ -669,6 +724,18 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         ov.url = data_uri
         return ov
 
+    def _mix_css(self):
+        """Style of the on-map Data <-> Terrain slider: a translucent rounded panel in the
+        theme's colours (read at build time)."""
+        if not self._mix_mode:
+            return ""
+        return (".cwatm-mix{display:flex;align-items:center;gap:10px;padding:7px 14px;"
+                "border-radius:14px;background:rgba(0,0,0,.55);color:#fff;"
+                "border:1px solid %s;font:600 12px Inter,'Segoe UI',Arial,sans-serif;"
+                "margin-left:10px;margin-bottom:22px;}"
+                ".cwatm-mix input{width:200px;accent-color:%s;cursor:pointer;}"
+                % (theme.c('accent'), theme.c('accent')))
+
     def _build_map_html(self):
         """Build the folium (Leaflet) EPSG:4326 page: OSM tile basemap + the ups.nc
         and mask ImageOverlays (plain lon/lat, no reprojection) + JS helpers that
@@ -716,7 +783,7 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         css = ("<style>html,body{width:100%;height:100%;margin:0;padding:0;}"
                ".folium-map{position:absolute!important;top:0;left:0;"
                "width:100%!important;height:100%!important;}"
-               + DARK_TERRAIN_CSS +
+               + DARK_TERRAIN_CSS + self._mix_css() +
                ".leaflet-image-layer{image-rendering:pixelated;"
                "image-rendering:crisp-edges;}"
                # Arrow cursor over the map (not the Leaflet grab/hand cursor).
@@ -851,6 +918,26 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
             }catch(e){document.title='B2ERR geojson '+e;}};
           window.clearGeoJson=function(){window.geoGroup.clearLayers();};
           window.setBasemap(__BASEKEY__);
+          // New design: the Data <-> Terrain slider on the map itself. 0 = only the data,
+          // 50 = data over the full map, 100 = only the terrain (see mix_to_opacities).
+          var MIX=__MIX__;
+          window.setMix=function(m){m=Math.max(0,Math.min(100,m)); window._mix=m;
+            var base=m<=50?m/50:1, ov=m<=50?1:(100-m)/50;
+            window.setBaseOpacity(base); window.setOverlayOpacity(ov);};
+          if(MIX>=0&&!PROJ){
+            var mixCtl=L.control({position:'bottomleft'});
+            mixCtl.onAdd=function(){
+              var d=L.DomUtil.create('div','cwatm-mix');
+              d.innerHTML='<span>'+esc(__LBLDATA__)+'</span>'
+                +'<input type="range" min="0" max="100" step="1" value="'+MIX+'">'
+                +'<span>'+esc(__LBLTERRAIN__)+'</span>';
+              L.DomEvent.disableClickPropagation(d);
+              L.DomEvent.disableScrollPropagation(d);
+              d.querySelector('input').addEventListener('input',function(ev){
+                window.setMix(parseFloat(ev.target.value));});
+              return d;};
+            mixCtl.addTo(MAP);
+          }
           window.zoomBounds=function(a,b,c,d){MAP.fitBounds([[a,b],[c,d]]);};
           MAP.on('click',function(e){
             document.title='B2 '+e.latlng.lng+'|'+e.latlng.lat;});
@@ -873,6 +960,9 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
                    .replace("__INITBOUNDS__", json.dumps(init_bounds))
                    .replace("__OP__", repr(float(self._overlay_opacity)))
                    .replace("__BASEOP__", repr(float(self._base_opacity)))
+                   .replace("__MIX__", repr(float(self._mix)) if self._mix_mode else "-1")
+                   .replace("__LBLDATA__", json.dumps(i18n.tr("Data")))
+                   .replace("__LBLTERRAIN__", json.dumps(i18n.tr("Terrain")))
                    .replace("__DEC__", str(int(dec)))
                    .replace("__GAUGES__", json.dumps(gauges))
                    .replace("__BLUEINIT__", blue_init))

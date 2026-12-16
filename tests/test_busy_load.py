@@ -86,3 +86,20 @@ def test_show_basin_reuses_the_mask_context_with_ups_data():
     assert bv2.data_from_context(no_ups) is None
     wrong = dict(ctx, mask=np.ones((2, 2), np.uint8))
     assert bv2.data_from_context(wrong) is None
+
+
+def test_the_data_terrain_slider_positions():
+    f = bv2.mix_to_opacities
+    assert f(0) == (0.0, 1.0)            # only the data, on white
+    assert f(25) == (0.5, 1.0)           # the map fades in under the data
+    assert f(50) == (1.0, 1.0)           # data over the full map
+    assert f(75) == (1.0, 0.5)           # the data fades out
+    assert f(100) == (1.0, 0.0)          # only the terrain
+    assert f(-5) == f(0) and f(500) == f(100)
+
+
+def test_the_slider_starts_where_the_old_transparency_setting_looked():
+    # Preferences' "Initial map transparency" 100 always meant: map fully visible, data at 50 %
+    assert bv2.mix_from_transparency(100) == 75.0
+    assert bv2.mix_to_opacities(bv2.mix_from_transparency(100)) == (1.0, 0.5)
+    assert bv2.mix_from_transparency(0) == 50.0
