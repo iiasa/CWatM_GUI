@@ -168,9 +168,9 @@ def theme_colors(key):
 
 def default_basemap():
     """The WMS layer the map windows and the small map start with until the user picks one
-    under Preferences ▸ Display ▸ Default openstreet map: the **Dark** map in a dark theme
-    (a bright map would glare in it), OSM otherwise."""
-    return "Dark" if is_dark() else "OSM-WMS"
+    under Preferences ▸ Display ▸ Default openstreet map: **Terrain dark** (the relief on a dark
+    sea) in a dark theme - a bright map would glare in it - and OSM otherwise."""
+    return "SRTM30-Colored-Hillshade:dark" if is_dark() else "OSM-WMS"
 
 
 def qcolor(token):

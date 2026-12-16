@@ -185,10 +185,10 @@ def test_preview_caption_and_tooltip_carry_the_numbers(qapp):
     w.deleteLater()
 
 
-def test_dark_themes_default_to_the_dark_basemap(monkeypatch):
+def test_dark_themes_default_to_the_dark_terrain_basemap(monkeypatch):
     from src.gui.utils import theme
     monkeypatch.setattr(theme, "_current", "mikhail")
-    assert theme.default_basemap() == "Dark"
+    assert theme.default_basemap() == "SRTM30-Colored-Hillshade:dark"
     monkeypatch.setattr(theme, "_current", "normal")
     assert theme.default_basemap() == "OSM-WMS"
 
