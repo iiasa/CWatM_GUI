@@ -632,7 +632,7 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   loaded meanwhile. Found with `hang_watchdog` (the GUI stood 55+ s in `xr.open_dataset` on
   a `W:` file). A new check that opens an input file must follow the same pattern.
   Show Basin loads ups.nc + the mask the same way (`basin_viewer2.run_with_busy_dialog`: a
-  thread behind a modal busy dialog), so a click on the small map never freezes the window.
+  daemon thread behind a modal busy dialog with a **Cancel** button; the GUI thread spins an event loop and **never** blocks in a `wait()` — Esc and the close button do nothing), so a click on the small map never freezes the window.
 - **Warning label** to the right of RUN CWATM shows problems in red:
   - "Gauge is not inside the basin! Change manually or use Tools/Set Gauge."
   - "PathOut does not exists! You can use Tools/Create PathOut Folder."

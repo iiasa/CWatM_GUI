@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
     QSlider, QFileDialog, QMessageBox, QMenuBar, QProgressDialog,
 )
-from PySide6.QtCore import Qt, QThread, QUrl, QTimer
+from PySide6.QtCore import QEventLoop, QObject, Qt, QUrl, QTimer, Signal
 from PySide6.QtGui import QIcon
 
 from src.gui.utils import i18n
@@ -183,40 +183,87 @@ def _inline_remote_assets(html):
     return html
 
 
-class _LoadWorker(QThread):
-    """Runs ``fn`` off the GUI thread; ``value`` / ``error`` are set before ``finished``."""
+class _LoadSignal(QObject):
+    done = Signal()
 
-    def __init__(self, fn):
-        super().__init__()
-        self._fn = fn
-        self.value = None
-        self.error = ""
 
-    def run(self):
-        try:
-            self.value = self._fn()
-        except Exception as exc:
-            log.warning("background load failed", exc_info=True)
-            self.error = f"{type(exc).__name__}: {exc}"
+class _BusyDialog(QProgressDialog):
+    """A busy dialog with a Cancel button that the other ways out (Esc, the close button) do
+    not trigger by accident: only Cancel ends it early, and nothing in the code behind it
+    waits for the thread in the GUI thread (a plain QProgressDialog closed on Esc, and the
+    blocking wait() after it froze the window - the very freeze the dialog is there to
+    prevent)."""
+
+    def __init__(self, text, parent=None):
+        super().__init__(text, "Cancel", 0, 0, parent)
+        self._allow_close = False
+        self.setAutoReset(False)
+        self.setAutoClose(False)
+
+    def finish(self):
+        self._allow_close = True
+        self.close()
+
+    def reject(self):
+        pass                                   # Esc does nothing; Cancel is the button
+
+    def closeEvent(self, event):
+        if self._allow_close:
+            super().closeEvent(event)
+        else:
+            event.ignore()
 
 
 def run_with_busy_dialog(parent, title, text, fn):
-    """Call ``fn()`` in a thread while a modal busy dialog keeps the window painting and
-    answering (a file on a network drive can take a minute), and return its value, or
-    ``None`` after telling the user it failed."""
-    worker = _LoadWorker(fn)
-    busy = QProgressDialog(text, None, 0, 0, parent)
+    """Call ``fn()`` in a daemon thread while a modal busy dialog with a Cancel button is
+    shown and the event loop keeps running (a file on a network drive can take minutes), and
+    return its value; ``None`` after telling the user it failed, or when they cancelled (the
+    thread then finishes unseen, its result dropped). The GUI thread never blocks."""
+    import threading
+    box = {"value": None, "error": ""}
+    signal = _LoadSignal()
+
+    def work():
+        try:
+            box["value"] = fn()
+        except Exception as exc:
+            log.warning("background load failed", exc_info=True)
+            box["error"] = f"{type(exc).__name__}: {exc}"
+        try:
+            signal.done.emit()
+        except RuntimeError:                   # the dialog's owner is gone already
+            log.debug("load finished after the dialog closed", exc_info=True)
+
+    busy = _BusyDialog(text, parent)
     busy.setWindowTitle(title)
     busy.setWindowModality(Qt.WindowModal)
     busy.setMinimumDuration(0)
-    worker.finished.connect(busy.accept)
-    worker.start()
-    busy.exec()
-    worker.wait()
-    if worker.error:
-        QMessageBox.warning(parent, title, worker.error)
+    loop = QEventLoop()
+    cancelled = []
+    signal.done.connect(loop.quit)             # queued across threads: fires inside loop.exec()
+    finishing = []                             # closing the dialog itself also emits canceled()
+
+    def on_cancel():
+        if not finishing:
+            cancelled.append(1)
+            loop.quit()
+    busy.canceled.connect(on_cancel)
+    busy.show()
+    threading.Thread(target=work, name="busy-load", daemon=True).start()
+    loop.exec()
+    finishing.append(1)
+    busy.finish()
+    busy.deleteLater()
+    if cancelled:
+        _KEEP_ALIVE.append(signal)             # the thread may still emit into it
         return None
-    return worker.value
+    if box["error"]:
+        QMessageBox.warning(parent, title, box["error"])
+        return None
+    return box["value"]
+
+
+_KEEP_ALIVE = []        # signal objects of cancelled loads (their thread is still running)
 
 
 def show_basin2(config_content, settings_file, parent=None,
