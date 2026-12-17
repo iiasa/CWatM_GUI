@@ -525,18 +525,18 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
 
         blue = """
             QPushButton { font-family: 'Segoe UI', sans-serif; font-size: 11px;
-                font-weight: 500; color: white; border: none; border-radius: 6px;
+                font-weight: 600; color: white; border: none; border-radius: 6px;
                 padding: 6px 12px; min-width: 70px; min-height: 26px;
                 background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 #87ceeb, stop:1 #5dade2); }
+                    stop:0 #3f86bd, stop:1 #276a9f); }
             QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                stop:0 #add8e6, stop:1 #87ceeb); }
+                stop:0 #5a9fd2, stop:1 #3f86bd); }
             QPushButton:checked { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                stop:0 #b0c4de, stop:1 #778899); }
+                stop:0 #66788d, stop:1 #4a5b6e); }
             QPushButton:disabled { background: #d3d3d3; color: #a9a9a9; }
         """
-        red = blue.replace("#87ceeb", "#f1948a").replace("#5dade2", "#e74c3c") \
-                  .replace("#add8e6", "#f5b7b1")
+        red = blue.replace("#3f86bd", "#d9594b").replace("#276a9f", "#b83a2d") \
+                  .replace("#5a9fd2", "#e6786b")
         if new:
             # flat outlined buttons in the theme's own colours: the mask group in the accent,
             # the gauge group in the warning colour (the pins on the map are red)
