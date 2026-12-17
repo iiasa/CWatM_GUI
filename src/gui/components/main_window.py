@@ -649,7 +649,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         slider_lay.setSpacing(0)
         slider_lay.addWidget(self.mask_preview)
         self.map_slider.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
-        self._map_collapsed = bool(self._settings.value("display/map_collapsed", False, type=bool))
+        self._map_collapsed = False                  # the map is shown at every start
         top_row.addWidget(self.map_handle, 0)
         top_row.addWidget(self.map_slider, 0)         # stretches to the height of the date card
         self._apply_map_dock()
@@ -757,10 +757,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         """Slide the map in (collapsed) or out; remembered in ``display/map_collapsed``."""
         from PySide6.QtCore import QPropertyAnimation, QEasingCurve
         self._map_collapsed = bool(collapsed)
-        try:
-            self._settings.setValue("display/map_collapsed", self._map_collapsed)
-        except Exception:
-            log.debug("map_collapsed not saved", exc_info=True)
         self.map_handle.setText("\u203a" if self._map_collapsed else "\u2039")   # › / ‹
         self.map_handle.setToolTip("Show the map" if self._map_collapsed else "Hide the map")
         slider = self.map_slider
