@@ -758,7 +758,7 @@ class BasinViewer:
                         fd, temp_path = tempfile.mkstemp(
                             suffix=".ini", prefix="temp_gaugecheck_", dir=base_dir)
                         with os.fdopen(fd, "w", encoding="utf-8") as f:
-                            f.write(self.config_content)
+                            f.write(_content_for_local_read(self.config_content))
                         run_file = temp_path
                     mask_result = run_cwatm.mainwarm(run_file, ["-vgm"], [])
                 finally:
@@ -1406,6 +1406,21 @@ def _resolve_settings_placeholders(value, config):
         if not replaced_any:
             break
     return _local_drive_path(value)
+
+
+def _content_for_local_read(content):
+    """Settings text for a LOCAL read of the data (CWatM's mask routine on a temporary
+    copy): ``/mnt/wdrv/...`` values (settings made for Accelerator) become the mounted drive
+    ``W:\\...`` when it is there. The user's own text is never changed."""
+    if not content or "/mnt/wdrv" not in content:
+        return content
+    try:
+        from src.gui.utils import accelerator_mount, accelerator_run
+        if accelerator_mount.is_mounted():
+            return accelerator_run.to_drive_paths(content)[0]
+    except Exception:
+        log.debug("drive path conversion of the settings failed", exc_info=True)
+    return content
 
 
 def _local_drive_path(value):

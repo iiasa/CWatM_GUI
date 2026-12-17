@@ -659,3 +659,13 @@ class TestDrivePath:
         assert ar.drive_path("/mnt/wdrv/x", False) == "/mnt/wdrv/x"
         assert ar.drive_path("C:\\data\\x", True) == "C:\\data\\x"
         assert ar.drive_path("/mnt/wdrvother/x", True) == "/mnt/wdrvother/x"
+
+
+def test_settings_for_a_local_read_use_the_drive_when_mounted(monkeypatch):
+    from src.gui.utils import accelerator_mount
+    from src.gui.widgets import basin_viewer as bv
+    text = "[FILE_PATHS]\nPathRoot = /mnt/wdrv/CWatM-Earth-30min\nA = 1\n"
+    monkeypatch.setattr(accelerator_mount, "is_mounted", lambda drive="W:": True)
+    assert "PathRoot = W:\\CWatM-Earth-30min" in bv._content_for_local_read(text)
+    monkeypatch.setattr(accelerator_mount, "is_mounted", lambda drive="W:": False)
+    assert bv._content_for_local_read(text) == text

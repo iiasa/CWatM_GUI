@@ -1310,8 +1310,12 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
 
             temp_path = os.path.join(os.path.dirname(self.settings_file),
                                      f"temp_mask2_{os.getpid()}.ini")
+            import io
+            from src.gui.widgets.basin_viewer import _content_for_local_read
+            text = io.StringIO()
+            config.write(text)
             with open(temp_path, 'w') as f:
-                config.write(f)
+                f.write(_content_for_local_read(text.getvalue()))
             try:
                 result = run_cwatm.mainwarm(temp_path, ["-vgm"], [])
             finally:
