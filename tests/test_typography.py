@@ -1,7 +1,10 @@
 from src.gui.utils import theme, typography
 
 
-def test_disabled_themes_keep_fallbacks():
+def test_disabled_themes_keep_fallbacks(monkeypatch):
+    # the switch: a theme that is not listed keeps every fallback (all themes are listed now,
+    # so the mechanism is tested with an emptied list)
+    monkeypatch.setattr(theme, "NEW_DESIGN_THEMES", ())
     theme.set_theme("normal")
     assert typography.px("body", 99) == 99
     assert typography.family_css("X") == "X"
