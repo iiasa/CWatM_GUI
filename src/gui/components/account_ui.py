@@ -448,7 +448,7 @@ class AccountMixin:
         kept on this computer and claimed at the next login."""
         if not (entry.get("success") and entry.get("modflow")):
             return
-        if entry.get("kind") not in ("run", "hidden", "batch"):
+        if entry.get("kind") not in account_runs.COUNTED_KINDS:
             return
         if not account_config.is_configured():
             return                              # no account server: every animal open

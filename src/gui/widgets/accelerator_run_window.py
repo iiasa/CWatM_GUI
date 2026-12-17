@@ -250,6 +250,10 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self._refresh_drive()
         row = QHBoxLayout()
         row.setSpacing(14)
+        from src.gui.utils.progress_clock import ProgressClock
+        self.own_clock = ProgressClock()              # the same % circle as in the main window
+        self.own_clock.setFixedSize(110, 110)
+        row.addWidget(self.own_clock)
         self.run_btn = QPushButton("Run on Accelerator")
         self.run_btn.setObjectName("loginPrimary")
         self.run_btn.clicked.connect(self._toggle)
@@ -426,6 +430,14 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self._project_used = project
         self._output_dir = ""
         self._started = time.time()
+        # the settings as the user wrote them (not the job-path version): the run's identity
+        # for the CWatM account's points
+        self._points_content = self._editor_text() if content is not None else None
+        self._points_title = self._title() if content is not None else ""
+        self._points_path = path
+        self.own_clock.setValue(0)
+        self.own_clock.set_time_lines()
+        self._show_progress(0)
         shown = (self._title() if content is not None
                  else accelerator_run.project_relative_path(project, path).rsplit("/", 1)[-1])
         name = "CWatM run " + shown
@@ -503,20 +515,22 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def _show_progress(self, pct, final=None):
         """Percentage + elapsed/remaining in the circle; ``final`` = 'run time' /
         'failed after' freezes the time line like a local run does."""
-        clock = self._clock()
-        if clock is None or self._started is None:
+        if self._started is None:
             return
+        clocks = [c for c in (getattr(self, "own_clock", None), self._clock()) if c is not None]
         elapsed = time.time() - self._started
         if final:
-            clock.set_time_lines(f"{final} {self._fmt(elapsed)}")
+            for clock in clocks:
+                clock.set_time_lines(f"{final} {self._fmt(elapsed)}")
             return
         if pct is None:
             return
-        clock.setValue(pct)
         lines = [f"elapsed {self._fmt(elapsed)}"]
         if 0 < pct < 100:
             lines.append(f"remaining ~{self._fmt(elapsed * (100 - pct) / pct)}")
-        clock.set_time_lines(*lines)
+        for clock in clocks:
+            clock.setValue(pct)
+            clock.set_time_lines(*lines)
 
     def _on_update(self, parsed, text):
         self._show_log(text)
@@ -527,7 +541,24 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         s = int(time.time() - (self._started or time.time()))
         return f"{s // 60}:{s % 60:02d}"
 
+    def _log_run(self, parsed):
+        """Record the finished job in the Journal of Runs (kind ``accelerator``): that is
+        also what counts it for the CWatM account's points, like a local run. Without the
+        settings text (a file inside the project) there is no fingerprint, so no point."""
+        try:
+            from src.gui.utils import run_ledger
+            dis = parsed.get("last_discharge")
+            run_ledger.add_entry(run_ledger.make_entry(
+                getattr(self, "_points_path", ""), getattr(self, "_points_title", ""),
+                f"{self._project_used}/{self._output_dir}" if self._output_dir else "",
+                self._started, bool(parsed.get("success")),
+                float(dis) if dis is not None else None,
+                kind="accelerator", content=getattr(self, "_points_content", None)))
+        except Exception:
+            log.debug("accelerator run ledger logging failed", exc_info=True)
+
     def _on_done(self, parsed, text):
+        self._log_run(parsed)
         self._show_log(text)
         self._show_output(parsed)
         if parsed.get("success"):

@@ -36,7 +36,7 @@ _MAX_PENDING = 100
 MAX_PENDING = _MAX_PENDING          # public: the Journal re-send stops at this many
 _MAX_AGE_DAYS = 30
 
-COUNTED_KINDS = ("run", "hidden", "batch")
+COUNTED_KINDS = ("run", "hidden", "batch", "accelerator")
 
 
 def qualifies(entry):

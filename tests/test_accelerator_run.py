@@ -491,6 +491,55 @@ class TestMount:
         assert not w.mount_btn.isEnabled() and "accli" in w.drive_label.text()
 
 
+class TestPointsAndCircle:
+    """A finished Accelerator job is a Journal entry (so it counts for the account) and the
+    window has its own % circle."""
+
+    @pytest.fixture
+    def win(self):
+        import os
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QWidget
+        from src.gui.widgets import accelerator_run_window as w
+        app = QApplication.instance() or QApplication([])
+        parent = QWidget()
+        win = w.AcceleratorRunWindow(parent)
+        yield app, win
+        _dispose(app, win, parent)
+
+    def test_a_successful_job_is_recorded_as_a_counted_run(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import account_runs, run_ledger
+        seen = []
+        monkeypatch.setattr(run_ledger, "add_entry", lambda e: seen.append(e))
+        w._started = 1000.0
+        w._project_used = "cwatm-gui-dev"
+        w._output_dir = "/mnt/wdrv/output/run-1"
+        w._points_content = ("[TIME-RELATED_CONSTANTS]\nStepStart = 01/01/2014\n"
+                             "SpinUp = 01/01/2014\nStepEnd = 31/12/2015\n")
+        w._log_run({"success": True, "last_discharge": 12.5})
+        assert seen and seen[0]["kind"] == "accelerator" and seen[0]["success"]
+        assert account_runs.qualifies(seen[0])
+
+    def test_a_job_without_the_settings_text_is_recorded_but_not_counted(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import account_runs, run_ledger
+        seen = []
+        monkeypatch.setattr(run_ledger, "add_entry", lambda e: seen.append(e))
+        w._started = 1000.0
+        w._project_used = "p"
+        w._points_content = None
+        w._log_run({"success": True})
+        assert seen and not account_runs.qualifies(seen[0])
+
+    def test_the_window_circle_follows_the_progress(self, win):
+        app, w = win
+        import time
+        w._started = time.time() - 60
+        w._show_progress(40)
+        assert w.own_clock.progress_value == 40
+
+
 class TestLocalRunOnTheMountedDrive:
     INI = "[FILE_PATHS]\nPathRoot = /mnt/wdrv/CWatM-Earth-30min\nPathOut = /mnt/wdrv/output/x\nA = 1\n# /mnt/wdrv/c\n"
 
