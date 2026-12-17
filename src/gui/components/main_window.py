@@ -783,34 +783,19 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         anim.start()
 
     def _resize_left_for_map(self):
-        """With the map slid in, the left side only needs the width of the fields: the
-        splitter gives the rest to the settings editor; sliding the map out restores the
-        width the left side had before."""
+        """After the map slid in or out the left side takes the width its content needs now
+        (``_fit_left_panel`` bounds the container), and the splitter gives the rest to the
+        settings editor."""
         splitter = getattr(self, "content_splitter", None)
-        layout = getattr(self, "_left_layout", None)
         container = getattr(self, "_left_container", None)
-        if (splitter is None or layout is None or container is None or not theme.new_design()
-                or not self.isVisible()):
+        if splitter is None or container is None or not theme.new_design():
             return
+        self._fit_left_panel()
         sizes = splitter.sizes()
-        if len(sizes) != 2 or sum(sizes) <= 0:
-            return
-        self._fit_left_panel()                    # refresh the minimum widths first
         total = sum(sizes)
-        screen_w = QApplication.primaryScreen().availableGeometry().width()
-        need = min(layout.totalMinimumSize().width() + 24, int(screen_w * 0.6))
-        if self._map_collapsed:
-            if getattr(self, "_left_width_open", None) is None and sizes[0] > need:
-                self._left_width_open = sizes[0]
-            container.setMinimumWidth(max(320, need))
-            left = max(320, need)
-            if left < sizes[0]:
-                splitter.setSizes([left, total - left])
-        else:
-            wanted = getattr(self, "_left_width_open", None)
-            self._left_width_open = None
-            if wanted and wanted > sizes[0]:
-                splitter.setSizes([wanted, total - wanted])
+        if len(sizes) == 2 and total > 0:
+            left = container.maximumWidth() if container.maximumWidth() < total else sizes[0]
+            splitter.setSizes([min(left, total), total - min(left, total)])
 
     def _arrange_basin_fields(self):
         """Where the PathOut / MaskMap / Gauges (and Excel) rows sit: the new design puts them
@@ -873,6 +858,12 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if container is not None:
             # never force more than 60 % of the screen; beyond that the panel scrolls
             container.setMinimumWidth(max(320, min(need + 24, int(screen_w * 0.6))))
+            # new design: the left side decides its own width - exactly what its content
+            # needs (with or without the map) - and the editor gets everything else
+            if theme.new_design():
+                container.setMaximumWidth(max(320, min(need + 24, int(screen_w * 0.6))))
+            else:
+                container.setMaximumWidth(16777215)
         splitter = getattr(self, "content_splitter", None)
         if splitter is not None and container is not None and container.width() < need + 24:
             sizes = splitter.sizes()
