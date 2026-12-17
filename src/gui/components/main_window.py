@@ -742,6 +742,14 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         spark = getattr(self, "discharge_sparkline", None)
         if spark is not None:
             spark.setMinimumWidth(100 if v2 else getattr(self, "_spark_min_width", 220))
+        # new design: the left side decides its own width, so the splitter grip (the three
+        # dots) would do nothing - it is hidden and not draggable
+        splitter = getattr(self, "content_splitter", None)
+        if splitter is not None:
+            splitter.setStyleSheet("QSplitter::handle { background: transparent; }" if v2 else "")
+            splitter.setHandleWidth(10 if v2 else 6)
+            for i in range(1, splitter.count()):
+                splitter.handle(i).setEnabled(not v2)
         self.mask_preview.setVisible(v2)
         self.map_handle.setVisible(v2)
         self.map_slider.setVisible(v2)
