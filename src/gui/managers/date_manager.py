@@ -669,10 +669,6 @@ class DateManager:
             if outer is not None:
                 # the card frame is drawn by the outer frame, which also holds the small map
                 outer.setStyleSheet(
-                    f"QFrame#dateCardOuter {{ background-color: {theme.c('surface_bg')}; "
-                    f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
-                    f"margin: 0px; padding: 0px; }}"
-                    if v2 else
                     "QFrame#dateCardOuter { background: transparent; border: none; "
                     "margin: 0px; padding: 0px; }")
             if v2:
@@ -696,7 +692,7 @@ class DateManager:
                     + "QFrame#dateCard { background: transparent; border: none; "
                       "margin: 0px; padding: 0px; }"
                     + f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text')}; }}")
-            card.layout().setContentsMargins(*((12, 10, 12, 8) if v2 else (0, 0, 0, 0)))
+            card.layout().setContentsMargins(*((0, 0, 10, 0) if v2 else (0, 0, 0, 0)))
             # new design: the three chips stacked, so the left panel stays narrow (half
             # screen); previous design: one row
             self._head.setDirection(QBoxLayout.TopToBottom if v2 else QBoxLayout.LeftToRight)

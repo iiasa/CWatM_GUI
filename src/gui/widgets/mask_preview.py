@@ -137,11 +137,11 @@ class MaskPreview(QWidget):
     def paintEvent(self, _event):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        # no frame of its own: the card of the date chips holds it (a thin divider on the left)
-        full = QRectF(self.rect())
+        # the one rounded frame of the date / field block: around the map and its Area / Days
+        frame = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         p.setPen(QPen(QColor(theme.c('border')), 1))
-        p.drawLine(QPointF(0.5, 10), QPointF(0.5, full.height() - 10))
-        frame = full.adjusted(0, 8, -10, -8)
+        p.setBrush(QColor(theme.c('surface_bg')))
+        p.drawRoundedRect(frame, 14, 14)
         if self._img is None:
             p.setPen(QColor(theme.c('text_gray')))
             caption = self._caption()
