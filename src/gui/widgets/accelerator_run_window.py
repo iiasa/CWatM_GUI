@@ -15,7 +15,7 @@ import time
 from PySide6.QtCore import QThread, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QFrame, QFileDialog, QInputDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
-    QVBoxLayout, QApplication,
+    QVBoxLayout, QApplication, QToolButton,
 )
 
 from src.gui.utils import accelerator_auth, accelerator_mount, accelerator_run, i18n, theme
@@ -206,8 +206,19 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             note.setObjectName(name)
             note.setWordWrap(True)
             lay.addWidget(note)
-        # card 1: where the settings come from
+        # card 1: where the settings come from - folded away: for now the one project and the
+        # settings open in the GUI are all that is needed; it opens by itself when it is not
+        self.source_toggle = QToolButton()
+        self.source_toggle.setText("Project and settings source")
+        self.source_toggle.setCheckable(True)
+        self.source_toggle.setAutoRaise(True)
+        self.source_toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.source_toggle.setArrowType(Qt.RightArrow)
+        self.source_toggle.setCursor(Qt.PointingHandCursor)
+        self.source_toggle.toggled.connect(self._show_source)
+        lay.addWidget(self.source_toggle, 0, Qt.AlignLeft)
         card = QFrame()
+        self.source_card = card
         card.setObjectName("loginCard")
         grid = QGridLayout(card)
         grid.setContentsMargins(16, 14, 16, 14)
@@ -235,6 +246,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         grid.setColumnStretch(1, 1)
         lay.addWidget(card)
         self._sync_source()
+        self.source_toggle.setChecked(not self.use_editor.isChecked())   # open when it is needed
+        self._show_source(self.source_toggle.isChecked())
         # card 2: the project as a drive
         drive_card = QFrame()
         drive_card.setObjectName("loginCard")
@@ -388,6 +401,10 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         except AttributeError:
             return ""
 
+    def _show_source(self, shown):
+        self.source_card.setVisible(bool(shown))
+        self.source_toggle.setArrowType(Qt.DownArrow if shown else Qt.RightArrow)
+
     def _sync_source(self):
         self.settings_edit.setEnabled(not self.use_editor.isChecked() and self._worker is None)
 
@@ -407,11 +424,13 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             content = self._editor_text()
             if not content.strip():
                 self._set_status("No settings are open in the GUI.", error=True)
+                self.source_toggle.setChecked(True)
                 return
             content, converted = accelerator_run.to_job_paths(content)
         if not project or (content is None
                            and not accelerator_run.project_relative_path(project, path)):
             self._set_status("Enter the project and the settings file's path in it.", error=True)
+            self.source_toggle.setChecked(True)
             return
         if not accelerator_auth.is_logged_in():
             self._set_status("Log in first - the account button at the top right.", error=True)
