@@ -306,6 +306,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         content_splitter.setChildrenCollapsible(False)  # don't let a pane vanish
         content_splitter.setHandleWidth(6)
         self.content_splitter = content_splitter
+        self._left_user_sized = False
+        content_splitter.splitterMoved.connect(self._on_splitter_dragged)
 
         # Left panel with controls
         self.create_left_panel(content_splitter)
@@ -742,14 +744,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         spark = getattr(self, "discharge_sparkline", None)
         if spark is not None:
             spark.setMinimumWidth(100 if v2 else getattr(self, "_spark_min_width", 220))
-        # new design: the left side decides its own width, so the splitter grip (the three
-        # dots) would do nothing - it is hidden and not draggable
-        splitter = getattr(self, "content_splitter", None)
-        if splitter is not None:
-            splitter.setStyleSheet("QSplitter::handle { background: transparent; }" if v2 else "")
-            splitter.setHandleWidth(10 if v2 else 6)
-            for i in range(1, splitter.count()):
-                splitter.handle(i).setEnabled(not v2)
         self.mask_preview.setVisible(v2)
         self.map_handle.setVisible(v2)
         self.map_slider.setVisible(v2)
@@ -803,12 +797,32 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         container = getattr(self, "_left_container", None)
         if splitter is None or container is None or not theme.new_design():
             return
+        self._left_user_sized = False            # sliding the map is a "fit to content" again
         self._fit_left_panel()
-        sizes = splitter.sizes()
-        total = sum(sizes)
-        if len(sizes) == 2 and total > 0:
-            left = container.maximumWidth() if container.maximumWidth() < total else sizes[0]
-            splitter.setSizes([min(left, total), total - min(left, total)])
+
+    def _on_splitter_dragged(self, *_):
+        """The user moved the grip: from now on the left width is theirs (new design) - until
+        the map is slid in or out, which fits it to the content again."""
+        self._left_user_sized = True
+
+    def _apply_toolbar_symbols(self):
+        """New design: the editor's button row shows symbols (words are cut short in other
+        languages); every other theme keeps the words. Re-run on a theme switch."""
+        from PySide6.QtCore import QSize
+        from PySide6.QtGui import QIcon
+        from src.gui.widgets.toolbar_icons import toolbar_icon
+        v2 = theme.new_design()
+        for button, kind, text, tip in getattr(self, "_toolbar_symbols", []):
+            if v2:
+                button.setText("")
+                button.setIcon(toolbar_icon(kind, theme.c('btn_text'), 18))
+                button.setIconSize(QSize(18, 18))
+                button.setToolTip(tip)
+                button.setMinimumWidth(34)
+            else:
+                button.setIcon(QIcon())
+                button.setText(text)
+                button.setMinimumWidth(0)
 
     def _arrange_basin_fields(self):
         """Where the PathOut / MaskMap / Gauges (and Excel) rows sit: the new design puts them
@@ -876,19 +890,20 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if container is not None:
             # never force more than 60 % of the screen; beyond that the panel scrolls
             container.setMinimumWidth(max(320, min(need + 24, int(screen_w * 0.6))))
-            # new design: the left side decides its own width - exactly what its content
-            # needs (with or without the map) - and the editor gets everything else
-            if theme.new_design():
-                container.setMaximumWidth(max(320, min(need + 24, int(screen_w * 0.6))))
-            else:
-                container.setMaximumWidth(16777215)
+            container.setMaximumWidth(16777215)
         splitter = getattr(self, "content_splitter", None)
-        if splitter is not None and container is not None and container.width() < need + 24:
+        auto = theme.new_design() and not getattr(self, "_left_user_sized", False)
+        if splitter is not None and container is not None and (
+                auto or container.width() < need + 24):
             sizes = splitter.sizes()
             if len(sizes) == 2 and sum(sizes) > 0:
                 total = sum(sizes)
+                # new design: the left side decides its own width - what its content needs,
+                # with or without the map - until the user drags the grip; the editor gets
+                # everything else
                 left = min(need + 24, int(total * 0.6))
-                splitter.setSizes([left, total - left])
+                if auto and abs(sizes[0] - left) > 1 or sizes[0] < left:
+                    splitter.setSizes([left, total - left])
         
     def create_file_controls(self, parent_layout):
         """Create file loading controls"""
@@ -2332,6 +2347,18 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._nav_buttons = [save_button, save_as_button, compress_all_button,
                              expand_all_button, top_button, down_button,
                              font_plus_button, font_minus_button]
+        # new design: symbols instead of words (the words stay as tooltips)
+        self._toolbar_symbols = [
+            (save_button, "save", "Save", "Save"),
+            (save_as_button, "save_as", "Save As", "Save As"),
+            (compress_all_button, "fold", "Fold All", "Fold All"),
+            (expand_all_button, "unfold", "Unfold All", "Unfold All"),
+            (top_button, "top", "Top", "Top"),
+            (down_button, "down", "Down", "Down"),
+            (font_plus_button, "font_plus", "Font+", font_plus_button.toolTip()),
+            (font_minus_button, "font_minus", "Font-", font_minus_button.toolTip()),
+        ]
+        self._apply_toolbar_symbols()
         
         
         save_controls.addStretch()
@@ -3166,6 +3193,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             for b in getattr(self, "_nav_buttons", []):
                 b.setStyleSheet(self._modern_button_style)
             self._apply_level_button_style()
+            self._apply_toolbar_symbols()
             self._set_save_dirty(getattr(self, "_is_dirty", False))
             if getattr(self, "_run_btn_state", "idle") == "idle":
                 self.run_cwatm_button.setStyleSheet(self._run_button_idle_style())
