@@ -616,19 +616,28 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         date_row = QHBoxLayout()
         date_row.setContentsMargins(0, 0, 0, 0)
         date_row.setSpacing(8)
-        # One card holds the period (the date chips) and the small map with Area / Length;
-        # the card's frame is drawn by DateManager.retheme (new design only).
+        # One card holds the period (the date chips), the small map and - in the new design -
+        # the MaskMap and Gauges rows that belong to the map; its frame is drawn by
+        # DateManager.retheme (new design only), the rows are placed by _arrange_basin_fields.
         self.date_card_outer = QFrame()
         self.date_card_outer.setObjectName("dateCardOuter")
-        outer_lay = QHBoxLayout(self.date_card_outer)
-        outer_lay.setContentsMargins(0, 0, 0, 0)
-        outer_lay.setSpacing(0)
-        self.date_manager.create_date_widgets(outer_lay)
+        self._basin_card_lay = QVBoxLayout(self.date_card_outer)
+        self._basin_card_lay.setContentsMargins(0, 0, 0, 0)
+        self._basin_card_lay.setSpacing(0)
+        top_row = QHBoxLayout()
+        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(0)
+        self.date_manager.create_date_widgets(top_row)
         from src.gui.widgets.mask_preview import MaskPreview
         self.mask_preview = MaskPreview()
         self.mask_preview.setVisible(theme.new_design())   # an empty frame until a mask exists
         self.mask_preview.clicked.connect(self.show_basin)
-        outer_lay.addWidget(self.mask_preview, 0)     # stretches to the height of the date card
+        top_row.addWidget(self.mask_preview, 0)       # stretches to the height of the date card
+        self._basin_card_lay.addLayout(top_row)
+        self.basin_divider = QFrame()
+        self.basin_divider.setObjectName("basinDivider")
+        self.basin_divider.setFixedHeight(1)
+        self._basin_card_lay.addWidget(self.basin_divider)
         self.date_manager.card_outer = self.date_card_outer
         self.date_manager.days_listener = self.mask_preview.set_days
         self.date_manager._update_days()
@@ -659,17 +668,26 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         fields_col.setContentsMargins(0, 0, 0, 0)
         fields_col.setSpacing(0)
 
-        # PathOut controls
-        self.create_pathout_controls(fields_col)
-        
-        # MaskMap controls
-        self.create_maskmap_controls(fields_col)
-
-        # Gauges controls (under MaskMap)
-        self.create_gauges_controls(fields_col)
+        # Each row lives in its own holder widget, so it can sit either in this column or
+        # (new design) in the map card: see _arrange_basin_fields
+        self._fields_col = fields_col
+        self._row_layouts = {}
+        holders = {}
+        for key, creator in (("pathout", self.create_pathout_controls),
+                             ("maskmap", self.create_maskmap_controls),
+                             ("gauges", self.create_gauges_controls)):
+            holder = QWidget()
+            holder_lay = QVBoxLayout(holder)
+            holder_lay.setContentsMargins(0, 0, 0, 0)
+            holder_lay.setSpacing(0)
+            creator(holder_lay)
+            holders[key] = holder
+            self._row_layouts[key] = holder_lay.itemAt(0).layout()
+        self._field_holders = holders
 
         # Excel settings file (path + Open) - only shown when the file has the key
         self.create_excel_controls(fields_col)
+        self._arrange_basin_fields()
 
         fields_row.addLayout(fields_col, 1)
         left_layout.addLayout(fields_row)
@@ -697,6 +715,42 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._left_fitter = _LeftPanelFitter(self)
         left_panel.installEventFilter(self._left_fitter)
         QTimer.singleShot(0, self._fit_left_panel)
+
+    def _arrange_basin_fields(self):
+        """Where the PathOut / MaskMap / Gauges rows sit: the new design puts MaskMap and
+        Gauges (they belong to the map) inside the card under the dates and the small map,
+        PathOut stays in the column below; every other theme keeps the one column
+        PathOut, MaskMap, Gauges."""
+        holders = getattr(self, "_field_holders", None)
+        if not holders:
+            return
+        v2 = theme.new_design()
+        card, col = self._basin_card_lay, self._fields_col
+        for holder in holders.values():
+            card.removeWidget(holder)
+            col.removeWidget(holder)
+        excel = getattr(self, "excel_row", None)
+        if excel is not None:
+            col.removeWidget(excel)
+        if v2:
+            col.insertWidget(0, holders["pathout"])
+            for key in ("maskmap", "gauges"):
+                card.addWidget(holders[key])
+            card.setContentsMargins(0, 0, 0, 8)
+        else:
+            for i, key in enumerate(("pathout", "maskmap", "gauges")):
+                col.insertWidget(i, holders[key])
+            card.setContentsMargins(0, 0, 0, 0)
+        if excel is not None:
+            col.insertWidget(col.indexOf(holders["gauges"]) + 1 if not v2 else 1, excel)
+        self.basin_divider.setVisible(v2)
+        fields = {"pathout": self.pathout_field, "maskmap": self.maskmap_field,
+                  "gauges": self.gauges_field}
+        for key, lay in self._row_layouts.items():
+            in_card = v2 and key != "pathout"
+            lay.setStretchFactor(fields[key], 1 if in_card else 0)   # the field fills the card row
+            lay.setContentsMargins(12 if in_card else 0, (8 if key == "maskmap" else 4) if in_card else 0,
+                                   12 if in_card else 0, 0)
 
     def _fit_left_panel(self):
         """Give the left panel the width its content needs, so no label is cut off.
@@ -2974,6 +3028,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.date_manager.retheme()
             self.date_manager.set_timeline_visible(self.date_timeline_shown())
             self._arrange_run_row()
+            self._arrange_basin_fields()
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
             self.excel_field.setStyleSheet(self._field_style())

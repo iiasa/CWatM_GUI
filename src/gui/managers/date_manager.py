@@ -671,7 +671,9 @@ class DateManager:
                 outer.setStyleSheet(
                     f"QFrame#dateCardOuter {{ background-color: {theme.c('surface_bg')}; "
                     f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
-                    f"margin: 0px; padding: 0px; }}" if v2 else
+                    f"margin: 0px; padding: 0px; }}"
+                    f"QFrame#basinDivider {{ background-color: {theme.c('border')}; border: none; }}"
+                    if v2 else
                     "QFrame#dateCardOuter { background: transparent; border: none; "
                     "margin: 0px; padding: 0px; }")
             if v2:
