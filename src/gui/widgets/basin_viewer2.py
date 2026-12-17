@@ -273,8 +273,21 @@ def run_with_busy_dialog(parent, title, text, fn):
             loop.quit()
     busy.canceled.connect(on_cancel)
     busy.show()
+    # a slow drive: show that it is working, with the seconds it has taken
+    import time
+    began = time.time()
+    base_text = i18n.tr(text)
+
+    def tick():
+        seconds = int(time.time() - began)
+        if seconds >= 3:
+            busy.setLabelText(f"{base_text}\n{i18n.tr(f'Elapsed: {seconds} s')}")
+    ticker = QTimer(busy)
+    ticker.timeout.connect(tick)
+    ticker.start(1000)
     threading.Thread(target=work, name="busy-load", daemon=True).start()
     loop.exec()
+    ticker.stop()
     finishing.append(1)
     busy.finish()
     busy.deleteLater()
