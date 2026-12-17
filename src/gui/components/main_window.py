@@ -782,8 +782,20 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             anim.setEndValue(width)
             anim.finished.connect(lambda: slider.setMaximumWidth(full))
         anim.finished.connect(self._resize_left_for_map)
+        # the left side - and with it the editor's edge - follows the sliding map frame by
+        # frame (no floating grip, no overflow while the map moves)
+        self._left_user_sized = False
+        anim.valueChanged.connect(self._follow_map_slide)
         self._map_anim = anim
         anim.start()
+
+    def _follow_map_slide(self, *_):
+        layout = getattr(self, "_left_layout", None)
+        if layout is None or not theme.new_design():
+            return
+        layout.invalidate()
+        layout.activate()
+        self._fit_left_panel()
 
     def _resize_left_for_map(self):
         """After the map slid in or out the left side takes the width its content needs now
