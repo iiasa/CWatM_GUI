@@ -616,12 +616,22 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         date_row = QHBoxLayout()
         date_row.setContentsMargins(0, 0, 0, 0)
         date_row.setSpacing(8)
-        self.date_manager.create_date_widgets(date_row)
+        # One card holds the period (the date chips) and the small map with Area / Length;
+        # the card's frame is drawn by DateManager.retheme (new design only).
+        self.date_card_outer = QFrame()
+        self.date_card_outer.setObjectName("dateCardOuter")
+        outer_lay = QHBoxLayout(self.date_card_outer)
+        outer_lay.setContentsMargins(0, 0, 0, 0)
+        outer_lay.setSpacing(0)
+        self.date_manager.create_date_widgets(outer_lay)
         from src.gui.widgets.mask_preview import MaskPreview
         self.mask_preview = MaskPreview()
         self.mask_preview.setVisible(theme.new_design())   # an empty frame until a mask exists
         self.mask_preview.clicked.connect(self.show_basin)
-        date_row.addWidget(self.mask_preview, 0)      # stretches to the height of the date card
+        outer_lay.addWidget(self.mask_preview, 0)     # stretches to the height of the date card
+        self.date_manager.card_outer = self.date_card_outer
+        self.date_manager.retheme()
+        date_row.addWidget(self.date_card_outer, 0, Qt.AlignLeft)
         date_row.addStretch(1)
         left_layout.addLayout(date_row)
         

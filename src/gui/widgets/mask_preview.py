@@ -4,7 +4,7 @@ PathOut / MaskMap / Gauges fields of the main window.
 Custom-painted from theme tokens (no WebEngine, nothing heavy imported here); the data
 comes from ``basin_viewer.mask_preview_image`` / ``mask_preview_points``. A click asks
 the main window to open Show Basin."""
-from PySide6.QtCore import QRectF, QSize, Qt, QThread, Signal
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSizePolicy, QWidget
 
@@ -130,10 +130,11 @@ class MaskPreview(QWidget):
     def paintEvent(self, _event):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        frame = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        # no frame of its own: the card of the date chips holds it (a thin divider on the left)
+        full = QRectF(self.rect())
         p.setPen(QPen(QColor(theme.c('border')), 1))
-        p.setBrush(QColor(theme.c('surface_bg')))
-        p.drawRoundedRect(frame, 10, 10)
+        p.drawLine(QPointF(0.5, 10), QPointF(0.5, full.height() - 10))
+        frame = full.adjusted(0, 8, -10, -8)
         if self._img is None:
             p.setPen(QColor(theme.c('text_gray')))
             p.drawText(frame, Qt.AlignCenter | Qt.TextWordWrap, i18n.tr("No map"))

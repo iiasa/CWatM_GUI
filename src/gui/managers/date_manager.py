@@ -662,12 +662,20 @@ class DateManager:
             # (two ids in a selector, so these beat the reset).
             reset = ("QFrame#dateCard QWidget { margin: 0px; padding: 0px; border: none; "
                      "border-radius: 0px; background: transparent; }")
+            outer = getattr(self, "card_outer", None)
+            if outer is not None:
+                # the card frame is drawn by the outer frame, which also holds the small map
+                outer.setStyleSheet(
+                    f"QFrame#dateCardOuter {{ background-color: {theme.c('surface_bg')}; "
+                    f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
+                    f"margin: 0px; padding: 0px; }}" if v2 else
+                    "QFrame#dateCardOuter { background: transparent; border: none; "
+                    "margin: 0px; padding: 0px; }")
             if v2:
                 card.setStyleSheet(
                     reset
-                    + f"QFrame#dateCard {{ background-color: {theme.c('surface_bg')}; "
-                      f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
-                      f"margin: 0px; padding: 0px; }}"
+                    + "QFrame#dateCard { background: transparent; border: none; "
+                      "margin: 0px; padding: 0px; }"
                       f"QFrame#dateCard QFrame#dateChip {{ background-color: {theme.c('field_bg')}; "
                       f"border: 1px solid {theme.c('field_border')}; border-radius: 12px; }}"
                       f"QFrame#dateCard QFrame#dateChip:hover {{ border: 1px solid {theme.c('accent')}; }}"
