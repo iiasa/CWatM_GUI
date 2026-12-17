@@ -399,8 +399,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if label is None:
             return
         from src.gui.utils.assets import asset_path
-        name = "cwatm_dark.png" if theme.is_dark() else "cwatm.ico"
-        pixmap = QPixmap(asset_path(name))
+        if theme.is_dark():
+            # the same flat drop as the window icon (brighter blue), not the old 3-D picture
+            pixmap = QIcon(asset_path("cwatm_small_dark.ico")).pixmap(256, 256)
+        else:
+            pixmap = QPixmap(asset_path("cwatm.ico"))
         if not pixmap.isNull():
             label.setPixmap(pixmap.scaled(50, 50, Qt.KeepAspectRatio, Qt.SmoothTransformation))
 
