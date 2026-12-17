@@ -9,4 +9,4 @@ GUI package for CWatM application
 # that pattern and aborts the build if it cannot find it. /creategui appends a build
 # letter and counts it up on every build ("X.YZ" -> "X.YZ.a" -> "X.YZ.b" ...,
 # .claude/skills/creategui/bump_build.ps1); change only the X.YZ part by hand.
-__version__ = "1.15"
+__version__ = "1.15.b"

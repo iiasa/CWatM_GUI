@@ -128,7 +128,7 @@ rich==15.0.0
 markdown-it-py==4.2.0
 mdurl==0.1.2
 Pygments==2.20.0
-filelock==4.2.11
+filelock==4.6.1
 
 # ---- CWatM AI login: Playwright opens Google's sign-in page in the INSTALLED Chrome /
 # Edge / Firefox (no browser download needed).

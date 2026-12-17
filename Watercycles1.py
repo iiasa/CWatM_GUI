@@ -108,6 +108,10 @@ Vars.extend([
     [['actTransTotal_paddy'],     'Paddy',          ['M'],'flux',    'Transpiration', 'All'],
     [['actTransTotal_nonpaddy'],  'non-Paddy',      ['M'],'flux',    'Transpiration', 'All']
     ])
+# irrigation losses that evaporate: part of CWatM's totalET (landcoverType.py), so the
+# Evapotranspiration children add up to their parent; only written with water demand
+if 'addtoevapotrans_areasum_m3' in df.columns:
+    Vars.append([['addtoevapotrans'], 'Irrigation loss evaporation', ['M'], 'flux', 'Evapotranspiration', 'All'])
 
 #-------------------------------------------------------------------
 print ("Set up")
@@ -211,6 +215,7 @@ label_color = {
     'Evapotranspiration': '#669C53', 'Transpiration': '#669C53',
     'Bare soil evapo': '#699C4F', 'Interception evapo': '#265312',
     'Open water evapo': '#60C4DE', 'Snow evapo': '#8fd1d1', 'Channel evaporation': '#60C4DE',
+    'Irrigation loss evaporation': '#9C8A53',
     'Forest': '#265312', 'Others': '#81c066', 'Paddy': '#B66934', 'non-Paddy': '#B66934',
 }
 storage_color = '#00CC96'

@@ -90,3 +90,13 @@ def spec(kind="f"):
 
     Handy for building Plotly hovertemplates (``%{{z:{spec()}}}``) or format strings."""
     return f".{_DECIMALS}{kind}"
+
+
+def sci3(value):
+    """Scientific notation with 3 significant digits and a short exponent:
+    134000 -> ``1.34E+5``, 0.0123 -> ``1.23E-2`` (the Vol./year hovers)."""
+    try:
+        mant, exp = f"{float(value):.2E}".split("E")
+        return f"{mant}E{exp[0]}{int(exp[1:])}"
+    except (TypeError, ValueError):
+        return str(value)

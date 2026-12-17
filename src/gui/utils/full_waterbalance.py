@@ -9,7 +9,7 @@ of the settings file named in row 1, and builds
 * the **summary table** of cell no 07: every circle's In / Out / dS / balance error
   in mm/year (``error / In`` above ``tol`` is flagged) plus the 2nd list (circles that
   are not a balance, circles not drawn), and
-* **every sunburst below it** (cells no 09-22): Total, Interception and soil, Soil
+* **every sunburst below it** (cells no 09-22): Total, Interception / Infiltration / Soil and Interception, Soil
   layers, Soil per land cover, Groundwater and runoff concentration, MODFLOW layers,
   Evapotranspiration, Potential vs actual ET, Storage change, Snow and glacier, Lakes /
   channels / routing, Lakes and reservoirs, Water demand and use, Demand / supply / use.
@@ -26,6 +26,8 @@ import os
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+
+from src.gui.utils.display_format import sci3
 
 
 # options with an effect on the water balance: (option, effect, columns which have to be
@@ -117,7 +119,7 @@ VARS = [
 COL = {"In": "#6fa8dc", "Out": "#d2691e", "S+": "#00CC96", "S-": "#7fd8b5", "Balance": "#ffffff"}
 TERMCOL = {"Rain": "#60C4DE", "Snow": "#8fd1d1", "Snowfall": "#8fd1d1", "Snow melt": "#8fd1d1", "Inflow": "#1f5fa8",
            "Glacier": "#ADD8E6", "Discharge": "#a0522d", "Evapotranspiration": "#669C53", "Transpiration": "#669C53",
-           "Percolation": "#b08d57", "Baseflow": "#8b6f47", "Capillary rise": "#c9a26b",
+           "Percolation": "#b08d57", "Preferential flow": "#7a5c2e", "Baseflow": "#8b6f47", "Capillary rise": "#c9a26b",
            "Capillary rise from groundwater": "#c9a26b", "Capillary rise from groundwater (MODFLOW)": "#c9a26b",
            "Runoff": "#4a90c2", "Pumping": "#9b59b6", "Irrigation": "#9b59b6"}
 # storage increased = water goes into it (output side); decreased = comes out of it (input side)
@@ -131,10 +133,6 @@ REASON = {"potential": "no balance: potential vs actual, the difference is the d
 
 SUMMARY_COLUMNS = ["circle", "In mm/yr", "Out mm/yr", "dS mm/yr", "error mm/yr", "error / In", "terms"]
 OTHERS_COLUMNS = ["circle", "kind", "why not in the 1st list", "info"]
-
-
-def _pct(v, total):
-    return 100. * v / total if total else 0.
 
 
 def read_waterbalance_csv(csv_file):
@@ -274,6 +272,17 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
         df["pond"] = landSto - z("SnowCover") - z("sum_interceptStor") - z("sum_soil")
     df["percolation"] = (z("sum_gwRecharge") + z("capAq") - z("riverbedExchangeM") - z("lakebedExchangeM")
                          - z("leakageIntoGw") + (0. if modflow else z("sum_capRiseFromGW")))
+    # The percolation into groundwater = (perc3toGW + prefFlow) * (1 - percolationImp)
+    # (soil.py). Split it by CWatM's own shares prefFlow_GW / perc3toGW_GW
+    # (landcoverType.py) - day by day, so the two parts always add up to the total.
+    if "prefFlow_GW" in df.columns and "perc3toGW_GW" in df.columns:
+        tot = z("prefFlow_GW") + z("perc3toGW_GW")
+        share = (z("prefFlow_GW") / tot.where(tot != 0)).fillna(0.).clip(0., 1.)
+        df["percPref"] = df["percolation"] * share
+        df["percMatrix"] = df["percolation"] - df["percPref"]
+        gw_perc = [("Percolation", "percMatrix"), ("Preferential flow", "percPref")]
+    else:
+        gw_perc = [("Percolation", "percolation")]
     if on["includeWaterDemand"]:
         df["gwAbs"] = z("Pumping_daily") if modflow else z("nonFossilGroundwaterAbs")
         df["channelAbs"] = z("act_SurfaceWaterAbstract") - z("act_bigLakeResAbst") - z("act_bigLakeResAbst_wwt")
@@ -328,7 +337,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                ("Runoff concentration", "gridcell_storage"), ("Channels", "channelStorage"),
                ("Lakes/reservoirs", "lakeResStorage"),
                ("Small lakes", "smalllakeStorage"), ("Lake inflow in transit", "lakeInflowTransit")]),
-        "Soil (+interception, pond)": dict(
+        "Soil and Interception": dict(
             In=[("Rain", "Rain"), ("Snow melt", "SnowMelt"), ("Ice melt", "IceMelt"),
                 ("Irrigation", "act_totalIrrConsumption"),
                 ("Capillary rise from groundwater" + (" (MODFLOW)" if modflow else ""), "capGW"),
@@ -339,7 +348,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                  ("Runoff", "landRunoff"), ("Percolation", "percolation")],
             S=[("Interception", "sum_interceptStor"), ("Soil moisture", "sum_soil"), ("Seepage pond", "pond")]),
         gwname: dict(
-            In=[("Percolation", "percolation"), ("River leakage", "riverbedExchangeM"),
+            In=gw_perc + [("River leakage", "riverbedExchangeM"),
                 ("Lake leakage", "lakebedExchangeM"),
                 ("Canal leakage", "leakageIntoGw"), ("Lateral groundwater flow", "gw_lateral"),
                 ("Recharge moved by the grid", "gw_rechargeMoved")],
@@ -389,20 +398,46 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
              "Routing (channels + lakes)": "includeRouting", "Water demand": "includeWaterDemand"}
     parts = {k: v for k, v in PARTS.items() if on.get(NEEDS.get(k), True)}
 
+    # Layer 1 -> 2 as ONE net term. CWatM (soil.py) moves water above ws1 to layer 2
+    # as excess1to2 without checking room there; an over-full layer 2 then gives a
+    # negative capLayer2 and so a negative perc1to2 that pushes it back up, every day.
+    # Shown gross, the two cancelling flows inflated both layers' sunbursts to
+    # thousands of mm/year; their sum is the real exchange.
+    if "sum_perc1to2" in df.columns or "sum_excess1to2" in df.columns:
+        df["net1to2"] = z("sum_perc1to2") + z("sum_excess1to2")
+    # Infiltration circle (WaterBalance csv): paddy top water = sum_soil - the 3 layers
+    # (landcoverType.py: sum_soil = w1 + w2 + w3 + sum_topwater); preferential flow of all
+    # land covers = sum_prefFlow, else the sum of the soil land covers' prefFlow
+    if all(c in df.columns for c in ("sum_infiltration", "sum_soil", "sum_w1", "sum_w2", "sum_w3")):
+        df["topwater"] = df["sum_soil"] - df["sum_w1"] - df["sum_w2"] - df["sum_w3"]
+        df["prefFlowAll"] = z("sum_prefFlow") if "sum_prefFlow" in df.columns else sum(
+            z(c + "_prefFlow") for c in ("forest", "grassland", "irrPaddy", "irrNonPaddy"))
+
     NEWPARTS = {
         "Interception": dict(
             In=[("Rain", "Rain")],
             Out=[("Interception evaporation", "sum_interceptEvap"), ("Throughfall", "sum_throughfall")],
             S=[("Interception", "sum_interceptStor")]),
+        # Infiltration: the water reaching the ground (throughfall, snow and ice melt, irrigation;
+        # interception.py / soil.py availWaterInfiltration) split into infiltration, preferential
+        # flow, direct runoff and open water evaporation (paddy water, sealed areas); paddy top water
+        # is the storage. MODFLOW seepage: the pond evaporation is in sum_openWaterEvap and the pond
+        # overflow in sum_directRunoff, but not the pond inflow -> small error there.
+        "Infiltration": dict(
+            In=[("Throughfall", "sum_throughfall"), ("Snow melt", "SnowMelt"), ("Ice melt", "IceMelt"),
+                ("Irrigation", "act_totalIrrConsumption"),
+                ("Capillary rise overflow (MODFLOW)", "sum_capOverflowRunoff")],
+            Out=[("Infiltration", "sum_infiltration"), ("Preferential flow", "prefFlowAll"),
+                 ("Direct runoff", "sum_directRunoff"), ("Open water evaporation", "sum_openWaterEvap")],
+            S=[("Paddy top water", "topwater")]),
         "Soil layer 1": dict(
             In=[("Infiltration", "sum_infiltration"), ("Capillary rise from layer 2", "sum_capRise2to1")],
             Out=[("Transpiration", "sum_ta1"), ("Bare soil evaporation", "sum_actBareSoilEvap"),
-                 ("Percolation to layer 2", "sum_perc1to2"),
-                 ("Infiltration excess to layer 2", "sum_excess1to2"),
+                 ("Net flow to layer 2", "net1to2"),
                  ("Capillary rise overflow to runoff", "sum_capOverflowRunoff")],
             S=[("Layer 1", "sum_w1")]),
         "Soil layer 2": dict(
-            In=[("Percolation from layer 1", "sum_perc1to2"), ("Infiltration excess from layer 1", "sum_excess1to2"),
+            In=[("Net flow from layer 1", "net1to2"),
                 ("Capillary rise from layer 3", "sum_capRise3to2"), ("Seepage pond overflow", "pond2soil2")],
             Out=[("Capillary rise to layer 1", "sum_capRise2to1"), ("Transpiration", "sum_ta2"),
                  ("Percolation to layer 3", "sum_perc2to3")],
@@ -526,7 +561,8 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
         reuse = [] if "lakeResAbstOutlet" in df.columns else [("Wastewater reuse", "act_bigLakeResAbst_wwt")]
         add = {"Total": dict(Out=[("Wastewater evaporation", "wwtEvap"), ("Wastewater exported", "wwtSewerExported")],
                              S=[("Wastewater in treatment", "wwtInTreatment")]),
-               "Soil (+interception, pond)": dict(Out=[("Urban runoff to the sewer", "wwtUrbanLeakage")]),
+               "Soil and Interception": dict(Out=[("Urban runoff to the sewer", "wwtUrbanLeakage")]),
+               "Infiltration": dict(Out=[("Urban runoff to the sewer", "wwtUrbanLeakage")]),
                "Water demand": dict(Out=[("Collected to the sewer", "wwtSewerCollectedBySoruce")]),
                "Non-irrigation use": dict(Out=[("Collected to the sewer", "wwtSewerCollectedBySoruce")]),
                "Lakes/reservoirs": dict(In=[("Treated wastewater", "wwtSentToRes")], Out=list(reuse)),
@@ -568,6 +604,9 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                    ("Irrigation losses", "addtoevapotrans")],
           "Water bodies": [("Lakes/reservoirs", "EvapWaterBodyM"), ("Small lakes", "smallevapWaterBody"),
                            ("Channels", "EvapoChannel")]}
+    # lakes and reservoirs separately when the csv has both (lake_evap + res_evap = EvapWaterBodyM)
+    if "lake_evap" in df.columns and "res_evap" in df.columns:
+        ET["Water bodies"][0:1] = [("Lakes", "lake_evap"), ("Reservoirs", "res_evap")]
     ETPOT = "sum_totalPotET" in df.columns
     if ETPOT:
         et_land = [(l, c) for l, c in ET["Land"] if not l.startswith("Transpiration ")]
@@ -593,7 +632,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
     rows = [["Water cycle (overall, GUI)", "balance", total_input * to_mm, total_output * to_mm,
              dstorage * to_mm, balance * to_mm,
              ", ".join(comp.loc[comp.parent.isin(["Inputs", "Outputs", "Storage"]), "label"])]]
-    for name in ["Total", "Interception", "Soil (+interception, pond)", "Soil layer 1", "Soil layer 2",
+    for name in ["Total", "Interception", "Infiltration", "Soil and Interception", "Soil layer 1", "Soil layer 2",
                  "Soil layer 3"] + SOILLC + [gwname] + GWLAYERS + ["Runoff concentration"]:
         if name in parts:
             rows.append(part_row(name, parts[name]))
@@ -667,7 +706,46 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
             fig.update_layout(**layout_overrides)
         return fig
 
-    def sunburst(name, terms, centre_note=""):
+    # Hover text in the layout of Analyse > Watercycle: Vol./year (km3), mm/year and
+    # Percent (precision growing for small shares), plus a second box with the
+    # parent wedge and the share of it. Values here are mm over the period ->
+    # volume = mm / 1000 * area; per year = / nyears (a period shorter than a year
+    # is scaled up by 1 / its fraction).
+    def pct_text(fra):
+        a = abs(fra)
+        prec = 1 if a >= 0.1 else 2 if a >= 0.01 else 3 if a >= 0.001 else 4
+        return "{:.{prec}%}".format(fra, prec=prec)
+
+    def wc_hover(v, ref=None):
+        vol = v / 1000. * area / nyears / 1e9 if nyears else 0.
+        mm = v / nyears if nyears else 0.
+        s = "Vol./year: {} km<sup>3</sup><br>mm/year: {:.0f} mm".format(sci3(vol), mm)
+        if ref is not None:
+            s += "<br>Percent: " + pct_text(v / ref if ref else 0.)
+        return s
+
+    def make_sunburst(ids, labels, parents, values, colors, hover):
+        """go.Sunburst with Watercycle's hover: main box + <parent, % of parent>."""
+        by_id = {i: (l, v) for i, l, v in zip(ids, labels, values)}
+        extra = []
+        for p, v in zip(parents, values):
+            if p in by_id:
+                pl, pv = by_id[p]
+                pl = pl if pl.startswith("<b>") else f"<b>{pl}</b>"   # the centre is bold already
+                extra.append(f"{pl}<br>Percent: {v / pv if pv else 0.:.1%}")
+            else:
+                extra.append("")
+        return go.Sunburst(ids=ids, labels=labels, parents=parents, values=values, branchvalues="total",
+                           marker=dict(colors=colors, line=dict(color="#888", width=0.5)),
+                           customdata=[[h, e] for h, e in zip(hover, extra)],
+                           hovertemplate="<b>%{label}</b><br>%{customdata[0]}<extra>%{customdata[1]}</extra>",
+                           insidetextorientation="radial")
+
+    def centre_info(text):
+        return (f"Basin: {title}<br>Area: {area / 1e6:.0f} km<sup>2</sup><br>"
+                f"from {days[0]:%d/%m/%Y} to {days[-1]:%d/%m/%Y}<br>{text}")
+
+    def sunburst(name, terms):
         total_in = sum(v for side, _, v in terms if side in ("In", "S-"))
         total_out = sum(v for side, _, v in terms if side in ("Out", "S+"))
         err = total_in - total_out
@@ -679,28 +757,26 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
             sv = sum(v for s, _, v in terms if s == side)
             if sv <= 0:
                 continue
+            ref = total_in if side in ("In", "S-") else total_out
             sid = f"{name}/{side}"
             ids.append(sid); labels.append(RING1[side]); parents.append(centre); values.append(sv)
             colors.append(COL[side])
-            hover.append(f"{sv:.2f} mm<br>{sv / nyears:.1f} mm/yr<br>{_pct(sv, total_in):.2f} % of inputs")
+            hover.append(wc_hover(sv, ref))
             rest = sv - sum(v for _, v in kids)
             if rest > 0 and kids:
                 kids.append(("other (small)", rest))
             for l, v in kids:
                 ids.append(f"{sid}/{l}"); labels.append(l); parents.append(sid); values.append(v)
                 colors.append(TERMCOL.get(l.replace(" (neg.)", ""), COL[side]))
-                hover.append(f"{v:.3f} mm<br>{v / nyears:.1f} mm/yr<br>{_pct(v, total_in):.2f} % of inputs")
+                hover.append(wc_hover(v, ref))
         if abs(err) > 0:
             ids.append(f"{name}/err"); labels.append("Balance error"); parents.append(centre); values.append(abs(err))
             colors.append(COL["Balance"])
-            hover.append(f"{err:+.4f} mm ({err / total_in if total_in else 0.:+.1e} of inputs)")
+            hover.append(wc_hover(err, total_in))
         values[0] = sum(v for v, p in zip(values, parents) if p == centre)
-        hover[0] = (f"inputs {total_in:.2f} mm ({total_in / nyears:.0f} mm/yr)<br>"
-                    f"balance error {err:+.4f} mm{centre_note}")
-        fig = go.Figure(go.Sunburst(ids=ids, labels=labels, parents=parents, values=values, branchvalues="total",
-                                    marker=dict(colors=colors, line=dict(color="#888", width=0.5)), customdata=hover,
-                                    hovertemplate="<b>%{label}</b><br>%{customdata}<extra></extra>",
-                                    insidetextorientation="radial"))
+        hover[0] = centre_info(f"<b>Inputs</b><br>{wc_hover(total_in)}<br>"
+                               f"Balance error: {err / nyears if nyears else 0.:+.4f} mm/year")
+        fig = go.Figure(make_sunburst(ids, labels, parents, values, colors, hover))
         return finish(fig, f"{name}<br><sup>{subtitle}</sup>")
 
     def composition(name, groups, colors_grp, unit_total=None):
@@ -708,7 +784,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
         centre = f"<b>{name}</b>"
         ids, labels, parents, values = [centre], [centre], [""], [total]
         colors = [centre_color]
-        hover = [f"{total:.2f} mm, {total / nyears:.1f} mm/yr" + (f"<br>{unit_total}" if unit_total else "")]
+        hover = [centre_info(wc_hover(total) + (f"<br>{unit_total}" if unit_total else ""))]
         for grp, lst in groups.items():
             lst = [(l, v) for l, v in lst if v > 0]
             gv = sum(v for _, v in lst)
@@ -716,16 +792,13 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                 continue
             ids.append(f"{name}/{grp}"); labels.append(grp); parents.append(centre); values.append(gv)
             colors.append(colors_grp.get(grp, "#b0c4de"))
-            hover.append(f"{gv:.3f} mm, {gv / nyears:.1f} mm/yr, {_pct(gv, total):.1f} %")
+            hover.append(wc_hover(gv, total))
             for l, v in lst:
                 ids.append(f"{name}/{grp}/{l}"); labels.append(l); parents.append(f"{name}/{grp}"); values.append(v)
                 colors.append(colors_grp.get(l, colors_grp.get(grp, "#b0c4de")))
-                hover.append(f"{v:.3f} mm, {v / nyears:.2f} mm/yr, {_pct(v, total):.1f} %")
+                hover.append(wc_hover(v, total))
         values[0] = sum(v for v, p in zip(values, parents) if p == centre)
-        fig = go.Figure(go.Sunburst(ids=ids, labels=labels, parents=parents, values=values, branchvalues="total",
-                                    marker=dict(colors=colors, line=dict(color="#888", width=0.5)), customdata=hover,
-                                    hovertemplate="<b>%{label}</b><br>%{customdata}<extra></extra>",
-                                    insidetextorientation="radial"))
+        fig = go.Figure(make_sunburst(ids, labels, parents, values, colors, hover))
         return finish(fig, f"{name}<br><sup>{subtitle}</sup>")
 
     def side_by_side(flist, key):
@@ -742,10 +815,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
         return finish(fig, f"{key}<br><sup>{subtitle}</sup>", height=440)
 
     def simple_sunburst(key, ids, labels, parents, values, colors, hover, text):
-        fig = go.Figure(go.Sunburst(ids=ids, labels=labels, parents=parents, values=values, branchvalues="total",
-                                    marker=dict(colors=colors, line=dict(color="#888", width=0.5)), customdata=hover,
-                                    hovertemplate="<b>%{label}</b><br>%{customdata}<extra></extra>",
-                                    insidetextorientation="radial"))
+        fig = go.Figure(make_sunburst(ids, labels, parents, values, colors, hover))
         return finish(fig, text)
 
     figures = []        # (key, figure or None, notes), in the order of the notebook
@@ -759,7 +829,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
     # cell no 09: Total
     add("Total", sb("Total"))
     # cell no 10: Interception and soil
-    names = [n for n in ["Interception", "Soil (+interception, pond)"] if n in parts]
+    names = [n for n in ["Interception", "Infiltration", "Soil and Interception"] if n in parts]
     if names:
         add("Interception and soil", side_by_side([sb(n) for n in names], "Interception and soil"))
     # cell no 11: soil layers
@@ -791,18 +861,18 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
     etsum = flux("ET_all")
     centre = "<b>Evapotranspiration</b>"
     ids, labels, parents, values = [centre], [centre], [""], [etsum]
-    colors, hover = [centre_color], [f"{etsum:.1f} mm, {etsum / nyears:.0f} mm/yr"]
+    colors, hover = [centre_color], [centre_info(wc_hover(etsum))]
     for grp, lst in ET.items():
         vals = [(l, flux(c)) for l, c in lst if c in df.columns and flux(c) > 0]
         gv = sum(v for _, v in vals)
         if gv <= 0:
             continue
         ids.append(grp); labels.append(grp); parents.append(centre); values.append(gv); colors.append(ETCOL[grp])
-        hover.append(f"{gv:.2f} mm, {gv / nyears:.0f} mm/yr, {_pct(gv, etsum):.1f} %")
+        hover.append(wc_hover(gv, etsum))
         for l, v in vals:
             ids.append(f"{grp}/{l}"); labels.append(l); parents.append(grp); values.append(v)
             colors.append(ETCOL[grp])
-            hover.append(f"{v:.2f} mm, {v / nyears:.1f} mm/yr, {_pct(v, etsum):.1f} %")
+            hover.append(wc_hover(v, etsum))
     values[0] = sum(v for v, p in zip(values, parents) if p == centre)
     add("Evapotranspiration",
         simple_sunburst("Evapotranspiration", ids, labels, parents, values, colors, hover,
@@ -818,7 +888,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                                     "actual transp."]).round(2)
         add("Potential vs actual evapotranspiration", side_by_side(
             [composition("ET: potential vs actual", etpot, POTCOL,
-                         unit_total=f"potential ET; reference ET (crops) {flux('ETRef'):.1f} mm"),
+                         unit_total=f"potential ET; reference ET (crops) {flux('ETRef') / nyears:.0f} mm/year"),
              composition("Transpiration: potential vs actual", trpot, POTCOL, unit_total="potential transpiration")],
             "Potential vs actual evapotranspiration"), [pot.to_string()])
     else:
@@ -830,18 +900,19 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
     dec = sum(v for s, _, v in terms if s == "S-")
     centre = "<b>Storage change</b>"
     ids, labels, parents, values = [centre], [centre], [""], [inc + dec]
-    colors, hover = [centre_color], [f"net {inc - dec:+.2f} mm ({(inc - dec) / nyears:+.0f} mm/yr)"]
+    colors, hover = [centre_color], [centre_info(f"<b>Net change</b><br>{wc_hover(inc - dec)}")]
     for side, name_, col in (("S+", "Increase", "#00CC96"), ("S-", "Decrease", "#e8a33d")):
         sv = inc if side == "S+" else dec
         if sv <= 0:
             continue
+        sign = 1. if side == "S+" else -1.
         ids.append(name_); labels.append(name_); parents.append(centre); values.append(sv); colors.append(col)
-        hover.append(f"{sv:.2f} mm")
+        hover.append(wc_hover(sign * sv, inc + dec))
         for s, l, v in terms:
             if s == side and v > 0:
                 ids.append(f"{name_}/{l}"); labels.append(l); parents.append(name_); values.append(v)
                 colors.append(col)
-                hover.append(f"{'+' if side == 'S+' else '-'}{v:.3f} mm")
+                hover.append(wc_hover(sign * v, inc + dec))
     values[0] = sum(v for v, p in zip(values, parents) if p == centre)
     add("Storage change",
         simple_sunburst("Storage change", ids, labels, parents, values, colors, hover,
@@ -892,10 +963,10 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
             srcs = list(dict.fromkeys(src for src, _ in use))
             flist.append(composition("Use by source -> sector",
                                      {src: [(sec, use.get((src, sec), 0.)) for sec in SECTORS] for src in srcs},
-                                     SRCCOL, unit_total=f"withdrawal {withdrawal:.2f} mm"))
+                                     SRCCOL, unit_total=f"withdrawal {withdrawal / nyears:.0f} mm/year"))
             flist.append(composition("Use by sector -> source",
                                      {sec: [(src, use.get((src, sec), 0.)) for src in srcs] for sec in SECTORS},
-                                     SRCCOL, unit_total=f"withdrawal {withdrawal:.2f} mm"))
+                                     SRCCOL, unit_total=f"withdrawal {withdrawal / nyears:.0f} mm/year"))
             fn.append(f"withdrawal {withdrawal:.3f} mm, sum source x sector {sum(use.values()):.3f} mm, "
                       f"difference {withdrawal - sum(use.values()):+.4f} mm")
             fn.append(pd.DataFrame({sec: {src: use.get((src, sec), 0.) for src in srcs}

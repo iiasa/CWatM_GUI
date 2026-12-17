@@ -1694,7 +1694,7 @@ result file as Watercycle and shows the overall water balance as a Plotly
   exported HTML.
 - **Save CSV** button (bottom-left, both Watercycle and Flow Diagram): writes the
   numbers behind the current plot (station + month window) - a few meta lines (Basin,
-  lon, lat, Period) then the table (Watercycle: Group, Component, Volume_km3,
+  lon, lat, Period) then the table (Watercycle: Group, Component, Volume_km3_per_year,
   mm_per_year, Percent, Discharge_m3s; Flow Diagram: Flow, From, To, mm_per_year).
   Suggested name `watercycle.csv` / `flowdiagram.csv` in PathOut, changeable.
 - **Save HTML** button (same as Watercycle): saves the self-contained Plotly plot,
