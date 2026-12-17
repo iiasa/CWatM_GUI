@@ -9,8 +9,8 @@ bookmark on that line.
 """
 
 from PySide6.QtWidgets import QWidget
-from PySide6.QtCore import Qt, QPoint
-from PySide6.QtGui import QPainter, QColor, QFont
+from PySide6.QtCore import Qt, QPoint, QSettings
+from PySide6.QtGui import QPainter, QColor, QFont, QFontMetrics
 
 from src.gui.utils.gui_log import get_logger
 from src.gui.utils import theme
@@ -25,14 +25,50 @@ class LineNumberGutter(QWidget):
     def __init__(self, editor, parent=None):
         super().__init__(parent)
         self._editor = editor
-        self.setFixedWidth(62)
+        self._show_numbers = self.numbers_default()
         self.setCursor(Qt.PointingHandCursor)
+        self._apply_width()
         # Repaint whenever the editor scrolls, edits, folds or bookmarks change
         editor.verticalScrollBar().valueChanged.connect(lambda *_: self.update())
-        editor.textChanged.connect(self.update)
+        editor.textChanged.connect(self._on_text_changed)
         editor.cursorPositionChanged.connect(self.update)
         editor.foldingChanged.connect(self.update)
         editor.bookmarksChanged.connect(self.update)
+
+    # the marker column (bookmark dot + fold arrow) on the left
+    MARKER_W = 26
+
+    @staticmethod
+    def numbers_default():
+        """The persisted "line numbers" choice (``editor/line_numbers``, default shown)."""
+        try:
+            return QSettings("IIASA", "CWatM_GUI").value("editor/line_numbers", True, type=bool)
+        except Exception:
+            log.debug("line_numbers setting not read", exc_info=True)
+            return True
+
+    def numbers_visible(self):
+        return self._show_numbers
+
+    def set_numbers_visible(self, visible):
+        """Show or hide the line numbers (the dot / fold-arrow column stays)."""
+        self._show_numbers = bool(visible)
+        self._apply_width()
+        self.update()
+
+    def _apply_width(self):
+        """As wide as the marker column plus the digits of the last line number - not more."""
+        width = self.MARKER_W
+        if self._show_numbers:
+            digits = max(3, len(str(max(1, self._editor.blockCount()))))
+            fm = QFontMetrics(self._gutter_font())
+            width += fm.horizontalAdvance("0") * digits + 8
+        if self.width() != width:
+            self.setFixedWidth(width)
+
+    def _on_text_changed(self):
+        self._apply_width()
+        self.update()
 
     def _top_offset(self):
         """Vertical offset of the editor's viewport (frame + stylesheet padding),
@@ -73,8 +109,7 @@ class LineNumberGutter(QWidget):
         ``_editor_style``: ``font-size: <n>px``), so its ``pointSizeF()`` is -1 and
         scaling *that* would have pinned the gutter to a fixed 7 pt for every editor
         size. Shrink whichever size the font actually carries, and cap the pixel
-        size: the gutter is a fixed 62 px wide, so a 4-5 digit number in a very
-        large font would otherwise run into the fold marker.
+        size: a very large font would otherwise make the gutter wide.
         """
         font = QFont(self._editor.font())
         px = font.pixelSize()
@@ -85,6 +120,7 @@ class LineNumberGutter(QWidget):
         return font
 
     def paintEvent(self, event):
+        self._apply_width()                       # the editor font may have changed
         painter = QPainter(self)
         try:
             painter.fillRect(self.rect(), theme.qcolor("gutter_bg"))
@@ -105,20 +141,45 @@ class LineNumberGutter(QWidget):
                     painter.drawText(14, int(y), 12, int(h),
                                      Qt.AlignLeft | Qt.AlignTop,
                                      "▸" if folded else "▾")
-                painter.setPen(theme.qcolor("gutter_num"))
-                painter.drawText(0, int(y), self.width() - 6, int(h),
-                                 Qt.AlignRight | Qt.AlignTop,
-                                 str(block.blockNumber() + 1))
+                if self._show_numbers:
+                    painter.setPen(theme.qcolor("gutter_num"))
+                    painter.drawText(0, int(y), self.width() - 6, int(h),
+                                     Qt.AlignRight | Qt.AlignTop,
+                                     str(block.blockNumber() + 1))
+            if theme.new_design():
+                # the on / off switch of the numbers sits right above the first line
+                painter.setPen(theme.qcolor("gutter_num" if self._show_numbers else "fold_marker"))
+                painter.drawText(0, 0, self.width() - 6, max(12, self._top_offset()),
+                                 Qt.AlignRight | Qt.AlignVCenter, "#")
         except Exception:
             log.debug("gutter paint failed", exc_info=True)
         finally:
             painter.end()
+
+    def _broadcast_numbers(self):
+        """Every tab's gutter follows the switch (one setting for all)."""
+        try:
+            win = self.window()
+            for tab in getattr(win, "_tabs", []):
+                if tab.gutter is not self:
+                    tab.gutter.set_numbers_visible(self._show_numbers)
+        except Exception:
+            log.debug("line_numbers not broadcast", exc_info=True)
 
     def mousePressEvent(self, event):
         """Clicking a section header's gutter row toggles its fold; clicking any
         other row (on the line number) toggles a bookmark on that line."""
         try:
             y = event.position().toPoint().y()
+            if theme.new_design() and y < self._top_offset():
+                self.set_numbers_visible(not self._show_numbers)
+                try:
+                    QSettings("IIASA", "CWatM_GUI").setValue("editor/line_numbers",
+                                                              self._show_numbers)
+                except Exception:
+                    log.debug("line_numbers not saved", exc_info=True)
+                self._broadcast_numbers()
+                return
             for block, top, h in self._visible_blocks():
                 if top <= y <= top + h:
                     if is_section_header(block.text()):
