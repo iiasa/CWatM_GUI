@@ -18,7 +18,7 @@ class MaskPreview(QWidget):
         super().__init__(parent)
         # as tall as the card beside it (the row stretches it): the map gets the room the
         # dates and fields need anyway, so a tall basin is big enough
-        self.setMinimumSize(190, 120)
+        self.setMinimumSize(270, 120)          # = what the left side reserves for the map
         self.setMaximumWidth(360)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
         self._approximate = False

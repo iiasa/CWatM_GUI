@@ -625,7 +625,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._basin_card_lay.setContentsMargins(0, 0, 0, 0)
         self._basin_card_lay.setSpacing(0)
         top_row = QHBoxLayout()
-        top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setContentsMargins(0, 0, 6, 0)      # a small margin right of the map frame
         top_row.setSpacing(0)
         self.date_manager.create_date_widgets(top_row)
         from src.gui.widgets.mask_preview import MaskPreview
