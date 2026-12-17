@@ -5,12 +5,13 @@ module starts **as a separate process** - an argument list, never a shell. ``acc
 its own login (``accli login``), apart from the GUI's account login; the GUI asks for the
 code once and passes it to ``accli login`` on its standard input.
 
-Works from a source run (where ``accli`` is installed next to the GUI). The frozen exe has no
-Python to run it with: ``available()`` is False there and the window says so.
+Works from a source run (``accli`` installed next to the GUI) and with an ``accli`` program on
+the PATH (also from the frozen exe, which has no Python to run the module with).
 """
 
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 
@@ -18,23 +19,37 @@ DRIVE = "W:"                       # accli's own default drive letter on Windows
 _TIMEOUT_S = 240
 
 
+def _base_command():
+    """How ``accli`` is started: ``python -m accli`` when the module is installed next to the
+    GUI (source run), else an ``accli`` program found on the PATH (e.g. installed on its own,
+    which is also how a drive mounted in a terminal is stopped). ``None`` when there is neither."""
+    if not getattr(sys, "frozen", False) and importlib.util.find_spec("accli") is not None:
+        return [sys.executable, "-m", "accli"]
+    program = shutil.which("accli")
+    return [program] if program else None
+
+
 def available():
-    """Can ``python -m accli`` be started? (not in the frozen exe)"""
-    if getattr(sys, "frozen", False):
-        return False
-    return importlib.util.find_spec("accli") is not None
+    """Can ``accli`` be started at all? (module next to the GUI, or a program on the PATH)"""
+    return _base_command() is not None
+
+
+def _command(*args):
+    # without any accli the commands are never run (available() is False); the module form
+    # keeps their shape stable
+    return (_base_command() or [sys.executable, "-m", "accli"]) + list(args)
 
 
 def mount_command(project, drive=DRIVE):
-    return [sys.executable, "-m", "accli", "mount", "start", project, drive]
+    return _command("mount", "start", project, drive)
 
 
 def unmount_command(drive=DRIVE):
-    return [sys.executable, "-m", "accli", "mount", "stop", drive]
+    return _command("mount", "stop", drive)
 
 
 def login_command():
-    return [sys.executable, "-m", "accli", "login"]
+    return _command("login")
 
 
 def is_mounted(drive=DRIVE):

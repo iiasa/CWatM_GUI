@@ -311,8 +311,11 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
     def _refresh_drive(self, note=""):
         mounted = accelerator_mount.is_mounted()
         if not accelerator_mount.available():
-            self.drive_label.setText("The tool 'accli' is not available in this installation "
-                                     "(install it with: pip install accli).")
+            self.drive_label.setText(
+                "W: is mounted, but the tool 'accli' is not available here. Unmount it where "
+                "it was mounted: accli mount stop W:" if mounted else
+                "The tool 'accli' is not available in this installation "
+                "(install it with: pip install accli).")
             self.mount_btn.setEnabled(False)
             return
         self.mount_btn.setText("Unmount" if mounted else "Mount")

@@ -443,6 +443,15 @@ class TestMount:
             raise OSError("no such file")
         assert am.run(["x"], runner=gone) == (False, "no such file")
 
+    def test_accli_on_the_path_is_used_when_the_module_is_not_installed(self, monkeypatch):
+        from src.gui.utils import accelerator_mount as am
+        monkeypatch.setattr(am.importlib.util, "find_spec", lambda name: None)
+        monkeypatch.setattr(am.shutil, "which", lambda name: "/opt/bin/accli")
+        assert am.available()
+        assert am.unmount_command() == ["/opt/bin/accli", "mount", "stop", "W:"]
+        monkeypatch.setattr(am.shutil, "which", lambda name: None)
+        assert not am.available()
+
     def test_a_missing_login_is_recognised(self):
         from src.gui.utils import accelerator_mount as am
         assert am.needs_login("ERROR: No token found. Please run 'accli login' first.")
