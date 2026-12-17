@@ -634,10 +634,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.mask_preview.clicked.connect(self.show_basin)
         top_row.addWidget(self.mask_preview, 0)       # stretches to the height of the date card
         self._basin_card_lay.addLayout(top_row)
-        self.basin_divider = QFrame()
-        self.basin_divider.setObjectName("basinDivider")
-        self.basin_divider.setFixedHeight(1)
-        self._basin_card_lay.addWidget(self.basin_divider)
         self.date_manager.card_outer = self.date_card_outer
         self.date_manager.days_listener = self.mask_preview.set_days
         self.date_manager._update_days()
@@ -687,6 +683,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
 
         # Excel settings file (path + Open) - only shown when the file has the key
         self.create_excel_controls(fields_col)
+        self._path_labels_base = list(self._path_labels)
+        for edit in (self.pathout_field, self.maskmap_field, self.gauges_field, self.excel_field):
+            edit.setObjectName("basinField")      # styled inside the date card (DateManager.retheme)
         self._arrange_basin_fields()
 
         fields_row.addLayout(fields_col, 1)
@@ -717,40 +716,34 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         QTimer.singleShot(0, self._fit_left_panel)
 
     def _arrange_basin_fields(self):
-        """Where the PathOut / MaskMap / Gauges rows sit: the new design puts MaskMap and
-        Gauges (they belong to the map) inside the card under the dates and the small map,
-        PathOut stays in the column below; every other theme keeps the one column
-        PathOut, MaskMap, Gauges."""
+        """Where the PathOut / MaskMap / Gauges (and Excel) rows sit: the new design puts them
+        in the date card under the chips, so the small map beside the card is as tall as all of
+        it; every other theme keeps the one column PathOut, MaskMap, Gauges, Excel."""
         holders = getattr(self, "_field_holders", None)
         if not holders:
             return
         v2 = theme.new_design()
-        card, col = self._basin_card_lay, self._fields_col
-        for holder in holders.values():
-            card.removeWidget(holder)
-            col.removeWidget(holder)
+        # new design: the four rows sit in the date card (under the chips), so the small map
+        # beside the card gets the whole height of the dates + rows
+        card = self.date_manager.card.layout() if v2 else None
+        col = self._fields_col
+        order = ("maskmap", "gauges", "pathout") if v2 else ("pathout", "maskmap", "gauges")
         excel = getattr(self, "excel_row", None)
-        if excel is not None:
-            col.removeWidget(excel)
-        if v2:
-            col.insertWidget(0, holders["pathout"])
-            for key in ("maskmap", "gauges"):
-                card.addWidget(holders[key])
-            card.setContentsMargins(0, 0, 0, 8)
-        else:
-            for i, key in enumerate(("pathout", "maskmap", "gauges")):
-                col.insertWidget(i, holders[key])
-            card.setContentsMargins(0, 0, 0, 0)
-        if excel is not None:
-            col.insertWidget(col.indexOf(holders["gauges"]) + 1 if not v2 else 1, excel)
-        self.basin_divider.setVisible(v2)
+        for widget in list(holders.values()) + ([excel] if excel is not None else []):
+            for lay in (col, self.date_manager.card.layout()):
+                lay.removeWidget(widget)
+        target = card if v2 else col
+        rows = [holders[k] for k in order] + ([excel] if excel is not None else [])
+        for widget in rows:
+            target.addWidget(widget)
         fields = {"pathout": self.pathout_field, "maskmap": self.maskmap_field,
                   "gauges": self.gauges_field}
         for key, lay in self._row_layouts.items():
-            in_card = v2 and key != "pathout"
-            lay.setStretchFactor(fields[key], 1 if in_card else 0)   # the field fills the card row
-            lay.setContentsMargins(12 if in_card else 0, (8 if key == "maskmap" else 4) if in_card else 0,
-                                   12 if in_card else 0, 0)
+            lay.setStretchFactor(fields[key], 1 if v2 else 0)   # the field fills the card row
+        # narrower labels in the card (the room goes to the fields)
+        self._path_labels = [(label, 74 if v2 else base) for label, base in
+                             [(l, b) for l, b in self._path_labels_base]]
+        QTimer.singleShot(0, self._fit_left_panel)
 
     def _fit_left_panel(self):
         """Give the left panel the width its content needs, so no label is cut off.

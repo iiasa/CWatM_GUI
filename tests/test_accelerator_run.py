@@ -650,3 +650,12 @@ class TestLostReason:
     def test_a_mount_error_alone_is_not_lost(self):
         assert ar.lost_reason([{"reason": "FailedMount"}, {"reason": "Preempted"}]) is None
         assert ar.lost_reason(None) is None
+
+
+class TestDrivePath:
+    def test_wdrv_paths_become_the_drive_only_when_it_is_mounted(self):
+        assert ar.drive_path("/mnt/wdrv/CWatM-Earth-30min/routing\\ups.nc", True) == \
+            "W:\\CWatM-Earth-30min\\routing\\ups.nc"
+        assert ar.drive_path("/mnt/wdrv/x", False) == "/mnt/wdrv/x"
+        assert ar.drive_path("C:\\data\\x", True) == "C:\\data\\x"
+        assert ar.drive_path("/mnt/wdrvother/x", True) == "/mnt/wdrvother/x"

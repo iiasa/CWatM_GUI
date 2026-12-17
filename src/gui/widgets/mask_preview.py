@@ -16,10 +16,11 @@ class MaskPreview(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        # as tall as the date card beside it (the row stretches it), a fixed width
+        # as tall as the card beside it (the row stretches it): the map gets the room the
+        # dates and fields need anyway, so a tall basin is big enough
         self.setMinimumSize(190, 120)
-        self.setMaximumWidth(260)
-        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self.setMaximumWidth(360)
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
         self._approximate = False
         self._stats = None          # (area_km2, length_km)
         self._days = None
@@ -32,7 +33,7 @@ class MaskPreview(QWidget):
         self._points = []           # [(fx, fy, inside)]
 
     def sizeHint(self):
-        return QSize(250, 150)
+        return QSize(290, 260)
 
     def set_stats(self, stats):
         """``(area_km2, length_km)`` of the basin shown, or ``None``: written under the

@@ -672,7 +672,6 @@ class DateManager:
                     f"QFrame#dateCardOuter {{ background-color: {theme.c('surface_bg')}; "
                     f"border: 1px solid {theme.c('border')}; border-radius: 14px; "
                     f"margin: 0px; padding: 0px; }}"
-                    f"QFrame#basinDivider {{ background-color: {theme.c('border')}; border: none; }}"
                     if v2 else
                     "QFrame#dateCardOuter { background: transparent; border: none; "
                     "margin: 0px; padding: 0px; }")
@@ -685,7 +684,11 @@ class DateManager:
                       f"border: 1px solid {theme.c('field_border')}; border-radius: 12px; }}"
                       f"QFrame#dateCard QFrame#dateChip:hover {{ border: 1px solid {theme.c('accent')}; }}"
                       f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text_muted')}; }}"
-                      f"QFrame#dateCard QLabel#dateDays {{ color: {theme.c('text_gray')}; }}")
+                      f"QFrame#dateCard QLabel#dateDays {{ color: {theme.c('text_gray')}; }}"
+                      # the PathOut / MaskMap / Gauges / Excel fields that sit in the card
+                      f"QFrame#dateCard QLineEdit#basinField {{ background-color: {theme.c('field_bg')}; "
+                      f"border: 1px solid {theme.c('field_border')}; border-radius: 8px; "
+                      f"padding: 3px 8px; }}")
             else:
                 # no card, no chip frames: the plain row of the previous design
                 card.setStyleSheet(

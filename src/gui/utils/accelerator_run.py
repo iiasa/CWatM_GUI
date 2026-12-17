@@ -207,6 +207,17 @@ def to_drive_paths(content, drive="W:"):
     return "\n".join(out), changed
 
 
+def drive_path(value, mounted, drive="W:"):
+    """One resolved settings value for a LOCAL read: ``/mnt/wdrv/CWatM-Earth/x`` ->
+    ``W:\\CWatM-Earth\\x`` when the project is mounted as the drive (``mounted``), else the
+    value unchanged. Settings written for Accelerator name their data ``/mnt/wdrv/...``;
+    Show Basin, the mask and the checks read the files from the drive."""
+    if mounted and isinstance(value, str) and (value == "/mnt/wdrv" or value.startswith("/mnt/wdrv/")):
+        rest = value[len("/mnt/wdrv"):].lstrip("/")
+        return drive + "\\" + rest.replace("/", "\\")
+    return value
+
+
 # ---------------------------------------------------------------- the job's log
 def parse_job_log(log_text, project, job_completed):
     """Pure: what the job's log says. ``success`` is ``None`` while unresolved.

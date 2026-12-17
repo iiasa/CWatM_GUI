@@ -515,6 +515,11 @@ class BasinViewer:
             return None
             
     def _resolve_placeholders(self, path: str) -> str:
+        """Resolve $(section:key) placeholders in file paths (a ``/mnt/wdrv/...`` path of
+        settings made for Accelerator is read from the mounted drive W:)."""
+        return _local_drive_path(self._resolve_placeholders_plain(path))
+
+    def _resolve_placeholders_plain(self, path: str) -> str:
         """Resolve $(section:key) placeholders in file paths."""
         if not path or '$' not in path or not self.config_content:
             return path
@@ -1400,7 +1405,20 @@ def _resolve_settings_placeholders(value, config):
                 replaced_any = True
         if not replaced_any:
             break
-    return value
+    return _local_drive_path(value)
+
+
+def _local_drive_path(value):
+    """``/mnt/wdrv/...`` (settings made for Accelerator) -> the mounted drive W: for a local
+    read; unchanged when the drive is not there or the value is another path."""
+    if not (isinstance(value, str) and value.startswith("/mnt/wdrv")):
+        return value
+    try:
+        from src.gui.utils import accelerator_mount, accelerator_run
+        return accelerator_run.drive_path(value, accelerator_mount.is_mounted())
+    except Exception:
+        log.debug("drive path conversion failed", exc_info=True)
+        return value
 
 
 def pathout_exists(config_content):
