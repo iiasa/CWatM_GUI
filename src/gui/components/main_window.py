@@ -632,7 +632,25 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.mask_preview = MaskPreview()
         self.mask_preview.setVisible(theme.new_design())   # an empty frame until a mask exists
         self.mask_preview.clicked.connect(self.show_basin)
-        top_row.addWidget(self.mask_preview, 0)       # stretches to the height of the date card
+        # the map slides in and out: a slim handle at its left edge, the picture inside a
+        # container whose width is animated (the state is remembered)
+        self.map_handle = QToolButton()
+        self.map_handle.setObjectName("mapHandle")
+        self.map_handle.setAutoRaise(True)
+        self.map_handle.setCursor(Qt.PointingHandCursor)
+        self.map_handle.setFixedWidth(16)
+        self.map_handle.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self.map_handle.clicked.connect(lambda: self._set_map_collapsed(not self._map_collapsed))
+        self.map_slider = QWidget()
+        slider_lay = QHBoxLayout(self.map_slider)
+        slider_lay.setContentsMargins(0, 0, 0, 0)
+        slider_lay.setSpacing(0)
+        slider_lay.addWidget(self.mask_preview)
+        self.map_slider.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+        self._map_collapsed = bool(self._settings.value("display/map_collapsed", False, type=bool))
+        top_row.addWidget(self.map_handle, 0)
+        top_row.addWidget(self.map_slider, 0)         # stretches to the height of the date card
+        self._apply_map_dock()
         self._basin_card_lay.addLayout(top_row)
         self.date_manager.card_outer = self.date_card_outer
         self.date_manager.days_listener = self.mask_preview.set_days
@@ -714,6 +732,53 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._left_fitter = _LeftPanelFitter(self)
         left_panel.installEventFilter(self._left_fitter)
         QTimer.singleShot(0, self._fit_left_panel)
+
+    def _apply_map_dock(self):
+        """The map dock (handle + sliding picture) exists in the new design only; its state
+        (slid in / out) comes from the setting."""
+        v2 = theme.new_design()
+        self.mask_preview.setVisible(v2)
+        self.map_handle.setVisible(v2)
+        self.map_slider.setVisible(v2)
+        self.map_handle.setStyleSheet(
+            f"QToolButton {{ border: none; border-radius: 6px; background: transparent; padding: 0px; margin: 0px; "
+            f"color: {theme.c('text_muted')}; font-size: 16pt; font-weight: 600; }}"
+            f"QToolButton:hover {{ background: {theme.c('surface_bg')}; color: {theme.c('accent')}; }}")
+        self._set_map_collapsed(self._map_collapsed, animate=False)
+
+    def _set_map_collapsed(self, collapsed, animate=True):
+        """Slide the map in (collapsed) or out; remembered in ``display/map_collapsed``."""
+        from PySide6.QtCore import QPropertyAnimation, QEasingCurve
+        self._map_collapsed = bool(collapsed)
+        try:
+            self._settings.setValue("display/map_collapsed", self._map_collapsed)
+        except Exception:
+            log.debug("map_collapsed not saved", exc_info=True)
+        self.map_handle.setText("\u203a" if self._map_collapsed else "\u2039")   # › / ‹
+        self.map_handle.setToolTip("Show the map" if self._map_collapsed else "Hide the map")
+        slider = self.map_slider
+        full = 16777215
+        anim = getattr(self, "_map_anim", None)
+        if anim is not None:
+            anim.stop()
+        self.mask_preview.setVisible(theme.new_design())
+        if not animate or not slider.isVisible():
+            slider.setMaximumWidth(0 if self._map_collapsed else full)
+            return
+        width = max(slider.width(), self.mask_preview.sizeHint().width())
+        anim = QPropertyAnimation(slider, b"maximumWidth", self)
+        anim.setDuration(220)
+        anim.setEasingCurve(QEasingCurve.InOutCubic)
+        if self._map_collapsed:
+            anim.setStartValue(slider.width())
+            anim.setEndValue(0)
+        else:
+            slider.setMaximumWidth(0)
+            anim.setStartValue(0)
+            anim.setEndValue(width)
+            anim.finished.connect(lambda: slider.setMaximumWidth(full))
+        self._map_anim = anim
+        anim.start()
 
     def _arrange_basin_fields(self):
         """Where the PathOut / MaskMap / Gauges (and Excel) rows sit: the new design puts them
@@ -3030,6 +3095,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.date_manager.set_timeline_visible(self.date_timeline_shown())
             self._arrange_run_row()
             self._arrange_basin_fields()
+            self._apply_map_dock()
             self.pathout_field.setStyleSheet(self._field_style())
             self.maskmap_field.setStyleSheet(self._field_style())
             self.excel_field.setStyleSheet(self._field_style())
