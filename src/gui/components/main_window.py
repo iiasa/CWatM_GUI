@@ -755,8 +755,15 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         layout = getattr(self, "_left_layout", None)
         if panel is None or layout is None:
             return
-        for label, base in getattr(self, "_path_labels", []):
+        labels = getattr(self, "_path_labels", [])
+        # new design: every row of the card gets one label width, so all the boxes start on
+        # one line (the PathOut row has 2 px more spacing after its label)
+        common = max([b for _l, b in labels] + [l.sizeHint().width() + 6 for l, _b in labels]) \
+            if theme.new_design() and labels else None
+        for label, base in labels:
             want = max(base, label.sizeHint().width() + 6)
+            if common is not None:
+                want = common - (2 if label is getattr(self, "_pathout_label", None) else 0)
             if label.width() != want or label.minimumWidth() != want:
                 label.setFixedWidth(want)
         need = layout.totalMinimumSize().width()
@@ -1035,6 +1042,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
 
         # Set PathOut label to same width as "Start Date:" label
         pathout_label.setFixedWidth(90)
+        self._pathout_label = pathout_label
         self._path_labels = [(pathout_label, 90)]
         pathout_layout.addWidget(pathout_label)
         pathout_layout.addSpacing(2)  # Ultra-minimal spacing
