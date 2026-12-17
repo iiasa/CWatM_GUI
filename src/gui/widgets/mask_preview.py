@@ -22,6 +22,7 @@ class MaskPreview(QWidget):
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
         self._approximate = False
         self._stats = None          # (area_km2, length_km)
+        self._days = None
         self._refresh_tip()
         self._img = None            # QImage of the basin, accent coloured
         self._img_green = None      # the same basin in Show Basin's mask green (over a map)
@@ -31,7 +32,7 @@ class MaskPreview(QWidget):
         self._points = []           # [(fx, fy, inside)]
 
     def sizeHint(self):
-        return QSize(220, 150)
+        return QSize(250, 150)
 
     def set_stats(self, stats):
         """``(area_km2, length_km)`` of the basin shown, or ``None``: written under the
@@ -45,14 +46,19 @@ class MaskPreview(QWidget):
         """A number with spaces as thousands separators, no decimals."""
         return f"{value:,.0f}".replace(",", " ")
 
+    def set_days(self, days):
+        """Length of the run in days (``None``/0 = unknown): the second line of the strip."""
+        self._days = int(days) if days and days > 0 else None
+        self.update()
+
     def _caption(self):
-        """``(area text, length text)`` for the strip under the picture, or ``None``."""
-        if self._stats is None:
-            return None
-        sign = "~" if self._approximate else ""
-        area, length = self._stats
-        return (f"{i18n.tr('Area')} {sign}{self._number(area)} km\u00b2",
-                f"{i18n.tr('Length')} {sign}{self._number(length)} km")
+        """``(area text, days text)`` for the strip under the picture; an entry is ``None``
+        when it is unknown, the whole result ``None`` when both are."""
+        area = None
+        if self._stats is not None:
+            area = f"{i18n.tr('Area')} {self._number(self._stats[0])} km\u00b2"
+        days = i18n.tr(f"Days: {self._days}") if self._days else None
+        return None if area is None and days is None else (area, days)
 
     def _refresh_tip(self):
         if self._stats is None:
@@ -137,7 +143,13 @@ class MaskPreview(QWidget):
         frame = full.adjusted(0, 8, -10, -8)
         if self._img is None:
             p.setPen(QColor(theme.c('text_gray')))
-            p.drawText(frame, Qt.AlignCenter | Qt.TextWordWrap, i18n.tr("No map"))
+            caption = self._caption()
+            if caption is not None:
+                p.drawText(frame.adjusted(0, 0, 0, -34), Qt.AlignCenter | Qt.TextWordWrap,
+                           i18n.tr("No map"))
+                self._paint_caption(p, frame, 34.0, caption, legend=False)
+            else:
+                p.drawText(frame, Qt.AlignCenter | Qt.TextWordWrap, i18n.tr("No map"))
             return
         inner = frame.adjusted(8, 8, -8, -8)
         caption = self._caption()
@@ -146,9 +158,13 @@ class MaskPreview(QWidget):
             strip = 34.0
             inner = inner.adjusted(0, 0, 0, -strip)
         h, w = self._shape
-        scale = min(inner.width() / w, inner.height() / h)
+        # fill the picture's area: a little larger than "fit" (the basin sits in the middle
+        # with land around it), cropped to the area, so no blank space is left above it
+        fit = min(inner.width() / w, inner.height() / h)
+        scale = min(max(inner.width() / w, inner.height() / h), fit * 1.35)
         target = QRectF(0, 0, w * scale, h * scale)
         target.moveCenter(inner.center())
+        p.setClipRect(inner)
         p.setRenderHint(QPainter.SmoothPixmapTransform, False)
         if self._backdrop is not None:
             p.setRenderHint(QPainter.SmoothPixmapTransform, True)
@@ -161,6 +177,7 @@ class MaskPreview(QWidget):
                 p.drawImage(target, self._base)
             p.drawImage(target, self._img)
         p.setOpacity(1.0)
+        p.setClipping(False)
         for fx, fy, inside in self._points:
             colour = QColor("#e74c3c")               # the red gauge pins of Show Basin
             cx = target.left() + fx * target.width()
@@ -171,8 +188,8 @@ class MaskPreview(QWidget):
         if caption is not None:
             self._paint_caption(p, frame, strip, caption)
 
-    def _paint_caption(self, p, frame, strip, caption):
-        """Area and length under the picture, with the legend dots (basin / gauge)."""
+    def _paint_caption(self, p, frame, strip, caption, legend=True):
+        """Area and days under the picture, with the legend dots (basin / gauge)."""
         p.setOpacity(1.0)
         font = QFont(self.font())
         font.setPixelSize(12)
@@ -182,10 +199,15 @@ class MaskPreview(QWidget):
         p.drawLine(int(frame.left() + 10), int(top), int(frame.right() - 10), int(top))
         p.setPen(QColor(theme.c('text')))
         left = frame.left() + 12
-        p.drawText(QRectF(left, top + 3, frame.width() - 24, 15), Qt.AlignLeft | Qt.AlignVCenter,
-                   caption[0])
-        p.drawText(QRectF(left, top + 17, frame.width() - 24, 15), Qt.AlignLeft | Qt.AlignVCenter,
-                   caption[1])
+        row = 3
+        for line in caption:
+            if line is None:
+                continue
+            p.drawText(QRectF(left, top + row, frame.width() - 24, 15),
+                       Qt.AlignLeft | Qt.AlignVCenter, line)
+            row += 14
+        if not legend:
+            return
         # legend: green square = basin, red dot = gauge
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(0, 170, 0))

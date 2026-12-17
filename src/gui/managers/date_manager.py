@@ -571,6 +571,9 @@ class DateManager:
             return
         days = self.start_date_edit.date().daysTo(self.end_date_edit.date()) + 1
         lbl.setText(f"Days: {days}" if days > 0 else "")
+        listener = getattr(self, "days_listener", None)
+        if listener is not None:
+            listener(days)
 
     def card_width(self):
         """The width the card needs for its three chips (the main window gives the output
@@ -702,7 +705,8 @@ class DateManager:
                 chip.layout().setContentsMargins(*((10, 3, 5, 3) if v2 else (0, 0, 4, 0)))
                 self._names[key].setText(self._titles[key] + ("" if v2 else ":"))
                 self._dots[key].setVisible(v2)
-            self.days_label.setVisible(v2)
+            # in the new design the day count sits in the small map's strip (Area / Days)
+            self.days_label.setVisible(False)
             for key, dot in self._dots.items():
                 dot.setStyleSheet(
                     f"background-color: {theme.c(_key_tokens[key])}; border: none; "

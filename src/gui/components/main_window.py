@@ -630,6 +630,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.mask_preview.clicked.connect(self.show_basin)
         outer_lay.addWidget(self.mask_preview, 0)     # stretches to the height of the date card
         self.date_manager.card_outer = self.date_card_outer
+        self.date_manager.days_listener = self.mask_preview.set_days
+        self.date_manager._update_days()
         self.date_manager.retheme()
         date_row.addWidget(self.date_card_outer, 0, Qt.AlignLeft)
         date_row.addStretch(1)

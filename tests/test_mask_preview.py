@@ -177,11 +177,14 @@ def test_preview_caption_and_tooltip_carry_the_numbers(qapp):
     w = MaskPreview()
     w.set_data(np.ones((4, 4), dtype=bool), [])
     w.set_stats((807000.0, 1530.0))
+    w.set_days(20)
     cap = w._caption()
-    assert "807 000" in cap[0] and "1 530" in cap[1]
-    assert "807 000" in w.toolTip() and "1 530" in w.toolTip()
+    assert "807 000" in cap[0] and "20" in cap[1]
+    assert "807 000" in w.toolTip() and "1 530" in w.toolTip()      # the length stays in the tooltip
     w.set_approximate(True)
-    assert w._caption()[0].split()[1].startswith("~")
+    assert "~" not in w._caption()[0]                  # no ~ in the strip
+    w.set_stats(None)
+    assert w._caption()[0] is None and "20" in w._caption()[1]     # days even without a map
     w.deleteLater()
 
 
