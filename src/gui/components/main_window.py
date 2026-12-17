@@ -789,14 +789,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         splitter = getattr(self, "content_splitter", None)
         layout = getattr(self, "_left_layout", None)
         container = getattr(self, "_left_container", None)
-        if splitter is None or layout is None or container is None or not theme.new_design():
+        if (splitter is None or layout is None or container is None or not theme.new_design()
+                or not self.isVisible()):
             return
         sizes = splitter.sizes()
         if len(sizes) != 2 or sum(sizes) <= 0:
             return
         self._fit_left_panel()                    # refresh the minimum widths first
         total = sum(sizes)
-        need = layout.totalMinimumSize().width() + 24
+        screen_w = QApplication.primaryScreen().availableGeometry().width()
+        need = min(layout.totalMinimumSize().width() + 24, int(screen_w * 0.6))
         if self._map_collapsed:
             if getattr(self, "_left_width_open", None) is None and sizes[0] > need:
                 self._left_width_open = sizes[0]
@@ -866,7 +868,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         base_min = getattr(self, "_left_base_min", 0)
         if theme.new_design() and getattr(self, "_map_collapsed", False):
             base_min = 0                          # the map is slid in: only the fields' width counts
-        panel.setMinimumWidth(max(base_min, need))
+        panel.setMinimumWidth(min(max(base_min, need), int(screen_w * 0.9)))   # never wider than the screen
         container = getattr(self, "_left_container", None)
         if container is not None:
             # never force more than 60 % of the screen; beyond that the panel scrolls
