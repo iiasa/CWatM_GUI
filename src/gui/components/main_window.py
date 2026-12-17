@@ -157,28 +157,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # ABSOLUTE path so it works regardless of the current working directory (the old
         # relative "assets/..." only loaded when launched from the gui folder), and
         # handle the frozen exe. Only set it if it loads.
-        try:
-            if getattr(sys, "frozen", False):
-                _bases = [getattr(sys, "_MEIPASS", ""), os.path.dirname(sys.executable)]
-            else:
-                # this file is <root>/src/gui/components/main_window.py -> <root> is 3 up
-                _bases = [os.path.abspath(os.path.join(
-                    os.path.dirname(__file__), "..", "..", ".."))]
-            _icon = QIcon()
-            for _base in _bases:
-                for _name in ("cwatm_small.ico", "cwatm.ico"):
-                    _p = os.path.join(_base, "assets", _name)
-                    if os.path.exists(_p):
-                        _cand = QIcon(_p)
-                        if not _cand.isNull():
-                            _icon = _cand
-                            break
-                if not _icon.isNull():
-                    break
-            if not _icon.isNull():
-                self.setWindowIcon(_icon)
-        except Exception:
-            log.debug("window icon not set", exc_info=True)
+        self._apply_window_icon()
         
         # Initialize components
         self.config_parser = ConfigParser()
@@ -812,6 +791,34 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         """The user moved the grip: from now on the left width is theirs (new design) - until
         the map is slid in or out, which fits it to the content again."""
         self._left_user_sized = True
+
+    def _apply_window_icon(self):
+        """The window icon (title bar, taskbar): the dark-theme variant in a dark theme."""
+        try:
+            if getattr(sys, "frozen", False):
+                bases = [getattr(sys, "_MEIPASS", ""), os.path.dirname(sys.executable)]
+            else:
+                # this file is <root>/src/gui/components/main_window.py -> <root> is 3 up
+                bases = [os.path.abspath(os.path.join(
+                    os.path.dirname(__file__), "..", "..", ".."))]
+            icon = QIcon()
+            for base in bases:
+                for name in (theme.window_icon_name(), "cwatm_small.ico", "cwatm.ico"):
+                    path = os.path.join(base, "assets", name)
+                    if os.path.exists(path):
+                        candidate = QIcon(path)
+                        if not candidate.isNull():
+                            icon = candidate
+                            break
+                if not icon.isNull():
+                    break
+            if not icon.isNull():
+                self.setWindowIcon(icon)
+                app = QApplication.instance()
+                if app is not None:
+                    app.setWindowIcon(icon)           # the other windows follow
+        except Exception:
+            log.debug("window icon not set", exc_info=True)
 
     def _apply_toolbar_symbols(self):
         """New design: the editor's button row shows symbols (words are cut short in other
@@ -3208,6 +3215,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 b.setStyleSheet(self._modern_button_style)
             self._apply_level_button_style()
             self._apply_toolbar_symbols()
+            self._apply_window_icon()
             self._set_save_dirty(getattr(self, "_is_dirty", False))
             if getattr(self, "_run_btn_state", "idle") == "idle":
                 self.run_cwatm_button.setStyleSheet(self._run_button_idle_style())

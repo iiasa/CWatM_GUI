@@ -532,7 +532,7 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   (`widgets/wordmark_logo.py`: *CW* + a plain raindrop outline as the *a* + *tM*,
   painted from theme tokens) — toggled by `_apply_mikhail_banner_logo` (Mikhail's decorative image logo `cwatm_companion.png` shows only if the theme is not listed there); the new design's banner is thin, the wordmark is set in a monospace face with a left margin, and the IIASA logo is the white emblem `assets/iiasa-emblem-white.png` (56 px high, dark themes only; other themes keep the SVG logo).
 - **Taskbar icon**: the app sets a Windows AppUserModelID and `assets/cwatm.ico` so
-  the taskbar shows the CWatM icon (see `cwatm_gui.py`).
+  the taskbar shows the CWatM icon (see `cwatm_gui.py`). **The window icon (title bar)** is `assets/cwatm_small.ico` in Normal and `assets/cwatm_small_dark.ico` - the same drop in a brighter blue, made from the original by lifting its brightness - in Dark and Mikhail (`theme.window_icon_name`, applied by `main_window._apply_window_icon` at start and on a theme switch).
 - **Colour themes (Preferences ▸ Display ▸ Mode)**: `src/gui/utils/theme.py` holds three token
   sets — **normal** (token values = the previously hardcoded colours, so Normal
   renders exactly like before), **dark**, **mikhail** (black + amber CRT). Every

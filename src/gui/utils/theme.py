@@ -153,6 +153,12 @@ def is_dark():
     return _current != "normal"
 
 
+def window_icon_name():
+    """The window / taskbar icon file for the active theme: the CWatM drop in a brighter blue
+    for the dark themes (the original dark blue disappears on a dark title bar)."""
+    return "cwatm_small_dark.ico" if is_dark() else "cwatm_small.ico"
+
+
 def c(token):
     """Colour string for ``token`` in the active theme."""
     return _THEMES[_current][token]
