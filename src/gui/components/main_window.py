@@ -764,6 +764,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.mask_preview.setVisible(theme.new_design())
         if not animate or not slider.isVisible():
             slider.setMaximumWidth(0 if self._map_collapsed else full)
+            QTimer.singleShot(0, self._resize_left_for_map)
             return
         width = max(slider.width(), self.mask_preview.sizeHint().width())
         anim = QPropertyAnimation(slider, b"maximumWidth", self)
@@ -777,8 +778,37 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             anim.setStartValue(0)
             anim.setEndValue(width)
             anim.finished.connect(lambda: slider.setMaximumWidth(full))
+        anim.finished.connect(self._resize_left_for_map)
         self._map_anim = anim
         anim.start()
+
+    def _resize_left_for_map(self):
+        """With the map slid in, the left side only needs the width of the fields: the
+        splitter gives the rest to the settings editor; sliding the map out restores the
+        width the left side had before."""
+        splitter = getattr(self, "content_splitter", None)
+        layout = getattr(self, "_left_layout", None)
+        container = getattr(self, "_left_container", None)
+        if splitter is None or layout is None or container is None or not theme.new_design():
+            return
+        sizes = splitter.sizes()
+        if len(sizes) != 2 or sum(sizes) <= 0:
+            return
+        self._fit_left_panel()                    # refresh the minimum widths first
+        total = sum(sizes)
+        need = layout.totalMinimumSize().width() + 24
+        if self._map_collapsed:
+            if getattr(self, "_left_width_open", None) is None and sizes[0] > need:
+                self._left_width_open = sizes[0]
+            container.setMinimumWidth(max(320, need))
+            left = max(320, need)
+            if left < sizes[0]:
+                splitter.setSizes([left, total - left])
+        else:
+            wanted = getattr(self, "_left_width_open", None)
+            self._left_width_open = None
+            if wanted and wanted > sizes[0]:
+                splitter.setSizes([wanted, total - wanted])
 
     def _arrange_basin_fields(self):
         """Where the PathOut / MaskMap / Gauges (and Excel) rows sit: the new design puts them
@@ -833,7 +863,10 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 label.setFixedWidth(want)
         need = layout.totalMinimumSize().width()
         screen_w = QApplication.primaryScreen().availableGeometry().width()
-        panel.setMinimumWidth(max(getattr(self, "_left_base_min", 0), need))
+        base_min = getattr(self, "_left_base_min", 0)
+        if theme.new_design() and getattr(self, "_map_collapsed", False):
+            base_min = 0                          # the map is slid in: only the fields' width counts
+        panel.setMinimumWidth(max(base_min, need))
         container = getattr(self, "_left_container", None)
         if container is not None:
             # never force more than 60 % of the screen; beyond that the panel scrolls
