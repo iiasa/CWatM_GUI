@@ -737,6 +737,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         """The map dock (handle + sliding picture) exists in the new design only; its state
         (slid in / out) comes from the setting."""
         v2 = theme.new_design()
+        # new design: the discharge trace may get narrow, so it does not decide how wide the
+        # left side must be (the fields do)
+        spark = getattr(self, "discharge_sparkline", None)
+        if spark is not None:
+            spark.setMinimumWidth(100 if v2 else getattr(self, "_spark_min_width", 220))
         self.mask_preview.setVisible(v2)
         self.map_handle.setVisible(v2)
         self.map_slider.setVisible(v2)
@@ -805,6 +810,11 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if not holders:
             return
         v2 = theme.new_design()
+        # the "Loaded: file  Title" and the working-directory lines may be cut short, so a
+        # long file name or title never decides how wide the left side is (new design)
+        for lbl in (self.filename_label, self.title_label, self.workdir_label):
+            if lbl is not None:
+                lbl.setMinimumWidth(1 if v2 else 0)
         # new design: the four rows sit in the date card (under the chips), so the small map
         # beside the card gets the whole height of the dates + rows
         card = self.date_manager.card.layout() if v2 else None
@@ -1107,7 +1117,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self.discharge_sparkline = DischargeSparkline()
         self.discharge_sparkline.setFixedHeight(max(60, clock_size - 40))
         # 15% wider than before (previously max(220, clock_size + 40)).
-        self.discharge_sparkline.setMinimumWidth(int(max(220, clock_size + 40) * 1.15))
+        self._spark_min_width = int(max(220, clock_size + 40) * 1.15)
+        self.discharge_sparkline.setMinimumWidth(100 if theme.new_design() else self._spark_min_width)
         clock_row.addWidget(self.discharge_sparkline)
         clock_row.addStretch()
         progress_container_layout.addLayout(clock_row)
@@ -2810,6 +2821,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self.filename_label.setText(f"Loaded: {filename}")
                 # Settings "Title" value, right of "Loaded:" in the same colour
                 self.title_label.setText(self._get_settings_title(content))
+                # the line may be cut short in a narrow left side: the full text on hover
+                self.filename_label.setToolTip(
+                    f"{filename}\n{self.title_label.text()}".strip())
                 # A newly loaded file defines the working directory afresh - drop any
                 # File > Change Working Dir override and chdir there.
                 self._working_dir_override = None
