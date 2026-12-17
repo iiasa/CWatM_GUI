@@ -627,7 +627,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._basin_card_lay.setContentsMargins(0, 0, 0, 0)
         self._basin_card_lay.setSpacing(0)
         top_row = QHBoxLayout()
-        top_row.setContentsMargins(0, 0, 6, 0)      # a small margin right of the map frame
+        top_row.setContentsMargins(0, 0, 3, 0)      # a small margin right of the map frame
         top_row.setSpacing(0)
         self.date_manager.create_date_widgets(top_row)
         from src.gui.widgets.mask_preview import MaskPreview
@@ -867,6 +867,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                              [(l, b) for l, b in self._path_labels_base]]
         QTimer.singleShot(0, self._fit_left_panel)
 
+    _LEFT_PAD = 14        # room the left container adds around its content (scroll bar, margin)
+
     def _fit_left_panel(self):
         """Give the left panel the width its content needs, so no label is cut off.
 
@@ -897,22 +899,26 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         container = getattr(self, "_left_container", None)
         if container is not None:
             # never force more than 60 % of the screen; beyond that the panel scrolls
-            container.setMinimumWidth(max(320, min(need + 24, int(screen_w * 0.6))))
+            container.setMinimumWidth(max(320, min(need + self._LEFT_PAD, int(screen_w * 0.6))))
             container.setMaximumWidth(16777215)
         splitter = getattr(self, "content_splitter", None)
         auto = theme.new_design() and not getattr(self, "_left_user_sized", False)
-        if splitter is not None and container is not None and (
-                auto or container.width() < need + 24):
+        if splitter is not None and container is not None:
             sizes = splitter.sizes()
             if len(sizes) == 2 and sum(sizes) > 0:
                 total = sum(sizes)
                 # new design: the left side decides its own width - what its content needs,
                 # with or without the map - until the user drags the grip; the editor gets
-                # everything else
-                left = min(need + 24, int(total * 0.6))
-                if auto and abs(sizes[0] - left) > 1 or sizes[0] < left:
-                    splitter.setSizes([left, total - left])
-        
+                # everything else. The splitter's OWN idea of the width is compared (not the
+                # container's geometry, which may already be wider and overlap the editor).
+                left = min(need + self._LEFT_PAD, int(total * 0.6))
+                floor = max(left, container.minimumWidth()) if theme.new_design() else left
+                if auto and abs(sizes[0] - left) > 1:
+                    splitter.setSizes([max(left, container.minimumWidth()),
+                                       total - max(left, container.minimumWidth())])
+                elif sizes[0] < floor:
+                    splitter.setSizes([floor, total - floor])
+
     def create_file_controls(self, parent_layout):
         """Create file loading controls"""
         load_layout = QHBoxLayout()
