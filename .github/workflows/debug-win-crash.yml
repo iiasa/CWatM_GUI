@@ -38,5 +38,7 @@ jobs:
           python -m pytest -q -p no:cacheprovider *> pytest_out.txt
           $rc = $LASTEXITCODE
           Write-Host "PROBE exit code $rc"
+          Write-Host "PROBE file bytes: $((Get-Item pytest_out.txt).Length)"
+          Get-Content pytest_out.txt -Tail 12 | ForEach-Object { Write-Host ("PROBE tail: " + $_.Substring(0, [Math]::Min(200, $_.Length))) }
           Get-Content pytest_out.txt -Encoding utf8 | Where-Object { $_ -match "^(FAILED|ERROR)|passed|failed" } | ForEach-Object { Write-Host ("PROBE " + $_.Substring(0, [Math]::Min(300, $_.Length))) }
           exit 0
