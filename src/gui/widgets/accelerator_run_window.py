@@ -395,7 +395,11 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
                 (accelerator_mount.unmount_command(), "Stopping the earlier mount…"),
                 (command, "Mounting… (this can take a minute)")]
             return                               # the worker's end (_mounter_gone) runs them
-        self._mount_note = f"Could not mount: {text}"
+        hint = ""
+        if "1222" in text:                       # Windows: "no network / network not started"
+            hint = " " + i18n.tr("Windows' NFS client is not active yet: restart Windows "
+                                 "(Restart, not Shut down), then try again.")
+        self._mount_note = f"Could not mount: {text}{hint}"
         self._refresh_drive(self._mount_note)
 
     def _ask_accli_login(self, then):

@@ -554,6 +554,22 @@ class TestMount:
         assert seen == ["start", "stop", "start"]
         assert "mounted as drive" in w.drive_label.text()
 
+    def test_network_error_1222_says_to_restart_windows(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_mount as am
+        monkeypatch.setattr(am, "available", lambda: True)
+        monkeypatch.setattr(am, "is_mounted", lambda drive=am.DRIVE: False)
+        monkeypatch.setattr(am, "run", lambda *a, **k: (False, "failed to map drive W: Netzwerkfehler - 1222"))
+        w._mount_clicked()
+        import time
+        t = time.time()
+        while w._mounter is not None and time.time() - t < 5:
+            app.processEvents()
+            time.sleep(0.02)
+        for _ in range(5):
+            app.processEvents()
+        assert "restart Windows" in w.drive_label.text()
+
     def test_without_accli_the_button_is_off_and_says_why(self, win, monkeypatch):
         app, w = win
         from src.gui.utils import accelerator_mount as am
