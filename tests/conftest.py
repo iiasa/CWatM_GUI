@@ -69,3 +69,59 @@ def isolated_qsettings(tmp_path):
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path))
     yield
     QSettings.setDefaultFormat(previous)
+
+
+# ---------------------------------------------------------------------------------------------
+# Qt clean-up. The Windows run of the whole suite died with an access violation / heap
+# corruption (never in one file alone): windows and their Python wrappers left over from many
+# tests were destroyed by the garbage collector at arbitrary moments, and at interpreter exit
+# after the QApplication. CWATM_TEST_CLEANUP picks the strategy (experiment, see the CI job
+# "debug-win-crash"): "" none, "A" at the end of the session, "B" A + a gc.collect() after every
+# test, "C" B + the windows a test left are disposed right after it.
+_CLEANUP = os.environ.get("CWATM_TEST_CLEANUP", "")
+
+
+def _qt_loaded():
+    return "PySide6.QtWidgets" in sys.modules
+
+
+def _dispose_all(only_new_than=None):
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    if app is None:
+        return
+    for w in app.topLevelWidgets():
+        if only_new_than is not None and w in only_new_than:
+            continue
+        try:
+            w.close()
+            w.deleteLater()
+        except RuntimeError:
+            pass
+    app.sendPostedEvents(None, QEvent.DeferredDelete)
+    app.processEvents()
+
+
+@pytest.fixture(autouse=True)
+def _qt_cleanup_after_each_test():
+    if _CLEANUP not in ("B", "C") or not _qt_loaded():
+        yield
+        return
+    import gc
+    before = []
+    if _CLEANUP == "C":
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        before = list(app.topLevelWidgets()) if app is not None else []
+    yield
+    if _CLEANUP == "C":
+        _dispose_all(only_new_than=before)
+    gc.collect()
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if _CLEANUP and _qt_loaded():
+        import gc
+        _dispose_all()
+        gc.collect()
