@@ -345,6 +345,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
                                      else "The project is not mounted as a drive (W:).")
 
     def _mount_clicked(self):
+        self._auto_stopped = False
+        self._queued_commands = []
         if accelerator_mount.is_mounted():
             self._run_mount_command(accelerator_mount.unmount_command(), None, "Unmounting…")
         else:
@@ -362,18 +364,35 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
 
     def _mounter_gone(self):
         self._mounter = None
+        queued = getattr(self, "_queued_commands", [])
+        if queued:                              # e.g. stop an old mount daemon, then mount again
+            command, note = queued.pop(0)
+            self._run_mount_command(command, None, note)
+            return
         # the worker finishing must not wipe the reason a mount failed (it comes after done)
         note, self._mount_note = getattr(self, "_mount_note", ""), ""
         self._refresh_drive(note)
 
     def _mount_done(self, ok, text, command):
         if ok:
+            self._mount_note = ""
             self._refresh_drive()
             return
         if accelerator_mount.needs_login(text) and "login" not in command:
             self._ask_accli_login(command)
             return
         log.warning("accli mount failed: %s", text)
+        if "stop" in command and getattr(self, "_queued_commands", None):
+            return                               # nothing to stop: go on to the queued mount
+        if ("already running" in text.lower() and "stop" not in command
+                and not getattr(self, "_auto_stopped", False)):
+            # an earlier mount daemon (e.g. started in a terminal) still holds the drive: stop it
+            # and mount again, instead of asking the user to do it (once per click)
+            self._auto_stopped = True
+            self._queued_commands = [
+                (accelerator_mount.unmount_command(), "Stopping the earlier mount…"),
+                (command, "Mounting… (this can take a minute)")]
+            return                               # the worker's end (_mounter_gone) runs them
         self._mount_note = f"Could not mount: {text}"
         self._refresh_drive(self._mount_note)
 

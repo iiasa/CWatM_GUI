@@ -526,6 +526,33 @@ class TestMount:
             app.processEvents()
         assert "ACTION REQUIRED" in w.drive_label.text()
 
+    def test_an_earlier_mount_daemon_is_stopped_and_the_mount_retried(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_mount as am
+        state = {"mounted": False}
+        monkeypatch.setattr(am, "available", lambda: True)
+        monkeypatch.setattr(am, "is_mounted", lambda drive=am.DRIVE: state["mounted"])
+        seen = []
+
+        def fake_run(command, stdin_text=None, timeout=0, runner=None):
+            word = "stop" if "stop" in command else "start"
+            seen.append(word)
+            if word == "start" and seen.count("start") == 1:
+                return False, "ERROR: A mount daemon is already running for project 'x' at 'W:'."
+            state["mounted"] = word == "start"
+            return True, "ok"
+        monkeypatch.setattr(am, "run", fake_run)
+        w._mount_clicked()
+        import time
+        t = time.time()
+        while time.time() - t < 6 and not (w._mounter is None and state["mounted"]):
+            app.processEvents()
+            time.sleep(0.02)
+        for _ in range(5):
+            app.processEvents()
+        assert seen == ["start", "stop", "start"]
+        assert "mounted as drive" in w.drive_label.text()
+
     def test_without_accli_the_button_is_off_and_says_why(self, win, monkeypatch):
         app, w = win
         from src.gui.utils import accelerator_mount as am
