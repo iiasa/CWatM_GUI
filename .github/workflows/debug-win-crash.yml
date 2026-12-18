@@ -1,0 +1,42 @@
+# TEMPORARY - finds which test file leaves state that crashes the Windows Qt test run
+# (access violation in test_date_manager). Delete when the cause is fixed.
+name: debug-win-crash
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements_dev.txt
+      - name: Probe every test file together with the crashing test
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
+        run: |
+          $target = "tests/test_date_manager.py::TestForcingRangeInBackground::test_the_job_runs_off_the_gui_thread_and_the_result_arrives"
+          python -m pytest -q -p no:cacheprovider $target *> $null
+          Write-Host "PROBE target alone rc=$LASTEXITCODE"
+          python -m pytest -q -p no:cacheprovider tests/test_date_manager.py *> $null
+          Write-Host "PROBE date_manager file alone rc=$LASTEXITCODE"
+          foreach ($f in (Get-ChildItem tests/test_*.py | Sort-Object Name)) {
+            if ($f.Name -ge "test_date_manager.py") { break }
+            python -m pytest -q -p no:cacheprovider $f.FullName $target *> $null
+            Write-Host "PROBE $($f.Name) + target rc=$LASTEXITCODE"
+          }
