@@ -500,6 +500,15 @@ class TestMount:
         assert seen and seen[0][-2:] == ["cwatm-gui-dev", "W:"]
         assert w.mount_btn.text() == "Unmount" and "mounted as drive" in w.drive_label.text()
 
+    def test_run_keeps_the_error_lines_not_only_the_tail(self):
+        from src.gui.utils import accelerator_mount as am
+
+        class Done:
+            returncode, stdout = 1, "start\n[ERROR] NFS daemon started, but failed to map drive W:\nmount.exe: Network Error 53\nlog line\nunavailable for this source\nTip: restart"
+            stderr = ""
+        ok, text = am.run(["x"], runner=lambda *a, **k: Done())
+        assert not ok and "failed to map drive" in text and "Tip: restart" in text
+
     def test_a_failed_mount_keeps_its_reason_on_screen(self, win, monkeypatch):
         """The worker finishing after ``done`` must not reset the label to 'not mounted'."""
         app, w = win

@@ -11,10 +11,17 @@ the PATH (also from the frozen exe, which has no Python to run the module with).
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
 
+from src.gui.utils.gui_log import get_logger
+
+log = get_logger("accelerator_mount")
+
+_REASON_RE = re.compile(r"error|failed|cannot|can't|denied|refused|timed out|ACTION REQUIRED|"
+                        r"not accessible|in use|exited", re.I)
 DRIVE = "W:"                       # accli's own default drive letter on Windows
 _TIMEOUT_S = 240
 
@@ -92,8 +99,11 @@ def run(command, stdin_text=None, timeout=_TIMEOUT_S, runner=subprocess.run):
     if done.returncode == 0:
         return True, "ok"
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
-    if done.returncode == 3:                              # accli: "a person must act"
-        action = [ln for ln in lines if "ACTION REQUIRED" in ln]
-        if action:
-            lines = action + [ln for ln in lines if ln not in action][-2:]
-    return False, " ".join(lines[-3:])[:300] or f"exit code {done.returncode}"
+    log.warning("accli %s -> exit code %s:\n%s", " ".join(command[-4:]), done.returncode, text)
+    # the reason is usually not in the last lines (accli ends with a tip): keep the lines that
+    # name an error, then the last line
+    keys = [ln for ln in lines if _REASON_RE.search(ln)]
+    if done.returncode == 3 or not keys:
+        keys = [ln for ln in lines if "ACTION REQUIRED" in ln] or keys
+    picked = (keys[:4] + [ln for ln in lines[-1:] if ln not in keys[:4]]) if keys else lines[-3:]
+    return False, " ".join(picked)[:600] or f"exit code {done.returncode}"
