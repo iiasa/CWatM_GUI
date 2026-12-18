@@ -123,4 +123,9 @@ jobs:
       # The whole suite, including the settings checks (which need PySide6 for QDate
       # and rasterio for the placeholder resolver).
       - name: Full test suite
+        # UTF-8 so a failure message with a non-ASCII character cannot kill pytest's own
+        # summary on a cp1252 console (the run then ends with exit code 1 and no report)
+        env:
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
         run: pytest
