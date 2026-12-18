@@ -75,7 +75,7 @@ class TestContentMode:
         res = subprocess.run([sys.executable, "-c", script], cwd=tmp_path,
                              capture_output=True, text=True)
         assert "@@CWATM_GUI:OUTPUT_DIR:" in res.stdout
-        assert f"PathOut = {tmp_path / 'out'}" in res.stdout and "Keep = 1" in res.stdout
+        assert f"PathOut = {(tmp_path / 'out').as_posix()}" in res.stdout and "Keep = 1" in res.stdout
         assert "PathOut = old" not in res.stdout
 
     def test_a_file_without_pathout_reports_the_failure_marker(self, tmp_path):
