@@ -74,6 +74,10 @@ def run(command, stdin_text=None, timeout=_TIMEOUT_S, runner=subprocess.run):
     env = dict(os.environ)
     env["ACCLI_GUI"] = "1"
     env.pop("ACCLI_NO_PROMPT", None)
+    # accli prints emoji / box drawing; into a pipe Windows Python would use cp1252 and stop
+    # with "UnicodeEncodeError: 'charmap' codec can't encode character" - ask for UTF-8
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     kwargs = {"env": env}
     if os.name == "nt":                                   # no console window flashing up
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)

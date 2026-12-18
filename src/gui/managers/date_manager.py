@@ -17,6 +17,7 @@ from PySide6.QtCore import QDate, QObject, Qt, QPoint, QPointF, QRectF, QSize, S
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QIcon
 
 from src.gui.utils.gui_log import get_logger
+from src.gui.utils import typography
 
 log = get_logger("date_manager")
 
@@ -511,13 +512,21 @@ class DateManager:
         self._names = {}
         self._titles = {}
         self._chip_spacers = {}
+        self._chip_parts = {}
+        self._chip_rows = {}
         self._head = head
 
         def make(key, title, default_days):
             chip = _DateChip(key, self)
-            lay = QHBoxLayout(chip)
-            lay.setContentsMargins(10, 3, 5, 3)
-            lay.setSpacing(6)
+            lay = QVBoxLayout(chip)                    # two rows: name over date (new design)
+            lay.setContentsMargins(10, 1, 5, 1)
+            lay.setSpacing(0)
+            row_a, row_b = QHBoxLayout(), QHBoxLayout()
+            for row in (row_a, row_b):
+                row.setContentsMargins(0, 0, 0, 0)
+                row.setSpacing(5)
+                lay.addLayout(row)
+            self._chip_rows[key] = (row_a, row_b)
             dot = QLabel()
             dot.setFixedSize(10, 10)
             name = QLabel(title)
@@ -529,18 +538,16 @@ class DateManager:
             edit.setFrame(False)                       # the chip is the frame
             edit.setMinimumHeight(24)
             edit.dateChanged.connect(self.validate_dates)
-            lay.addWidget(dot, 0, Qt.AlignVCenter)
-            lay.addWidget(name)
-            lay.addWidget(edit)
-            # takes the free width of a chip in the stacked (new) design, none in the row
+            # takes the free width of a chip in the new design, none in the plain row
             spacer = QSpacerItem(0, 0, QSizePolicy.Fixed, QSizePolicy.Minimum)
-            lay.addSpacerItem(spacer)
             self._chip_spacers[key] = spacer
-            chip.setProperty("sep", key != "start")      # a thin line above the 2nd and 3rd
-            lay.addWidget(self._make_cal_button(key))
+            chip.setProperty("sep", key != "start")      # a thin line before the 2nd and 3rd
+            cal = self._make_cal_button(key)
+            self._chip_parts[key] = (dot, name, edit, cal)
             self._chips[key], self._dots[key], self._names[key] = chip, dot, name
             self._titles[key] = title
-            head.addWidget(chip)
+            self._place_chip(key, False)
+            head.addWidget(chip, 1)
             return edit
 
         self.start_date_edit = make('start', "Start Date", 0)
@@ -569,6 +576,29 @@ class DateManager:
         parent_layout.addWidget(self.card, 0, Qt.AlignLeft)
         self._update_days()
         self.retheme()
+
+    def _place_chip(self, key, v2):
+        """Lay one date chip out: new design = the dot and name over the date + calendar
+        button (a cell of the one-line box); previous design = one plain row."""
+        row_a, row_b = self._chip_rows[key]
+        dot, name, edit, cal = self._chip_parts[key]
+        spacer = self._chip_spacers[key]
+        for row in (row_a, row_b):
+            while row.count():                 # widgets stay alive (the chip owns them)
+                row.takeAt(0)
+        if v2:
+            row_a.addWidget(dot, 0, Qt.AlignVCenter)
+            row_a.addWidget(name)
+            row_a.addStretch(1)
+            row_b.addWidget(edit)
+            row_b.addItem(spacer)
+            row_b.addWidget(cal, 0, Qt.AlignVCenter)
+        else:
+            row_a.addWidget(dot, 0, Qt.AlignVCenter)
+            row_a.addWidget(name)
+            row_a.addWidget(edit)
+            row_a.addItem(spacer)
+            row_a.addWidget(cal)
 
     def _update_days(self):
         """The length of the run (Start to End) in the card header."""
@@ -686,9 +716,10 @@ class DateManager:
                       f"border: 1px solid {theme.c('field_border')}; border-radius: 12px; }}"
                       f"QFrame#dateCard QFrame#dateChip {{ background: transparent; border: none; }}"
                       f"QFrame#dateCard QFrame#dateChip[sep=\"true\"] {{ "
-                      f"border-top: 1px solid {theme.c('field_border')}; }}"
+                      f"border-left: 1px solid {theme.c('field_border')}; }}"
                       f"QFrame#dateCard QFrame#dateChip:hover {{ background-color: {_tint('accent')}; }}"
-                      f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text_muted')}; }}"
+                      f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text_muted')}; "
+                      f"{typography.font_css('caption', 11, 400)} }}"
                       f"QFrame#dateCard QLabel#dateDays {{ color: {theme.c('text_gray')}; }}"
                       # the PathOut / MaskMap / Gauges / Excel fields that sit in the card
                       f"QFrame#dateCard QLineEdit#basinField {{ background-color: {theme.c('field_bg')}; "
@@ -704,8 +735,10 @@ class DateManager:
             card.layout().setContentsMargins(*((0, 0, 10, 0) if v2 else (0, 0, 0, 0)))
             # new design: the three chips stacked, so the left panel stays narrow (half
             # screen); previous design: one row
-            self._head.setDirection(QBoxLayout.TopToBottom if v2 else QBoxLayout.LeftToRight)
+            self._head.setDirection(QBoxLayout.LeftToRight)
             self._head.setSpacing(0 if v2 else 8)
+            for key in self._chips:
+                self._place_chip(key, v2)
             for spacer in self._chip_spacers.values():
                 spacer.changeSize(0, 0, QSizePolicy.Expanding if v2 else QSizePolicy.Fixed,
                                   QSizePolicy.Minimum)
@@ -713,7 +746,7 @@ class DateManager:
                 chip.layout().invalidate()
             self._head.invalidate()
             for key, chip in self._chips.items():
-                chip.layout().setContentsMargins(*((10, 1, 5, 1) if v2 else (0, 0, 4, 0)))
+                chip.layout().setContentsMargins(*((9, 3, 4, 3) if v2 else (0, 0, 4, 0)))
                 self._names[key].setText(self._titles[key] + ("" if v2 else ":"))
                 self._dots[key].setVisible(v2)
             # in the new design the day count sits in the small map's strip (Area / Days)

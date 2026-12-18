@@ -367,6 +367,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # shrinks as the window shrinks (see _update_interface_font / resizeEvent).
         self._update_interface_font()
         header_layout.addWidget(interface_label)
+        interface_label.setVisible(not theme.new_design())   # the new design's banner has no tagline
 
         header_layout.addStretch()
 
@@ -3201,6 +3202,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             self.menu_bar.setStyleSheet(self._menu_bar_stylesheet())
             self._banner_title.setStyleSheet(f"color: {theme.c('accent')};")
             self.interface_label.setStyleSheet(f"color: {theme.c('text_muted')};")
+            self.interface_label.setVisible(not theme.new_design())
             self._set_banner_icon_pixmap()
             self._set_banner_iiasa_pixmap()
             self._apply_mikhail_banner_logo()

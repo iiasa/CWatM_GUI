@@ -457,6 +457,7 @@ class TestMount:
             return Done()
         ok, text = am.run(["x"], runner=runner)
         assert seen["ACCLI_GUI"] == "1" and "ACCLI_NO_PROMPT" not in seen
+        assert seen["PYTHONUTF8"] == "1" and seen["PYTHONIOENCODING"] == "utf-8"
         assert ok is False and text.startswith("ACTION REQUIRED")
 
     def test_accli_on_the_path_is_used_when_the_module_is_not_installed(self, monkeypatch):
