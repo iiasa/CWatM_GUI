@@ -11,6 +11,7 @@ Show Inputfiles depends on `version_inputfiles`, independently.
 
 import pytest
 
+from qt_dispose import dispose
 from src.gui.widgets.restore_settings_window import RestoreSettingsWindow
 
 # Needs Qt: constructs a real (offscreen) QDialog.
@@ -31,14 +32,14 @@ class TestNoStoredSettings:
             assert win.compare_action.isEnabled() is False
             assert win.restore_action.isEnabled() is False
         finally:
-            win.close()
+            dispose(qapp, win)
 
     def test_tooltip_explains_why(self, qapp):
         win = _make_window(qapp)
         try:
             assert "version_settingsfile" in win.preview_action.toolTip()
         finally:
-            win.close()
+            dispose(qapp, win)
 
     def test_inputfiles_action_is_independently_disabled(self, qapp):
         win = _make_window(qapp)
@@ -46,7 +47,7 @@ class TestNoStoredSettings:
             assert win.inputfiles_action.isEnabled() is False
             assert "version_inputfiles" in win.inputfiles_action.toolTip()
         finally:
-            win.close()
+            dispose(qapp, win)
 
 
 class TestWithStoredSettings:
@@ -57,21 +58,21 @@ class TestWithStoredSettings:
             assert win.compare_action.isEnabled() is True
             assert win.restore_action.isEnabled() is True
         finally:
-            win.close()
+            dispose(qapp, win)
 
     def test_tooltip_no_longer_mentions_the_missing_attribute(self, qapp):
         win = _make_window(qapp, version_settingsfile="[FILE_PATHS]\nPathRoot = .\n")
         try:
             assert "no stored settings file" not in win.preview_action.toolTip()
         finally:
-            win.close()
+            dispose(qapp, win)
 
     def test_inputfiles_action_stays_disabled_without_its_own_attribute(self, qapp):
         win = _make_window(qapp, version_settingsfile="[FILE_PATHS]\nPathRoot = .\n")
         try:
             assert win.inputfiles_action.isEnabled() is False
         finally:
-            win.close()
+            dispose(qapp, win)
 
 
 class TestWithStoredInputfiles:
@@ -80,14 +81,14 @@ class TestWithStoredInputfiles:
         try:
             assert win.inputfiles_action.isEnabled() is True
         finally:
-            win.close()
+            dispose(qapp, win)
 
     def test_settings_actions_are_unaffected(self, qapp):
         win = _make_window(qapp, version_inputfiles="dem.nc 01/01/2020 00:00")
         try:
             assert win.preview_action.isEnabled() is False
         finally:
-            win.close()
+            dispose(qapp, win)
 
 
 class TestNoJournalLeftovers:
@@ -102,7 +103,7 @@ class TestNoJournalLeftovers:
             assert not hasattr(win, "_on_show_in_journal")
             assert not hasattr(win, "_journal_entry")
         finally:
-            win.close()
+            dispose(qapp, win)
 
     def test_no_buttons_are_left_on_the_window(self, qapp):
         win = _make_window(qapp)
@@ -111,4 +112,4 @@ class TestNoJournalLeftovers:
                         "inputfiles_button", "export_button", "close_button"):
                 assert not hasattr(win, name), f"{name} should have been removed"
         finally:
-            win.close()
+            dispose(qapp, win)

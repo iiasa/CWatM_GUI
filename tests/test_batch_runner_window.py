@@ -15,6 +15,7 @@ after the fact:
 
 import pytest
 
+from qt_dispose import dispose
 from src.gui.widgets.batch_runner_window import BatchRunnerWindow
 
 # Needs Qt: constructs a real (offscreen) QDialog.
@@ -33,7 +34,7 @@ def batch_window(qapp, isolated_qsettings, tmp_path):
     win = BatchRunnerWindow(base_path, _BASE_CONTENT, None)
     win.show()
     yield win
-    win.close()
+    dispose(qapp, win)
 
 
 class TestPreferenceWidgetsStayHidden:
@@ -45,7 +46,7 @@ class TestPreferenceWidgetsStayHidden:
             assert win.stop_on_fail.isVisible() is False
             assert win.skip_finished.isVisible() is False
         finally:
-            win.close()
+            dispose(qapp, win)
 
     def test_still_hidden_after_show(self, batch_window):
         # This is the actual regression: a child widget with a parent but no
