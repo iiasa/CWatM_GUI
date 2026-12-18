@@ -31,12 +31,17 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           $target = "tests/test_date_manager.py::TestForcingRangeInBackground::test_the_job_runs_off_the_gui_thread_and_the_result_arrives"
-          python -m pytest -q -p no:cacheprovider $target *> $null
-          Write-Host "PROBE target alone rc=$LASTEXITCODE"
-          python -m pytest -q -p no:cacheprovider tests/test_date_manager.py *> $null
-          Write-Host "PROBE date_manager file alone rc=$LASTEXITCODE"
-          foreach ($f in (Get-ChildItem tests/test_*.py | Sort-Object Name)) {
-            if ($f.Name -ge "test_date_manager.py") { break }
-            python -m pytest -q -p no:cacheprovider $f.FullName $target *> $null
-            Write-Host "PROBE $($f.Name) + target rc=$LASTEXITCODE"
+          $files = @(Get-ChildItem tests/test_*.py | Sort-Object Name | Where-Object { $_.Name -lt "test_date_manager.py" } | ForEach-Object { $_.FullName })
+          Write-Host "PROBE files before date_manager: $($files.Count)"
+          foreach ($k in 22, 21, 20, 18, 16, 14, 12, 10, 8, 6, 4) {
+            if ($k -gt $files.Count) { continue }
+            $subset = $files[0..($k - 1)]
+            python -m pytest -q -p no:cacheprovider @subset $target *> $null
+            Write-Host "PROBE first $k files + target rc=$LASTEXITCODE (last: $(Split-Path $subset[-1] -Leaf))"
+          }
+          foreach ($k in 22, 16, 10) {
+            if ($k -gt $files.Count) { continue }
+            $subset = $files[($files.Count - $k)..($files.Count - 1)]
+            python -m pytest -q -p no:cacheprovider @subset $target *> $null
+            Write-Host "PROBE last $k files + target rc=$LASTEXITCODE (first: $(Split-Path $subset[0] -Leaf))"
           }
