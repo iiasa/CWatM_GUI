@@ -54,12 +54,31 @@ def qapp():
     """One QApplication for the whole session (Qt allows only one)."""
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
-    if _KEEP in ("1", "2"):
+    if _KEEP in ("1", "2", "3"):
         _APP_KEEPALIVE.append(app)           # never destroyed before the interpreter exits
     yield app
 
 
 def pytest_sessionfinish(session, exitstatus):
+    if _KEEP == "3" and "PySide6.QtWidgets" in sys.modules:
+        # experiment: dispose the leftover windows one by one and say which one is next
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        left = list(app.topLevelWidgets()) if app is not None else []
+        print("LEFTOVER top-level widgets:", [type(w).__name__ for w in left], flush=True)
+        for w in left:
+            name = type(w).__name__
+            print("LEFTOVER closing", name, flush=True)
+            try:
+                w.close()
+                w.deleteLater()
+                print("LEFTOVER deferred delete of", name, flush=True)
+                app.sendPostedEvents(None, QEvent.DeferredDelete)
+                print("LEFTOVER done", name, flush=True)
+            except RuntimeError:
+                print("LEFTOVER runtime error", name, flush=True)
+        return
     if _KEEP == "2" and "PySide6.QtWidgets" in sys.modules:
         import gc
         from PySide6.QtCore import QEvent
