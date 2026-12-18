@@ -67,7 +67,14 @@ def needs_login(text):
 def run(command, stdin_text=None, timeout=_TIMEOUT_S, runner=subprocess.run):
     """Run ``command``; returns ``(ok, text)`` - the last lines of its output on a
     failure, a short word on success. Never raises."""
-    kwargs = {}
+    # accli (2.3+) only opens its administrator / password dialog for the one-time mount setup
+    # (NFS client, storage certificate) when a person can answer it. It has no terminal here
+    # but a person sits at the GUI, so it is told so (ACCLI_GUI); without it the mount stops
+    # with exit code 3 "ACTION REQUIRED".
+    env = dict(os.environ)
+    env["ACCLI_GUI"] = "1"
+    env.pop("ACCLI_NO_PROMPT", None)
+    kwargs = {"env": env}
     if os.name == "nt":                                   # no console window flashing up
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
@@ -81,4 +88,8 @@ def run(command, stdin_text=None, timeout=_TIMEOUT_S, runner=subprocess.run):
     if done.returncode == 0:
         return True, "ok"
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if done.returncode == 3:                              # accli: "a person must act"
+        action = [ln for ln in lines if "ACTION REQUIRED" in ln]
+        if action:
+            lines = action + [ln for ln in lines if ln not in action][-2:]
     return False, " ".join(lines[-3:])[:300] or f"exit code {done.returncode}"

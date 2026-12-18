@@ -443,6 +443,22 @@ class TestMount:
             raise OSError("no such file")
         assert am.run(["x"], runner=gone) == (False, "no such file")
 
+    def test_run_tells_accli_a_person_is_at_the_gui(self, monkeypatch):
+        """Without ACCLI_GUI accli 2.3+ refuses the one-time mount setup (exit code 3)."""
+        from src.gui.utils import accelerator_mount as am
+        monkeypatch.setenv("ACCLI_NO_PROMPT", "1")
+        seen = {}
+
+        class Done:
+            returncode, stdout, stderr = 3, "", "noise\nACTION REQUIRED: run accli cert install\nmore"
+
+        def runner(*a, **k):
+            seen.update(k["env"])
+            return Done()
+        ok, text = am.run(["x"], runner=runner)
+        assert seen["ACCLI_GUI"] == "1" and "ACCLI_NO_PROMPT" not in seen
+        assert ok is False and text.startswith("ACTION REQUIRED")
+
     def test_accli_on_the_path_is_used_when_the_module_is_not_installed(self, monkeypatch):
         from src.gui.utils import accelerator_mount as am
         monkeypatch.setattr(am.importlib.util, "find_spec", lambda name: None)
