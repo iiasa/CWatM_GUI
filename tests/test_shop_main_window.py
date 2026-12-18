@@ -14,6 +14,8 @@ inside whichever LATER test processed events, hanging the whole suite."""
 
 import pytest
 
+
+from qt_dispose import dispose
 pytestmark = pytest.mark.qt
 
 from PySide6.QtCore import QSettings  # noqa: E402
@@ -42,14 +44,21 @@ def make_window(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "information", staticmethod(
         lambda *a, **k: messages.append(a[2])))
 
+    created = []
+
     def make():
         w = M.CWatMMainWindow()
+        created.append(w)
         w.fake = FakeWorker()
         w.account_worker = lambda: w.fake          # never a real network thread
         return w
     make.messages = messages
     make.ini = ini
-    return make
+    yield make
+    # every window made here is disposed (close + deleteLater + DeferredDelete) at the end of
+    # the test: left to the garbage collector they were destroyed at the end of the whole run,
+    # and on Windows that crashed the session
+    dispose(qapp, *created)
 
 
 class TestLevelButton:
