@@ -69,3 +69,33 @@ def isolated_qsettings(tmp_path):
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path))
     yield
     QSettings.setDefaultFormat(previous)
+
+
+# TEMPORARY (CI debug): report which test leaves a main window behind. Delete with the job.
+if os.environ.get("CWATM_TEST_LEAKS"):
+    _LEAK = {"last": 0}
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_runtest_teardown(item, nextitem):
+        if "PySide6.QtWidgets" not in sys.modules:
+            return
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if app is None:
+            return
+        app.sendPostedEvents(None, QEvent.DeferredDelete)
+        n = [type(w).__name__ for w in app.topLevelWidgets()].count("CWatMMainWindow")
+        if n != _LEAK["last"]:
+            print(f"\nMAINWINDOWS {_LEAK['last']}->{n} after {item.nodeid}", flush=True)
+            _LEAK["last"] = n
+
+    def pytest_sessionfinish(session, exitstatus):
+        if "PySide6.QtWidgets" not in sys.modules:
+            return
+        from collections import Counter
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if app is not None:
+            print("\nTOPLEVEL at end:", dict(Counter(type(w).__name__ for w in app.topLevelWidgets())),
+                  flush=True)
