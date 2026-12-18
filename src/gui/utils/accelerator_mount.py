@@ -102,8 +102,15 @@ def run(command, stdin_text=None, timeout=_TIMEOUT_S, runner=subprocess.run):
     log.warning("accli %s -> exit code %s:\n%s", " ".join(command[-4:]), done.returncode, text)
     # the reason is usually not in the last lines (accli ends with a tip): keep the lines that
     # name an error, then the last line
-    keys = [ln for ln in lines if _REASON_RE.search(ln)]
-    if done.returncode == 3 or not keys:
-        keys = [ln for ln in lines if "ACTION REQUIRED" in ln] or keys
-    picked = (keys[:4] + [ln for ln in lines[-1:] if ln not in keys[:4]]) if keys else lines[-3:]
+    hits = [i for i, ln in enumerate(lines) if _REASON_RE.search(ln)]
+    if done.returncode == 3 or not hits:
+        hits = [i for i, ln in enumerate(lines) if "ACTION REQUIRED" in ln] or hits
+    # a line naming an error is often followed by the system's own reason (in the language of
+    # Windows, so no keyword can match it): take the line after it too
+    idx = sorted({j for i in hits[:3] for j in (i, i + 1) if j < len(lines)})
+    if hits:
+        picked = [lines[j] for j in idx[:6]] + [ln for ln in lines[-1:] if ln not in
+                                                [lines[j] for j in idx[:6]]]
+    else:
+        picked = lines[-3:]
     return False, " ".join(picked)[:600] or f"exit code {done.returncode}"

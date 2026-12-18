@@ -504,10 +504,11 @@ class TestMount:
         from src.gui.utils import accelerator_mount as am
 
         class Done:
-            returncode, stdout = 1, "start\n[ERROR] NFS daemon started, but failed to map drive W:\nmount.exe: Network Error 53\nlog line\nunavailable for this source\nTip: restart"
+            returncode, stdout = 1, "start\n[ERROR] NFS daemon started, but failed to map drive W:\nSystemfehler 53 aufgetreten.\nlog line\nunavailable for this source\nTip: restart"
             stderr = ""
         ok, text = am.run(["x"], runner=lambda *a, **k: Done())
-        assert not ok and "failed to map drive" in text and "Tip: restart" in text
+        assert not ok and "failed to map drive" in text and "Systemfehler 53" in text
+        assert "Tip: restart" in text
 
     def test_a_failed_mount_keeps_its_reason_on_screen(self, win, monkeypatch):
         """The worker finishing after ``done`` must not reset the label to 'not mounted'."""
