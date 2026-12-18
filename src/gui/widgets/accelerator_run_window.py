@@ -186,8 +186,9 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.setModal(False)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setWindowFlags(Qt.Dialog | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
-        if not self._init_geometry_memory("accelerator_run"):
-            self.resize(*scaled_default_size(self, 760, 520))
+        # the key carries a version: an older, much taller remembered size is not restored
+        if not self._init_geometry_memory("accelerator_run_v2"):
+            self.resize(*scaled_default_size(self, 760, 560))
         project, path = getattr(main_window, _LAST_ATTR, (accelerator_run.DEFAULT_PROJECT, ""))
         self._build_ui(project or accelerator_run.DEFAULT_PROJECT, path)
 
@@ -281,6 +282,7 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.log_box.setReadOnly(True)
         self.log_box.setMaximumBlockCount(5000)
         self.log_box.setObjectName("accLog")
+        self.log_box.setMinimumHeight(90)          # the log takes what the window has left
         lay.addWidget(self.log_box, 1)
         self.auto_download = QCheckBox("Download the results automatically when the run has finished")
         self.auto_download.toggled.connect(self._auto_download_toggled)
