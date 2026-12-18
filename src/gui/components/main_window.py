@@ -791,9 +791,12 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         layout = getattr(self, "_left_layout", None)
         if layout is None or not theme.new_design():
             return
-        layout.invalidate()
-        layout.activate()
-        self._fit_left_panel()
+        try:
+            layout.invalidate()
+            layout.activate()
+            self._fit_left_panel()
+        except RuntimeError:               # the window was deleted while the map was sliding
+            log.debug("map slide step skipped: window deleted", exc_info=True)
 
     def _resize_left_for_map(self):
         """After the map slid in or out the left side takes the width its content needs now
@@ -804,7 +807,10 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if splitter is None or container is None or not theme.new_design():
             return
         self._left_user_sized = False            # sliding the map is a "fit to content" again
-        self._fit_left_panel()
+        try:
+            self._fit_left_panel()
+        except RuntimeError:               # the window was deleted while the map was sliding
+            log.debug("left panel fit skipped: window deleted", exc_info=True)
 
     def _on_splitter_dragged(self, *_):
         """The user moved the grip: from now on the left width is theirs (new design) - until
