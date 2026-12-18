@@ -516,6 +516,13 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         self._cap_output_box_width()
 
     def _cap_output_box_width(self):
+        """Timer / resize callback: a window deleted in the meantime must not raise."""
+        try:
+            self._cap_output_box_width_now()
+        except RuntimeError:                   # "Internal C++ object already deleted"
+            log.debug("output box width skipped: window deleted", exc_info=True)
+
+    def _cap_output_box_width_now(self):
         """One shared width for the date card (chips + timeline) and the output box:
         the width the card's three chips need."""
         sa = getattr(self, "cwatminfo_box", None)
@@ -902,6 +909,15 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
     _LEFT_PAD = 14        # room the left container adds around its content (scroll bar, margin)
 
     def _fit_left_panel(self):
+        """Fit the left panel to its content (see ``_fit_left_panel_now``). It is also a timer
+        and animation callback, so a window deleted in the meantime (closed while the map was
+        sliding, a test's leftover) must not raise from here."""
+        try:
+            self._fit_left_panel_now()
+        except RuntimeError:                   # "Internal C++ object already deleted"
+            log.debug("left panel fit skipped: window deleted", exc_info=True)
+
+    def _fit_left_panel_now(self):
         """Give the left panel the width its content needs, so no label is cut off.
 
         Two explicit widths used to override the layout's own minimum and squeeze the
