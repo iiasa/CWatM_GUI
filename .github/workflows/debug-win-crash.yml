@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        keep: ["0", "1", "2"]
+        keep: ["2"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,5 +36,5 @@ jobs:
           $env:CWATM_TEST_KEEP = "${{ matrix.keep }}"
           python -m pytest -q -p no:cacheprovider *> pytest_out.txt
           Write-Host "PROBE [keep=${{ matrix.keep }}] exit code $LASTEXITCODE bytes $((Get-Item pytest_out.txt).Length)"
-          Get-Content pytest_out.txt -Tail 6 | ForEach-Object { Write-Host ("PROBE [keep=${{ matrix.keep }}] tail: " + $_.Substring(0, [Math]::Min(220, $_.Length))) }
+          Get-Content pytest_out.txt | ForEach-Object { Write-Host ("PROBE [keep=${{ matrix.keep }}] tail: " + $_.Substring(0, [Math]::Min(400, $_.Length))) }
           exit 0
