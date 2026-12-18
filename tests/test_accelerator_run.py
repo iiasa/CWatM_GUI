@@ -499,6 +499,23 @@ class TestMount:
         assert seen and seen[0][-2:] == ["cwatm-gui-dev", "W:"]
         assert w.mount_btn.text() == "Unmount" and "mounted as drive" in w.drive_label.text()
 
+    def test_a_failed_mount_keeps_its_reason_on_screen(self, win, monkeypatch):
+        """The worker finishing after ``done`` must not reset the label to 'not mounted'."""
+        app, w = win
+        from src.gui.utils import accelerator_mount as am
+        monkeypatch.setattr(am, "available", lambda: True)
+        monkeypatch.setattr(am, "is_mounted", lambda drive=am.DRIVE: False)
+        monkeypatch.setattr(am, "run", lambda *a, **k: (False, "ACTION REQUIRED: run accli cert install"))
+        w._mount_clicked()
+        import time
+        t = time.time()
+        while w._mounter is not None and time.time() - t < 5:
+            app.processEvents()
+            time.sleep(0.02)
+        for _ in range(5):
+            app.processEvents()
+        assert "ACTION REQUIRED" in w.drive_label.text()
+
     def test_without_accli_the_button_is_off_and_says_why(self, win, monkeypatch):
         app, w = win
         from src.gui.utils import accelerator_mount as am

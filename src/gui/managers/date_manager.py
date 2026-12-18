@@ -527,7 +527,7 @@ class DateManager:
             edit.setCalendarPopup(True)
             edit.setCalendarWidget(CWatMCalendar(key, self))
             edit.setFrame(False)                       # the chip is the frame
-            edit.setMinimumHeight(26)
+            edit.setMinimumHeight(24)
             edit.dateChanged.connect(self.validate_dates)
             lay.addWidget(dot, 0, Qt.AlignVCenter)
             lay.addWidget(name)
@@ -536,6 +536,7 @@ class DateManager:
             spacer = QSpacerItem(0, 0, QSizePolicy.Fixed, QSizePolicy.Minimum)
             lay.addSpacerItem(spacer)
             self._chip_spacers[key] = spacer
+            chip.setProperty("sep", key != "start")      # a thin line above the 2nd and 3rd
             lay.addWidget(self._make_cal_button(key))
             self._chips[key], self._dots[key], self._names[key] = chip, dot, name
             self._titles[key] = title
@@ -549,7 +550,12 @@ class DateManager:
         self.days_label = QLabel("")
         self.days_label.setObjectName("dateDays")
         head.addWidget(self.days_label)
-        card_lay.addLayout(head)
+        # the three dates sit in ONE box (new design: rows separated by thin lines)
+        self._date_group = QFrame()
+        self._date_group.setObjectName("dateGroup")
+        self._date_group.setLayout(head)
+        self._date_group.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        card_lay.addWidget(self._date_group)
 
         # Three-handle timeline in the same card (mirrors the fields, drag writes back)
         self.timeline = DateTimeline(self)
@@ -676,9 +682,12 @@ class DateManager:
                     reset
                     + "QFrame#dateCard { background: transparent; border: none; "
                       "margin: 0px; padding: 0px; }"
-                      f"QFrame#dateCard QFrame#dateChip {{ background-color: {theme.c('field_bg')}; "
+                      f"QFrame#dateCard QFrame#dateGroup {{ background-color: {theme.c('field_bg')}; "
                       f"border: 1px solid {theme.c('field_border')}; border-radius: 12px; }}"
-                      f"QFrame#dateCard QFrame#dateChip:hover {{ border: 1px solid {theme.c('accent')}; }}"
+                      f"QFrame#dateCard QFrame#dateChip {{ background: transparent; border: none; }}"
+                      f"QFrame#dateCard QFrame#dateChip[sep=\"true\"] {{ "
+                      f"border-top: 1px solid {theme.c('field_border')}; }}"
+                      f"QFrame#dateCard QFrame#dateChip:hover {{ background-color: {_tint('accent')}; }}"
                       f"QFrame#dateCard QLabel#dateChipName {{ color: {theme.c('text_muted')}; }}"
                       f"QFrame#dateCard QLabel#dateDays {{ color: {theme.c('text_gray')}; }}"
                       # the PathOut / MaskMap / Gauges / Excel fields that sit in the card
@@ -696,6 +705,7 @@ class DateManager:
             # new design: the three chips stacked, so the left panel stays narrow (half
             # screen); previous design: one row
             self._head.setDirection(QBoxLayout.TopToBottom if v2 else QBoxLayout.LeftToRight)
+            self._head.setSpacing(0 if v2 else 8)
             for spacer in self._chip_spacers.values():
                 spacer.changeSize(0, 0, QSizePolicy.Expanding if v2 else QSizePolicy.Fixed,
                                   QSizePolicy.Minimum)
@@ -703,7 +713,7 @@ class DateManager:
                 chip.layout().invalidate()
             self._head.invalidate()
             for key, chip in self._chips.items():
-                chip.layout().setContentsMargins(*((10, 3, 5, 3) if v2 else (0, 0, 4, 0)))
+                chip.layout().setContentsMargins(*((10, 1, 5, 1) if v2 else (0, 0, 4, 0)))
                 self._names[key].setText(self._titles[key] + ("" if v2 else ":"))
                 self._dots[key].setVisible(v2)
             # in the new design the day count sits in the small map's strip (Area / Days)

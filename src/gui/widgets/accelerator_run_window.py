@@ -255,6 +255,7 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         drive.setContentsMargins(16, 10, 16, 10)
         self.drive_label = QLabel("")
         self.drive_label.setObjectName("loginStep")
+        self.drive_label.setWordWrap(True)       # a failure reason can be long
         drive.addWidget(self.drive_label, 1)
         self.mount_btn = QPushButton("Mount")
         self.mount_btn.clicked.connect(self._mount_clicked)
@@ -361,7 +362,9 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
 
     def _mounter_gone(self):
         self._mounter = None
-        self._refresh_drive()
+        # the worker finishing must not wipe the reason a mount failed (it comes after done)
+        note, self._mount_note = getattr(self, "_mount_note", ""), ""
+        self._refresh_drive(note)
 
     def _mount_done(self, ok, text, command):
         if ok:
@@ -370,7 +373,9 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         if accelerator_mount.needs_login(text) and "login" not in command:
             self._ask_accli_login(command)
             return
-        self._refresh_drive(f"Could not mount: {text}")
+        log.warning("accli mount failed: %s", text)
+        self._mount_note = f"Could not mount: {text}"
+        self._refresh_drive(self._mount_note)
 
     def _ask_accli_login(self, then):
         """accli keeps its own login: ask for the code once and pass it to ``accli login``."""
@@ -388,7 +393,8 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
             if ok_login:
                 self._run_mount_command(then, None, "Mounting… (this can take a minute)")
             else:
-                self._refresh_drive(f"Could not mount: {text}")
+                self._mount_note = f"Could not mount: {text}"
+                self._refresh_drive(self._mount_note)
         self._mounter = login
         login.done.connect(after)
         self.mount_btn.setEnabled(False)

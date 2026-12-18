@@ -33,7 +33,7 @@ class MaskPreview(QWidget):
         self._points = []           # [(fx, fy, inside)]
 
     def sizeHint(self):
-        return QSize(290, 260)
+        return QSize(290, 190)
 
     def set_stats(self, stats):
         """``(area_km2, length_km)`` of the basin shown, or ``None``: written under the
