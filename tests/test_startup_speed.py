@@ -24,6 +24,8 @@ import sys
 
 import pytest
 
+
+from qt_dispose import dispose
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 pytestmark = pytest.mark.qt
@@ -53,32 +55,35 @@ class TestBasinViewerStaysImportLight:
 
 
 class TestConstructionTimeMaskCheckIsDeferred:
-    # Deliberately never call window.close()/deleteLater(): CWatMMainWindow's
-    # closeEvent runs cleanup_file_operations(), which walks gc.get_objects() for
-    # open file-like handles and closes them - under pytest that can catch
-    # pytest's OWN stdout/stderr capture stream and take the whole session's
-    # output capturing down with it. Nothing here needs the window closed; the
-    # process ending at the end of the test run is cleanup enough (the same
-    # choice tools/import_all.py makes).
+    # The windows are disposed (close + deleteLater + DeferredDelete) at the end of each test:
+    # a main window left to the garbage collector was destroyed at the end of the whole run,
+    # and on Windows that crashed the session (access violation). Closing a window is safe
+    # now: cleanup_file_operations() only runs after an in-process CWatM run.
 
     def test_mask_context_is_not_built_immediately_after_construction(
             self, qapp, isolated_qsettings, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         from src.gui.components.main_window import CWatMMainWindow
         window = CWatMMainWindow()
-        assert window._mask_context_built is False, (
-            "the construction-time tab's gauge-in-mask check ran "
-            "synchronously - this re-imports basin_viewer (and xarray/"
-            "rasterio with it) inside __init__, undoing the startup-speed fix")
+        try:
+            assert window._mask_context_built is False, (
+                "the construction-time tab's gauge-in-mask check ran "
+                "synchronously - this re-imports basin_viewer (and xarray/"
+                "rasterio with it) inside __init__, undoing the startup-speed fix")
+        finally:
+            dispose(qapp, window)
 
     def test_mask_context_is_built_once_the_event_loop_runs(
             self, qapp, isolated_qsettings, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         from src.gui.components.main_window import CWatMMainWindow
         window = CWatMMainWindow()
-        qapp.processEvents()
-        qapp.processEvents()
-        assert window._mask_context_built is True, (
-            "the deferred check (QTimer.singleShot(0, ...) from "
-            "_activate_tab) never ran even after the event loop processed "
-            "events")
+        try:
+            qapp.processEvents()
+            qapp.processEvents()
+            assert window._mask_context_built is True, (
+                "the deferred check (QTimer.singleShot(0, ...) from "
+                "_activate_tab) never ran even after the event loop processed "
+                "events")
+        finally:
+            dispose(qapp, window)
