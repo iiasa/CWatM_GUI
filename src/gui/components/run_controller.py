@@ -357,6 +357,7 @@ class RunControllerMixin:
                 flags=flags, command=user_command)
         else:
             self.cwatm_worker = CWatMWorker(run_path, flags, self)
+            self._in_process_run_used = True      # only then is there anything to clean up
         self.cwatm_worker.finished.connect(self.on_cwatm_finished)
         self.cwatm_worker.error.connect(self.on_cwatm_error)
         self.cwatm_worker.progress.connect(self.on_cwatm_progress)
@@ -742,7 +743,15 @@ class RunControllerMixin:
     
 
     def cleanup_file_operations(self):
-        """Clean up all open file operations including netCDF files"""
+        """Clean up all open file operations including netCDF files.
+
+        Only after a run in THIS process (the in-process fallback): the default subprocess
+        run owns its files and the OS reclaims them. Without that, the walk over
+        ``gc.get_objects()`` would close every open file of the GUI process - a viewer's
+        NetCDF dataset, a log, and under pytest its own capture file, which later crashed the
+        whole test session (access violation / heap corruption on Windows)."""
+        if not getattr(self, "_in_process_run_used", False):
+            return
         try:
             print("Cleaning up file operations...", file=sys.stderr)
             
