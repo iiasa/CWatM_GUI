@@ -606,6 +606,9 @@ class DateManager:
     def _run_align(self):
         self._align_pending = False
         try:
+            from shiboken6 import isValid
+            if not isValid(self.card):         # the widgets were torn down while the timer waited
+                return
             self._align_names()
         except RuntimeError:                   # widgets already gone
             log.debug("date names not aligned: widgets deleted", exc_info=True)
@@ -613,7 +616,8 @@ class DateManager:
     def _align_names(self):
         """New design: the three names get one width, so the dates start on one line (the
         names differ in length, and in every language)."""
-        names = list(self._names.values())
+        from shiboken6 import isValid
+        names = [n for n in self._names.values() if isValid(n)]
         if not names:
             return
         from src.gui.utils import theme
