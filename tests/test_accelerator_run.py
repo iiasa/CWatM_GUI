@@ -4,6 +4,9 @@ import pytest
 from src.gui.utils import accelerator_run as ar
 
 
+pytestmark = pytest.mark.qt
+
+
 def _dispose(app, *widgets):
     """Close the windows and run their deletion now, parent and child in a known order
     (the same rule as ``test_account_ui._dispose``: a pending deleteLater or a parent freed
@@ -68,7 +71,7 @@ class TestContentMode:
         (tmp_path / "cwatm_model.py").write_text(
             "import sys\nprint('MODEL', open(sys.argv[1]).read())\n")
         script = ar.job_script("p", "", "[X]\nPathOut = old\nKeep = 1\n")
-        script = script.replace("/mnt/wdrv/output", str(tmp_path / "out"))
+        script = script.replace("/mnt/wdrv/output", (tmp_path / "out").as_posix())   # no "\\U" in a string literal
         res = subprocess.run([sys.executable, "-c", script], cwd=tmp_path,
                              capture_output=True, text=True)
         assert "@@CWATM_GUI:OUTPUT_DIR:" in res.stdout
@@ -79,7 +82,7 @@ class TestContentMode:
         import subprocess, sys
         (tmp_path / "cwatm_model.py").write_text("print('never')\n")
         script = ar.job_script("p", "", "[X]\nNoPath = 1\n").replace(
-            "/mnt/wdrv/output", str(tmp_path / "out"))
+            "/mnt/wdrv/output", (tmp_path / "out").as_posix())
         res = subprocess.run([sys.executable, "-c", script], cwd=tmp_path,
                              capture_output=True, text=True)
         assert "@@CWATM_GUI:RESULT:False:None@@" in res.stdout

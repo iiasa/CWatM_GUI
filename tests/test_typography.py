@@ -1,4 +1,8 @@
+import pytest
 from src.gui.utils import theme, typography
+
+
+pytestmark = pytest.mark.qt
 
 
 def test_disabled_themes_keep_fallbacks(monkeypatch):

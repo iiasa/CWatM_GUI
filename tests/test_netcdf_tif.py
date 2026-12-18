@@ -4,6 +4,9 @@ import pytest
 from src.gui.utils import netcdf_tif
 
 
+pytestmark = pytest.mark.qt
+
+
 def test_date_suffix():
     assert netcdf_tif.date_suffix("1992-08-01") == "01081992"
     assert netcdf_tif.date_suffix("1992-08-01 00:00:00") == "01081992"

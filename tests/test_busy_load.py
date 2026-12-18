@@ -1,6 +1,10 @@
+import pytest
 import threading
 
 from src.gui.widgets import basin_viewer2 as bv2
+
+
+pytestmark = pytest.mark.qt
 
 
 def test_the_load_runs_in_a_thread_and_the_value_comes_back(qapp):

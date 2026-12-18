@@ -9,6 +9,9 @@ from src.gui.widgets.analysis_netcdf_base import (
     _decode_month_year_time, _open_dataset_safe)
 
 
+pytestmark = pytest.mark.qt
+
+
 def _d(s):
     return np.datetime64(s, "ns")
 

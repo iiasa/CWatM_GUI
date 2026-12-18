@@ -1,6 +1,10 @@
 """Nearest-city label next to a station's lon/lat (src/gui/utils/nearest_city.py)."""
 
-from src.gui.utils import nearest_city as nc
+import pytest
+
+pytest.importorskip("numpy")      # the city list is read with numpy (absent in the dependency-free CI job)
+
+from src.gui.utils import nearest_city as nc  # noqa: E402
 
 
 def test_city_in_its_own_centre():

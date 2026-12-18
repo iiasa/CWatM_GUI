@@ -140,6 +140,7 @@ class TestStayLoggedIn:
 
 
 class TestOperations:
+    @pytest.mark.qt                      # imports the Qt worker
     def test_every_worker_operation_is_a_method_of_the_client(self):
         from src.gui.utils.account_worker import OPS
         assert sorted(op for op in OPS if not callable(getattr(AAC.AcceleratorAccountClient,

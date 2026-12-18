@@ -6,6 +6,9 @@ from src.gui.components.main_window import CWatMMainWindow
 from src.gui.utils.mask_context_builder import MaskContextBuilder
 
 
+pytestmark = pytest.mark.qt
+
+
 def _wait(qapp, cond, ms=3000):
     from PySide6.QtTest import QTest
     for _ in range(ms // 20):

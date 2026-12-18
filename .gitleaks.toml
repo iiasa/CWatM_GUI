@@ -15,3 +15,11 @@ description = "Google account session cookie (e.g. a NotebookLM storage_state.js
 regex = '''__Secure-[13]PSID[A-Z]*["']?\s*[:=,]\s*(?:"value"\s*:\s*)?["']?[A-Za-z0-9._\-]{30,}'''
 keywords = ["__secure-1psid", "__secure-3psid"]
 
+
+# The Supabase backend was removed, but this PUBLISHABLE key (public by design - it shipped in
+# every GUI) still sits in old commits, and the scan covers the whole history. Matched by its
+# exact value, NOT by file: any other value in any file still fails.
+[[allowlists]]
+description = "Supabase publishable key in the history - public by design, project no longer used"
+regexTarget = "secret"
+regexes = ['''^sb_publishable_nN1YHaYvwk80HMo82aAS-Q_Q71ibQSl$''']

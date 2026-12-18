@@ -3,7 +3,12 @@ Timeseries y-axis). The file's own ``units`` / ``long_name`` come first and
 metaNetcdf.xml fills in what the file does not say - a variable metaNetcdf does not
 list under that exact name (``discharge_monthavg``) used to lose its unit."""
 
+import pytest
+
 from src.gui.widgets.analysis_netcdf_base import NetcdfDataBase
+
+
+pytestmark = pytest.mark.qt
 
 
 def _bare(source=None):

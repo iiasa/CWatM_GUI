@@ -1,9 +1,13 @@
+import pytest
 import logging
 import sys
 import threading
 import time
 
 from src.gui.utils import hang_watchdog as hw
+
+
+pytestmark = pytest.mark.qt
 
 
 def test_format_stacks_puts_the_gui_thread_first():

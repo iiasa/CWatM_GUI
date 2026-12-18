@@ -1,6 +1,10 @@
+import pytest
 import numpy as np
 
 from src.gui.widgets import basin_viewer as bv
+
+
+pytestmark = pytest.mark.qt
 
 
 def _grid(ascending=False):

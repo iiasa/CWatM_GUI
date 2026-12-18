@@ -10,6 +10,9 @@ pytest.importorskip("PySide6.QtWebEngineWidgets")
 from src.gui.widgets.basin_viewer2 import BasinWindow2  # noqa: E402
 
 
+pytestmark = pytest.mark.qt
+
+
 class _Field:
     def __init__(self, text=""):
         self.t = text

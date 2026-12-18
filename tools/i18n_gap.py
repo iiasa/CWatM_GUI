@@ -101,7 +101,9 @@ def found_texts():
 
 def table_keys():
     with open(TABLE, encoding="utf-8-sig", newline="") as fh:
-        return {row["English"] for row in csv.DictReader(fh)}
+        # a checkout with CRLF line endings (git autocrlf on Windows) leaves "\r\n" inside the
+        # multi-line fields; the loader in src/gui/utils/i18n.py normalises it, so does this
+        return {row["English"].replace("\r\n", "\n") for row in csv.DictReader(fh)}
 
 
 def template_matches(text, keys):
