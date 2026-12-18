@@ -71,7 +71,11 @@ def isolated_qsettings(tmp_path):
     QSettings.setDefaultFormat(previous)
 
 
-# TEMPORARY (CI debug): report which test leaves a main window behind. Delete with the job.
+# TEMPORARY (CI debug): switches for the Windows crash at the end of the run. Delete with the job.
+if os.environ.get("CWATM_TEST_GC") == "off":
+    import gc as _gc
+    _gc.disable()
+
 if os.environ.get("CWATM_TEST_LEAKS"):
     _LEAK = {"last": 0}
 
