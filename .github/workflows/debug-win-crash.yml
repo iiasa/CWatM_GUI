@@ -1,5 +1,5 @@
-# TEMPORARY - finds which test file makes the Windows Qt run crash (heap corruption,
-# rc -1073740940, shows up in test_date_manager). Delete when the cause is fixed.
+# TEMPORARY - finds which test files together make the Windows Qt run crash (heap
+# corruption, rc -1073740940, shows up in test_date_manager). Delete when fixed.
 name: debug-win-crash
 
 on:
@@ -17,7 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        file:
+        skip:
+          - NONE
           - test_academy_field_test.py
           - test_academy_login_gate.py
           - test_accelerator_account_client.py
@@ -32,7 +33,6 @@ jobs:
           - test_basin_viewer2_readers.py
           - test_batch_file_creator.py
           - test_batch_runner_window.py
-          - ALL14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,19 +43,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements_dev.txt
-      - name: Repeat the file together with the crashing test
+      - name: The 14 early files without one of them, together with the crashing test
         shell: pwsh
         env:
           PYTHONUTF8: "1"
           PYTHONIOENCODING: utf-8
         run: |
           $target = "tests/test_date_manager.py::TestForcingRangeInBackground::test_the_job_runs_off_the_gui_thread_and_the_result_arrives"
-          $all = @(Get-ChildItem tests/test_*.py | Sort-Object Name | Where-Object { $_.Name -lt "test_date_manager.py" } | Select-Object -First 14 | ForEach-Object { "tests/" + $_.Name })
-          if ("${{ matrix.file }}" -eq "ALL14") { $subset = $all } else { $subset = @("tests/${{ matrix.file }}") }
+          $all = @(Get-ChildItem tests/test_*.py | Sort-Object Name | Where-Object { $_.Name -lt "test_date_manager.py" } | Select-Object -First 14 | ForEach-Object { $_.Name })
+          $subset = @($all | Where-Object { $_ -ne "${{ matrix.skip }}" } | ForEach-Object { "tests/" + $_ })
           $crashes = 0
-          $codes = @()
-          foreach ($i in 1..10) {
+          foreach ($i in 1..12) {
             python -m pytest -q -p no:cacheprovider @subset $target *> $null
-            if ($LASTEXITCODE -ne 0) { $crashes++; $codes += $LASTEXITCODE }
+            if ($LASTEXITCODE -ne 0) { $crashes++ }
           }
-          Write-Host "PROBE ${{ matrix.file }} runs=10 failures=$crashes codes=$($codes -join ',')"
+          Write-Host "PROBE without ${{ matrix.skip }}: files=$($subset.Count) runs=12 failures=$crashes"
