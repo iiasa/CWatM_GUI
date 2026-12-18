@@ -45,12 +45,36 @@ if not _qt_available():
                 collect_ignore.append(_name)
 
 
+_KEEP = os.environ.get("CWATM_TEST_KEEP", "")     # experiment switch (CI job debug-win-crash)
+_APP_KEEPALIVE = []
+
+
 @pytest.fixture(scope="session")
 def qapp():
     """One QApplication for the whole session (Qt allows only one)."""
     from PySide6.QtWidgets import QApplication
     app = QApplication.instance() or QApplication([])
+    if _KEEP in ("1", "2"):
+        _APP_KEEPALIVE.append(app)           # never destroyed before the interpreter exits
     yield app
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if _KEEP == "2" and "PySide6.QtWidgets" in sys.modules:
+        import gc
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if app is not None:
+            for w in app.topLevelWidgets():
+                try:
+                    w.close()
+                    w.deleteLater()
+                except RuntimeError:
+                    pass
+            app.sendPostedEvents(None, QEvent.DeferredDelete)
+            app.processEvents()
+        gc.collect()
 
 
 @pytest.fixture
