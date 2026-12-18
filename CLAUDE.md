@@ -417,7 +417,7 @@ timeline in `create_gui`, decimals/transparency in `__init__`, the sparkline ani
   two accent segments (Start→Spin dimmed = spin-up, Spin→End full = the run, each named under the bar when wide enough), a tick on today, year labels at the axis ends. The **date row,
   output box and timeline share one width** — all end at the right edge of the
   date row's last element (`_cap_output_box_width`, re-synced on resize and on
-  a picker-mode switch). Dragging a
+  a picker-mode switch). In the new design the **output box fills the blank space instead**: it ends where the small map ends (as wide as the left side's content), and with the map slid in it is as wide as the card (`_cap_output_box_width`). Dragging a
   handle writes the date into its field (fields stay the source of truth;
   `dateChanged` repaints the timeline), **clamped between its neighbours** so
   Start ≤ Spin ≤ End can never be violated by dragging; clicking the track

@@ -523,6 +523,21 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if sa is None or card is None:
             return
         width = dm.card_width()
+        lay = getattr(self, "_cwatminfo_container_layout", None)
+        if theme.new_design() and lay is not None:
+            # new design: the output box fills the blank space - it ends where the small map
+            # ends (as wide as the left side's content), and with the map slid in it is as
+            # wide as the card; the card itself keeps its width
+            sa.setMinimumWidth(350)
+            sa.setMaximumWidth(16777215)
+            lay.setStretch(0, 1)
+            lay.setContentsMargins(0, 0, 3, 0)         # the map row's own right margin
+            if width > 150:
+                card.setFixedWidth(width)
+            return
+        if lay is not None:
+            lay.setStretch(0, 0)
+            lay.setContentsMargins(0, 0, 0, 0)
         if width > 150:
             # Fixed width (not just a maximum) so the box keeps this width and the
             # trailing stretch in its container pins it to the left instead of centring.
@@ -1128,6 +1143,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         cwatminfo_container_layout.setSpacing(0)
         cwatminfo_container_layout.addWidget(self.cwatminfo_box)
         cwatminfo_container_layout.addStretch()  # keep the box pinned to the left
+        self._cwatminfo_container_layout = cwatminfo_container_layout
 
         info_progress_layout.addWidget(cwatminfo_container)
         
