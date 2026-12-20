@@ -1,6 +1,6 @@
 """The Shop's rules on the REAL main window (shop.md Step 7): the level button
 refuses a level that is not owned, Preferences ▸ Select animal lists only bought
-animals, and the session-only Cheat tick is off again after a restart.
+animals, and the session-only Cheat tick is on again after a restart.
 
 The window's settings go to a throwaway ini file: QSettings("IIASA", "CWatM_GUI")
 always means the registry (setDefaultFormat does not apply to that constructor), so
@@ -46,11 +46,14 @@ def make_window(qapp, tmp_path, monkeypatch):
 
     created = []
 
-    def make():
+    def make(cheat=False):
         w = M.CWatMMainWindow()
         created.append(w)
         w.fake = FakeWorker()
         w.account_worker = lambda: w.fake          # never a real network thread
+        if cheat is not None:
+            # the Cheat is on at every start; these tests test the level lock without it
+            w._set_cheat_levels(cheat)
         return w
     make.messages = messages
     make.ini = ini
@@ -156,15 +159,13 @@ class TestPreferencesAnimals:
 
 
 class TestCheat:
-    def test_cheat_is_off_after_a_restart(self, make_window):
-        w1 = make_window()
-        w1._set_cheat_levels(True)
-        w1.set_experience_level("Expert")
-        assert w1._experience_level == "Expert"
+    def test_cheat_is_on_after_a_restart(self, make_window):
+        w1 = make_window(cheat=None)
+        assert w1.cheat_levels() is True                    # on by default
+        w1._set_cheat_levels(False)
         w1._settings.sync()
-        w2 = make_window()                                  # "the next start"
-        assert w2.cheat_levels() is False
-        assert w2._experience_level == "Beginner"
+        w2 = make_window(cheat=None)                        # "the next start"
+        assert w2.cheat_levels() is True                    # the untick is not kept
         with open(make_window.ini, encoding="utf-8") as f:
             assert "cheat" not in f.read().lower()          # never persisted
 

@@ -26,7 +26,9 @@ class MaskPreview(QWidget):
         self._days = None
         self._refresh_tip()
         self._img = None            # QImage of the basin, accent coloured
-        self._img_green = None      # the same basin in Show Basin's mask green (over a map)
+        self._img_green = None      # the same basin in the theme's basin colour (over a map)
+        self._img_green_colour = None
+        self._mask = None           # bool array of the basin
         self._base = None           # QImage of sea / land / rivers (approximate basin)
         self._backdrop = None       # optional terrain picture
         self._shape = None          # (rows, cols)
@@ -105,12 +107,34 @@ class MaskPreview(QWidget):
             argb = np.zeros((h, w, 4), dtype=np.uint8)
             argb[np.asarray(image, dtype=bool)] = bgra('accent')
             self._img = qimage(argb)
-            green = np.zeros((h, w, 4), dtype=np.uint8)
-            green[np.asarray(image, dtype=bool)] = (0, 170, 0, 255)    # BGRA, as Show Basin's mask
-            self._img_green = qimage(green)
+            # the basin over a map: coloured per theme at paint time (_basin_overlay)
+            self._mask = np.asarray(image, dtype=bool)
+            self._img_green = None
+            self._img_green_colour = None
             self.setCursor(Qt.PointingHandCursor)
             self._shape = (h, w)
         self.update()
+
+    # the basin colour over the map and in the legend, per theme
+    BASIN_COLOURS = {"normal": "#1f6fd1", "dark": "#7fbfff", "mikhail": "#ff9f1a"}
+
+    @classmethod
+    def basin_colour(cls):
+        return QColor(cls.BASIN_COLOURS.get(theme.current_theme(), "#1f6fd1"))
+
+    def _basin_overlay(self):
+        """The basin as an opaque image in the theme's basin colour (rebuilt when the
+        theme - and with it the colour - changes)."""
+        colour = self.basin_colour()
+        if self._img_green is None or self._img_green_colour != colour.name():
+            import numpy as np
+            h, w = self._shape
+            arr = np.zeros((h, w, 4), dtype=np.uint8)
+            arr[self._mask] = (colour.blue(), colour.green(), colour.red(), 255)   # BGRA
+            self._img_green = QImage(arr.tobytes(), w, h, 4 * w,
+                                     QImage.Format_ARGB32).copy()
+            self._img_green_colour = colour.name()
+        return self._img_green
 
     def set_backdrop(self, picture):
         """A background map picture (QImage) of the basin's area drawn under the basin, which
@@ -172,7 +196,7 @@ class MaskPreview(QWidget):
             p.drawImage(target, self._backdrop)
             p.setRenderHint(QPainter.SmoothPixmapTransform, False)
             p.setOpacity(0.45)                       # the map shows through the basin
-            p.drawImage(target, self._img_green)
+            p.drawImage(target, self._basin_overlay())
         else:
             if self._base is not None:
                 p.drawImage(target, self._base)
@@ -209,9 +233,9 @@ class MaskPreview(QWidget):
             row += 14
         if not legend:
             return
-        # legend: green square = basin, red dot = gauge
+        # legend: square in the basin colour = basin, red dot = gauge
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(0, 170, 0))
+        p.setBrush(self.basin_colour())
         p.drawRect(QRectF(frame.right() - 40, top + 8, 9, 9))
         p.setBrush(QColor("#e74c3c"))
         p.drawEllipse(QRectF(frame.right() - 24, top + 8, 9, 9))

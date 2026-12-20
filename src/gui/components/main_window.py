@@ -244,7 +244,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         # tick), see _effective_level, re-run on every login-state/status change.
         lvl = self._settings.value("editor/level", "Expert")
         self._preferred_level = lvl if lvl in _EXPERIENCE_LEVELS else "Expert"
-        self._cheat_levels = False          # session only - never persisted
+        self._cheat_levels = True           # ON at every start; session only - never persisted
         self._cheat_animals = False         # session only - never persisted
         self._experience_level = self._effective_level()
         rf = self._settings.value("recent_files", [])
@@ -447,6 +447,10 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             icon_label.setVisible(not (is_mikhail or use_wordmark))
         if title_label is not None:
             title_label.setVisible(not (is_mikhail or use_wordmark))
+            # Normal (new design): just "CWatM"; Dark keeps "CWatM GUI"
+            title_label.setText(
+                "CWatM" if theme.current_theme() == "normal" and theme.new_design()
+                else "CWatM GUI")
 
     @staticmethod
     def _svg_pixmap(path, box_w, box_h):
@@ -482,11 +486,22 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             return
         from src.gui.utils.assets import asset_path
         name = "iiasa-logo-dark.svg" if theme.is_dark() else "iiasa-logo.svg"
-        if theme.new_design() and theme.is_dark():
-            # new design: the white IIASA emblem with "IIASA" (no long name), thin banner
+        if theme.new_design():
+            # new design: the small IIASA emblem with "IIASA" (no long name), thin banner -
+            # white in a dark theme, recoloured to the IIASA blue of the logo in Normal
             source = QPixmap(asset_path("iiasa-emblem-white.png"))
             pixmap = QPixmap()
             if not source.isNull():
+                if not theme.is_dark():
+                    from PySide6.QtGui import QColor, QPainter
+                    tinted = QPixmap(source.size())
+                    tinted.fill(Qt.transparent)
+                    painter = QPainter(tinted)
+                    painter.drawPixmap(0, 0, source)
+                    painter.setCompositionMode(QPainter.CompositionMode_SourceIn)
+                    painter.fillRect(tinted.rect(), QColor("#00599D"))
+                    painter.end()
+                    source = tinted
                 dpr = self.devicePixelRatioF()
                 pixmap = source.scaledToHeight(round(56 * dpr), Qt.SmoothTransformation)
                 pixmap.setDevicePixelRatio(dpr)
