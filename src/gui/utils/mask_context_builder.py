@@ -40,7 +40,9 @@ class MaskContextBuilder(QObject):
         context = None
         try:
             from src.gui.widgets.basin_viewer import build_mask_context
-            context = build_mask_context(settings_file, content)
+            from src.gui.utils.netcdf_lock import NETCDF_LOCK
+            with NETCDF_LOCK:                # HDF5 is not thread-safe (netcdf_lock.py)
+                context = build_mask_context(settings_file, content)
         except Exception:
             log.warning("mask context not built", exc_info=True)
         log.info("mask context built in %.1f s (%s)", time.time() - began,

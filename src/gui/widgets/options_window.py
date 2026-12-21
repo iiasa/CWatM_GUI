@@ -582,14 +582,10 @@ class OptionsWindow(GeometryMemoryMixin, QDialog):
 
         The old version rebuilt the line as ``key = True`` and silently dropped a
         trailing comment - ``includeGlaciers = False   # no OGGM data yet`` lost its
-        note the moment the box was ticked."""
-        indent = line[:len(line) - len(line.lstrip())]
-        after = line.split("=", 1)[1] if "=" in line else ""
-        match = re.match(r"^([^#;]*)(.*)$", after)      # value part, then any comment
-        comment = match.group(2) if match else ""
-        if comment and not comment[:1].isspace():
-            comment = "   " + comment
-        return f"{indent}{key} = {new_value}{comment}"
+        note the moment the box was ticked. One implementation, shared with the command
+        layer: ``settings_text.rewrite_value``."""
+        from src.gui.utils.settings_text import rewrite_value
+        return rewrite_value(line, key, new_value)
 
     def update_configuration(self):
         """Update the configuration content with new checkbox values"""

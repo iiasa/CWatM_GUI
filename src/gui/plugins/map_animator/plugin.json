@@ -1,0 +1,10 @@
+{
+  "id": "map_animator",
+  "name": "Map animator",
+  "version": "1.0",
+  "author": "CWatM team, IIASA",
+  "description": "Animates a discharge NetCDF from PathOut (discharge_daily.nc, discharge_monthavg.nc, ...) as a pulsing river map in a tilted 3D view: every river cell is drawn as a line to its downstream cell (from the settings' Ldd), its width follows the long-term mean, a wall on it rises with the day's discharge, its colour is the percentile of the day's discharge in the cell's own series. The animation is written as one HTML file next to the NetCDF and opened in your web browser. Nothing is sent anywhere.",
+  "plugin_api": 1,
+  "entry": "main.py",
+  "permissions": ["read_settings", "read_outputs"]
+}

@@ -72,7 +72,7 @@ API call wakes it when it sleeps).
   - a periodic sync is being considered, not available yet. So points earned since the last
   sleep live only in the running container: a crash, a kill or a re-dispatch of the job before
   it slept loses them. Keeping the app awake forever (possible now, harder later when many
-  jobs run) therefore also means *never* syncing - which is why the GUI keeps its own durable list of counted setups (`account_points_log.json`) and, after a login, sends them again when the service shows fewer runs (`account_ui._heal_lost_points`; purchases, profile and Academy progress are *not* healed this way). The job is re-dispatched at least every 7 days; `IDLE_TIMEOUT_MINUTES` (wkube.py; Accelerator accepts 15-1440 = at most 1 day, we use the maximum) is the
+  jobs run) therefore also means *never* syncing - which is why the GUI keeps its own durable list of counted setups (`account_points_log.json`) and, after a login, sends them again when the service shows fewer runs (the status field `counted_runs`, `account_ui._heal_lost_points`; purchases, profile and Academy progress are *not* healed this way). The job is re-dispatched at least every 7 days; `IDLE_TIMEOUT_MINUTES` (wkube.py; Accelerator accepts 15-1440 = at most 1 day, we use the maximum) is the
   trade-off between wake-up delay and how long data stays unsynced. Accelerator is working on
   the wake-up time.
 - A sleeping app needs about 1-2 minutes to wake; a job ends after 7 days at the latest -
@@ -116,10 +116,12 @@ Measured from the job log (job 27372): **"This app stops after 1440 minutes with
 (IDLE_TIMEOUT_MINUTES) and restarts fresh on the next visit"**, and **"Stopping: idle, no visitor within
 15 minutes of starting"**. So the service is an app **on demand**: it is *not* meant to be kept alive by
 re-dispatching it (a dispatched job nobody visits stops after 15 minutes - `tools/points_watchdog.py` only
-helps when the job has really ended). Any request counts as a visit (confirmed by Accelerator) and wakes a sleeping app - but the gateway
-answers it at once with an empty 503 instead of holding it. Therefore `AcceleratorAccountClient._call`
-waits for `/health` (`_wake_service`, up to two minutes) when a request finds the service asleep and repeats
-the request. Accelerator plans to make the gateway hold such requests itself; this then costs nothing.
+helps when the job has really ended). A plain request does **not** wake a sleeping app: the gateway answers
+every path with an HTML 503 "Starting your app" page, and only that page's script starts the app - it POSTs
+the page's one-time `ticket` to `/_wkube/wake` every 3 s until the answer's `state` is `ready`. So when a
+request finds the service asleep, `AcceleratorAccountClient._call` does the same (`_wake_service`, up to three
+minutes), waits for `/health` and repeats the request. The watchdog's plain `/health` request therefore
+does not wake a sleeping app either.
 
 **Open problem on Accelerator's side:** when an app stops, the agent tries to upload the files the job wrote
 to `/mnt/wdrv` and then deletes them. In job 27372 the upload failed ("hf_xet upload failed ... No such file or

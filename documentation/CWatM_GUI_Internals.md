@@ -600,7 +600,7 @@ process** via `CWatMProcessWorker` (the same subprocess worker as the main run).
   the batch's core, most-clicked action, mirroring the Run menu items exactly (both
   paths call `_run_all`/`_stop_all` and are kept in sync at every enable/disable site).
   A top-level **Preferences** action (same click-to-open pattern as the main window's
-  CWatM AI/Display, not a dropdown) holds **Parallel runs** / **Stop on first
+  CWatM Academy/Display, not a dropdown) holds **Parallel runs** / **Stop on first
   failure** / **Skip finished** in a small buffered dialog (OK/Cancel/Apply, like
   the main window's Configure ▸ Preferences). Those three settings still live on
   the original `self.parallel_spin`/`self.stop_on_fail`/`self.skip_finished`
@@ -904,122 +904,6 @@ in the tooltip, instead of explaining it after the click.
   `<name>_inputfiles.csv`). Before this, a read-only table with no menu meant a value
   could not leave the window at all.
 
-### CWatM AI (Gemini NotebookLM)
-**CWatM AI** button (left of Help) opens a chat window where questions about CWatM are
-answered by Google **NotebookLM** (Gemini) over a predefined CWatM notebook (source
-PDF, e.g. `CWATM_shorter.pdf`). Uses the **`notebooklm-py`** library (fully async;
-httpx RPC — **not** Playwright at runtime). **Source-run feature**: not in the
-PyInstaller spec; a frozen build degrades gracefully (friendly message, never a crash).
-See `ai.md` for the full plan/history.
-- **Threading**: all `notebooklm` work runs off the GUI thread. `NotebookLMWorker`
-  (`src/gui/utils/notebooklm_worker.py`, a `QThread`) owns a question `queue.Queue`,
-  connects lazily on the first question, and emits `status/reply/error/busy` signals.
-  The **only** importer of `notebooklm` is `src/gui/utils/notebooklm_client.py`
-  (`NotebookLMClientWrapper` — one persistent asyncio loop drives `connect/ask/close`;
-  `is_authenticated`, notebook auto-resolve by title containing "cwat"). Lazy-imported
-  in `main_window.open_cwatm_ai()` (fast-startup rule — never import notebooklm/httpx
-  at module level).
-- **Query-latency shaves** (the answer time is dominated by NotebookLM's server-side
-  generation, which the GUI cannot shorten, but two avoidable round-trips were removed):
-  - **Background pre-warm** — once the session is *confirmed* valid (`_on_auth_result`
-    "ok" on open, or `_auto_on_verify` "ok" after login) the window calls
-    `_warm_worker()` → `NotebookLMWorker.warm()`, which queues a `_WARM` sentinel the
-    run loop turns into a **connect-only** step (no `busy()`, quiet on failure). So the
-    connect + `notebooks.list` + `chat.configure` cost is paid in the background, not on
-    the first question.
-  - **Cached source ids** — `chat.ask(source_ids=None)` re-fetches the whole notebook
-    (`get_source_ids` → `get_raw`, *not* cached in notebooklm 0.7.3) on **every**
-    question. `NotebookLMClientWrapper._prefetch_source_ids()` fetches them once at
-    connect and `ask()` passes `source_ids=self._source_ids`, removing that per-question
-    round-trip (best-effort: an empty/failed fetch falls back to `None` so correctness
-    wins). A shorter **answer length** (the Short/Long selector) also cuts
-    generation time.
-- **Window** (`src/gui/widgets/notebooklm_window.py`, `NotebookLMWindow` =
-  `GeometryMemoryMixin` + non-modal `QDialog`, geometry key `cwatm_ai`, flat, rounded, every colour a 
-  `theme.c(token)` — hover/tint shades are blends of two tokens, `_mix`): a **header card**
-  (CWatM icon, title, notebook line, a coloured **status pill** and the Login/Logout
-  button), the `QTextBrowser` **transcript card**, a tools row (*Explain current line*
-  **chip**, the **Answer length** segmented control, ghost *Notebook…* / *Clear*) and the
-  **composer** (a rounded card holding the input — Enter sends, Shift+Enter = newline —
-  and the accent **Send** button). Buttons are styled by objectName (`primary` /
-  `secondary` / `ghost` / `chip` / `segFirst|Mid|Last`) in one window stylesheet;
-  a state change swaps the objectName and re-polishes. Qt rich text has no
-  border-radius, so a message is a one-row table (`_block`): **your question** a tinted
-  block on the right, **the answer** a soft block with a thin accent bar, errors with an
-  error-colour bar, status lines centred and small. **Answers are rendered as markdown**
-  (`markdown-it-py` "gfm-like": bold/lists/tables/code — `_render_markdown`); the *Explaining settings line: …* notice (Explain button / phrase) is shown
-  **bold blue** (`_append_action`).
-- **Clickable follow-up offer**: when an answer ends with a question sentence
-  ("Would you like to review how to set up the SpinUp?" - `_split_followup`: the
-  answer's last sentence, ends in `?`, starts with would/do/shall/can/…, also at the
-  end of a paragraph, after the pictogram NotebookLM usually puts in front of it;
-  emphasis and citation marks stripped - `_split_followup_icon`) it is shown on its
-  own line as a clickable pictogram - the answer's own, else 💬 (link
-  `cwatmai:ask?q=<question>`) - + the question as plain text (`_followup_html`). A click asks "Yes, please. <question>"
-  (`_on_followup_link`, the `intercept` of `make_links_safe`; ignored while a question
-  is in flight). The question travels in the URL, so a restored transcript still works.
-- **Answer-length selector** (compact Short / Long exclusive toggle buttons
-  in the bottom row, right of **Notebook…**; selected = blue, persisted
-  `notebooklm/response_length`, default Short):
-  sets NotebookLM verbosity via `chat.configure(notebook_id, response_length=…)`
-  (`ChatResponseLength` SHORTER/LONGER; a stored older `medium` falls back to Short). The wrapper applies it on its asyncio
-  loop from `connect`/`ask`; the worker pushes the current choice on the worker thread
-  before each ask. (It is a NotebookLM **server-side** per-notebook setting.)
-- **Transcript + question history persist** across close/open (QSettings
-  `notebooklm/transcript_html`, `notebooklm/history`; saved in `closeEvent`/`done`,
-  restored in `__init__` — a restored transcript shows a "— New session —" separator).
-  **Up/Down** in the input recall older/newer questions (only at the first/last line, so
-  multi-line editing still works; a live draft is kept when paging past the newest).
-- **Login state is verified, not assumed**: a stored session **file** existing does
-  not mean it still works, so on open (and after a login) a background `_AuthCheckWorker`
-  (QThread) calls `notebooklm_client.check_connection()` — a real `notebooks.list()`
-  probe — off the GUI thread. `_refresh_login_state()` then gives the one Login button
-  three faces: **"Checking…"** (blue, **disabled**) while the probe runs, **blue
-  "Logout"** only when *confirmed* (`_auth_verified is True`) — a click asks and runs
-  `notebooklm_client.logout()` = notebooklm's own `execute_logout` (session file, the
-  login window's browser profile, context cache) — and **red "Login"** otherwise, e.g.
-  no session or one that is **expired/invalid** (`check_connection` → `"auth"`, detected via `is_auth_error`:
-  "Authentication expired or invalid", a Google-accounts redirect, "Run 'notebooklm
-  login'"…). On an expired session (also if a **question** fails with an auth error —
-  `_on_worker_error`) it drops the dead worker and **prompts to re-authenticate**
-  (`_prompt_reauth` → the browser picker). A transient network/proxy error sets
-  `_auth_unverifiable`, so the button leaves "Checking…" for "Login" (just a note). **Login** (`_on_login` →
-  `_choose_browser_and_login`): a one-time consent (`_window_login_agreed`, key
-  `notebooklm/window_login_agreed`, default **No**), then a picker of
-  `LOGIN_BROWSERS` — **Microsoft Edge / Google Chrome** — `BrowserPickerDialog`: one card
-  per browser with the icon of its installed exe (`browser_executable` +
-  `QFileIconProvider`), a missing one greyed *not installed*, the last choice focused
-  (`notebooklm/login_browser`) — and `_start_window_login` runs the
-  login in a `QProcess` child that opens **Google's sign-in page in the installed
-  browser** (Playwright; nothing downloaded, **no browser cookies read**). One script
-  for both, `src/gui/utils/notebooklm_browser_login.py <msedge|chrome>`
-  (frozen: `--notebooklm-browser-login <browser>`, `cwatm_gui.py`; the spec bundles
-  playwright, ~105 MB): a **plain launch + fresh private context** (`chromium_sandbox=True`, since
-  Playwright's default `--no-sandbox` shows Chrome's "unsupported command-line flag"
-  bar, plus notebooklm's anti-automation flags), opened on
-  `accounts.google.com/ServiceLogin?continue=<NotebookLM>`. **The login is detected by
-  Google's sign-in cookies** (`SID` / `__Secure-1PSID`, `signed_in`), polled every
-  second — **not by the URL**: after sign-in Google may leave the tab on an account or
-  NotebookLM start page, and notebooklm's own `wait_for_url(notebooklm…)` then waited
-  forever with Chrome. Then it opens NotebookLM, pins the `.google.com` cookies and
-  stores the session with notebooklm's own cookie allowlist + atomic writer.
-  `_on_login_finished`: success → `_AuthCheckWorker` verification; "<label> not found"
-  → offer another browser; "browser window was closed" → cancelled; "login not
-  detected" → 5-min timeout.
-- **Notebook selection**: `notebooklm/notebook_id` (a bare id or a NotebookLM URL;
-  `Notebook…` sets/persists it); if unset the wrapper auto-picks a notebook whose title
-  contains "cwat", else the only one, else raises listing the choices.
-- **Settings bridge** (settings editor → answer): one grey **Explain current line**
-  button above the input, also triggerable by typing a set phrase (e.g. "explain this
-  line" — matched in `_maybe_handle_command`, so genuine questions are not intercepted).
-  It reads `main_window.ai_current_settings_line()` (the editor's cursor line, or the
-  selection) and asks NotebookLM to explain it; the *Explaining settings line: …* notice
-  uses `_append_label_line` (**bold-blue label + normal-weight body**). (The former
-  **→ Settings** button and its answer→settings insertion machinery —
-  `_cmd_put_in_settings`/`_do_put_in_settings`, the `_pending_ctx` section lookup, the
-  "put this in the settings" phrases, and `main_window.ai_put_text_in_settings` +
-  `_parse_settings_block`/`_apply_settings_entries` — were **removed**.)
-
 ### Settings-file tabs (Expert level)
 `src/gui/components/tab_manager.py` — `SettingsTabsMixin` + `SettingsTab`. The
 always-true rules (the bar's visibility condition, "the active tab is the application
@@ -1253,12 +1137,12 @@ the raster onto a Mercator basemap and did not render well).
   red gauges labelled **1..N** (the station number, from `setRedAll`'s forEach
   index), blue **M** = mask-start, black (blank) = last clicked.
   Created/moved by JS helpers (`setRedAll`/`setBlue`/`setBlack`/`clearBlack`) so
-  Create gauge / Create mask / Copy actions update them live. The map cursor is a
+  Create Gauge / Create mask / Copy actions update them live. The map cursor is a
   plain **arrow** (Leaflet's grab/hand cursor is overridden via CSS).
 - **Gauge editing (working list `self._gauges`)**: the red pins are a **working list**
   of `(lon, lat)`, **seeded** from the live Gauges box on open
   (`BasinWindow2._field_gauges` overrides the mixin to read `gauges_field` only, no
-  settings-file fallback). **Create gauge** *appends* the clicked point as a new
+  settings-file fallback). **Create Gauge** *appends* the clicked point as a new
   numbered pin (it no longer replaces the set); **clicking a pin** removes it
   (`B2DEL <idx> <nonce>` → `_on_web_title` → `_remove_gauge`, popping it from the list),
   and the remaining pins **renumber** automatically (index-based labels). **Copy Gauge**
@@ -1275,19 +1159,27 @@ the raster onto a Mercator basemap and did not render well).
   helper script is inserted last so folium's global map/overlay vars already
   exist when it runs.
 - **Menu-driven** (`_build_menubar`): **File** (Load JSON, Load shape), **Mask** (Hide
-  Mask, Create new Mask, Copy Mask, Zoom to Mask), **Gauge** (Create gauge, Copy
-  gauge) — tooltips moved from the buttons to the `QAction`s. Mask/Gauge are **also**
+  Mask, Create new Mask, Copy Mask, Zoom to Mask), **Gauge** (Clear Gauge, Create
+  Gauge, Copy gauge; the buttons in the same order) — tooltips moved from the buttons to the `QAction`s. Mask/Gauge are **also**
   kept as buttons below the menu bar (this window's core, most-clicked actions — same
   reasoning as Batch Run's Run all/Stop all); the menu items call the exact same slots
   and are kept in sync with the buttons' text/enabled state at every mutation site
   (`_toggle_mask_from_menu`, `_use_coordinates`, `_create_gauge`, `_remove_gauge`,
   `_create_new_mask`). Behaviour: Hide/Show Mask, Create new Mask (same
   `mainwarm -vgm` temp-ini call; `updateMask` swaps the mask ImageOverlay in
-  place — creating it if the basin had none), Copy Mask (then
+  place — creating it if the basin had none), Copy Mask (`_build_main_mask` rebuilds the
+  main window's mask: `claim_mask_build` drops any background build still running, the
+  build runs, `install_mask_context` takes it; then
   `_drop_gauges_outside_mask`: every gauge outside the **new** mask — judged by the
   main window's freshly rebuilt `_mask_context`, the same one its gauge warning uses —
-  is taken out of the Gauges box; none left → the mask outlet becomes the gauge),
-  Create gauge / Copy Gauge
+  is taken out of the Gauges box; none left → the mask outlet becomes the gauge).
+  **Both mask builds (and Tools ▸ Set max Gauge) run through
+  `busy_load.run_with_busy_dialog`**, i.e. in a thread under
+  `NETCDF_LOCK`: CWatM's mask routine keeps its state in module globals
+  (`globalclear()` at each call) and HDF5 is not thread-safe, so a `mainwarm -vgm` in the
+  GUI thread overlapping the main window's background build mixed two masks ("boolean
+  index did not match … 259200 … 828") or crashed the process in `hdf5.dll`.
+  Clear Gauge / Create Gauge / Copy Gauge
   (see gauge editing above), Zoom to Mask (`fitBounds`), **OSM transparency slider**,
   basemap selector (`setBasemap` swaps the `L.tileLayer.wms` in place). There is no
   Exit button any more — the window closes via its title-bar X or Alt+F4. Clicks
@@ -1404,7 +1296,7 @@ so this folium viewer is now simply **NetCDF**.)
 - **Menu bar** (`_build_menubar`): **File** (Save HTML, Load JSON, Load shape),
   **Action** (Fast Display Timeserie, Total Timeseries, Compare A−B, Flow duration,
   Flow regime), and a top-level clickable **Display** action (not a dropdown — the
-  same pattern as the main window's "CWatM AI") opening a small non-modal window
+  same pattern as the main window's "CWatM Academy") opening a small non-modal window
   (`_build_display_dialog`/`_open_display_dialog`) holding **Colour scale** / **OSM
   transparency** / **Basemap**, moved out of the inline row below. Play, the timestep
   timeline/slider, **Speed** and **Log scale** stayed inline (frequently used while

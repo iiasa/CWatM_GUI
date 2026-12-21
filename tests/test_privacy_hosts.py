@@ -10,7 +10,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLICY = os.path.join(ROOT, "documentation", "CWatM_GUI_Privacy.md")
 URL = re.compile(r"https?://[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*")
 # namespaces / placeholders, not connections
-IGNORED_HOSTS = {"www.w3.org", "cwatm.invalid", "schemas.openxmlformats.org", "example.org",
+# namespace names (www.w3.org, schemas.openxmlformats.org, purl.org - the Dublin Core of a
+# .docx) are identifiers in XML, never contacted
+IGNORED_HOSTS = {"www.w3.org", "cwatm.invalid", "schemas.openxmlformats.org", "purl.org", "example.org",
                  "example.com", "127.0.0.1", "localhost"}
 TWO_PART_SUFFIXES = {"ac.at", "co.uk", "ac.uk", "gv.at"}
 

@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River pulse - __TITLE__</title>
+<!-- CWatM GUI plugin "Map animator". Self-contained: no network access.
+     Colour ramp and table colour after mapped.earth's River Pulse. -->
+<style>
+  :root { --bg:#a0a9c5; --slab:#8b94b2; --edge:#7d86a4; --ink:#1c2131; --muted:#454c66;
+          --panel:rgba(236,239,247,.55); --accent:#1d4e5c; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); display:flex; flex-direction:column;
+         font:13px/1.4 "Inter","Segoe UI",system-ui,-apple-system,sans-serif; overflow:hidden; }
+  header { padding:16px 26px 6px; display:flex; align-items:flex-end; gap:24px; }
+  .titles { flex:1; min-width:0; }
+  .kicker { font:600 11px/1.3 "Inconsolata",ui-monospace,Consolas,monospace;
+            letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  h1 { margin:4px 0 2px; font:600 26px/1.15 "Source Serif 4",Georgia,"Times New Roman",serif;
+       white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub { color:var(--muted); font-size:12px; }
+  #date { font:600 40px/1 "Inconsolata",ui-monospace,Consolas,monospace; letter-spacing:.02em;
+          font-variant-numeric:tabular-nums; }
+  #stage { flex:1; position:relative; min-height:0; }
+  #map { position:absolute; inset:0; width:100%; height:100%; cursor:grab; }
+  #map.dragging { cursor:grabbing; }
+  #legend { position:absolute; left:26px; bottom:14px; background:var(--panel);
+            backdrop-filter:blur(6px); padding:10px 14px 9px; border-radius:10px; }
+  #legend .lt { font-weight:600; margin-bottom:6px; }
+  #bar { width:300px; height:12px; border-radius:3px; }
+  .ticks { position:relative; width:300px; height:16px; font:11px "Inconsolata",ui-monospace,monospace; }
+  .ticks span { position:absolute; top:2px; transform:translateX(-50%); color:var(--muted); }
+  .ends { display:flex; justify-content:space-between; width:300px; font-size:11px; color:var(--muted); }
+  .hint { margin-top:6px; font-size:11px; color:var(--muted); }
+  #view { position:absolute; right:26px; bottom:14px; background:var(--panel); backdrop-filter:blur(6px);
+          padding:8px 12px; border-radius:10px; display:flex; flex-direction:column; gap:4px; }
+  #view label { justify-content:space-between; }
+  #view input { width:130px; }
+  #tip { position:absolute; pointer-events:none; display:none; white-space:nowrap;
+         background:rgba(22,26,40,.88); color:#fff; padding:6px 9px; border-radius:6px; font-size:12px; }
+  #msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+         font-size:15px; color:var(--muted); }
+  footer { padding:6px 26px 14px; }
+  .controls { display:flex; align-items:center; gap:12px; }
+  button { font:600 13px "Inter","Segoe UI",system-ui,sans-serif; color:#fff; background:var(--accent);
+           border:0; border-radius:7px; padding:7px 14px; cursor:pointer; min-width:78px; }
+  button:hover { filter:brightness(1.15); }
+  button.flat { background:transparent; color:var(--accent); border:1px solid var(--accent); min-width:0; padding:3px 8px; font-size:11px; }
+  input[type=range] { accent-color:var(--accent); }
+  #time { flex:1; }
+  label { color:var(--muted); font-size:12px; display:flex; align-items:center; gap:6px; }
+  select { font:12px "Inter","Segoe UI",system-ui,sans-serif; background:var(--panel);
+           border:1px solid rgba(0,0,0,.15); border-radius:6px; padding:3px 6px; }
+  #sparkwrap { margin-top:8px; position:relative; }
+  #spark { width:100%; height:58px; display:block; cursor:pointer; }
+  #sparklabel { position:absolute; left:4px; top:0; font-size:11px; color:var(--muted); pointer-events:none; }
+  .credit { margin-top:4px; font-size:10.5px; color:var(--muted); text-align:right; }
+</style>
+</head>
+<body>
+<header>
+  <div class="titles">
+    <div class="kicker" id="kicker">CWatM · River pulse</div>
+    <h1 id="title">__TITLE__</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div id="date">—</div>
+</header>
+<div id="stage">
+  <canvas id="map"></canvas>
+  <div id="legend">
+    <div class="lt">Discharge percentile</div>
+    <canvas id="bar" width="300" height="12"></canvas>
+    <div class="ticks" id="ticks"></div>
+    <div class="ends"><span>◀ drier than usual</span><span>wetter than usual ▶</span></div>
+    <div class="hint">Width = long-term mean · height = the discharge of the step</div>
+  </div>
+  <div id="view">
+    <label>Tilt <input type="range" id="tilt" min="0" max="75" value="52"></label>
+    <label>Height <input type="range" id="height" min="0" max="300" value="100"></label>
+    <label>Turn <input type="range" id="turn" min="-180" max="180" value="0"></label>
+    <button class="flat" id="reset" title="Back to the first view (or double-click the map)">Reset view</button>
+  </div>
+  <div id="tip"></div>
+  <div id="msg">Loading …</div>
+</div>
+<footer>
+  <div class="controls">
+    <button id="play">▶ Play</button>
+    <input type="range" id="time" min="0" max="0" value="0" step="1">
+    <label>Speed <select id="speed"></select></label>
+    <label>Rivers <input type="range" id="density" min="0" max="100" value="45" style="width:110px"></label>
+  </div>
+  <div id="sparkwrap"><canvas id="spark"></canvas><div id="sparklabel"></div></div>
+  <div class="credit" id="credit"></div>
+</footer>
+<script>
+"use strict";
+const D = /*__DATA__*/null;
+const RAMP_HEX = [
+  "#1d4e5c","#1d4f5c","#1e505d","#1f515e","#1f525f","#205360","#215561","#215662",
+  "#225763","#235864","#235965","#245a66","#255c67","#255d68","#265e69","#275f6a",
+  "#27606b","#28626c","#29636c","#29646d","#2a656e","#2b666f","#2b6770","#2c6971",
+  "#2d6a72","#2d6b73","#2e6c74","#2f6d75","#2f6e76","#307077","#317178","#317279",
+  "#32737a","#33747b","#33757c","#34777c","#35787d","#35797e","#367a7f","#377b80",
+  "#377d81","#387e82","#397f83","#398084","#3a8185","#3a8286","#3b8487","#3c8588",
+  "#3c8689","#3d878a","#3e888b","#3e898b","#408a8c","#428b8d","#438c8e","#458d8e",
+  "#468e8f","#488f90","#499091","#4b9191","#4d9292","#4e9393","#509494","#519594",
+  "#539695","#549796","#569897","#589997","#599a98","#5b9b99","#5c9c9a","#5e9d9a",
+  "#5f9e9b","#619f9c","#63a09d","#64a19d","#66a29e","#67a39f","#69a4a0","#6aa5a0",
+  "#6ca6a1","#6ea7a2","#6fa8a3","#71a9a3","#72aaa4","#74aba5","#75aca6","#77ada6",
+  "#79aea7","#7aafa8","#7cb0a9","#7db1a9","#7fb2aa","#80b3ab","#82b4ac","#84b5ac",
+  "#85b6ad","#87b7ae","#88b8af","#8ab8af","#8bb9b0","#8dbab1","#8fbbb1","#90bbb0",
+  "#91baae","#93b9ad","#94b9ab","#95b8a9","#96b7a8","#98b7a6","#99b6a5","#9ab5a3",
+  "#9cb5a1","#9db4a0","#9eb39e","#a0b39d","#a1b29b","#a2b199","#a4b198","#a5b096",
+  "#a6af95","#a8af93","#a9ae91","#aaad90","#abad8e","#adac8c","#aeab8b","#afab89",
+  "#b1aa88","#b2a986","#b3a984","#b5a883","#b6a781","#b7a780","#b9a67e","#baa57c",
+  "#bba57b","#bda479","#bea378","#bfa376","#c1a274","#c2a273","#c3a171","#c4a06f",
+  "#c6a06e","#c79f6c","#c89e6b","#ca9e69","#cb9d67","#cc9c66","#ce9c64","#cf9b63",
+  "#d09a61","#d29a5f","#d1985e","#d1975d","#d0955c","#d0945b","#cf935a","#cf9159",
+  "#ce9059","#ce8f58","#cd8d57","#cd8c56","#cc8b55","#cb8954","#cb8853","#ca8752",
+  "#ca8551","#c98450","#c9824f","#c8814e","#c8804d","#c77e4c","#c77d4b","#c67c4a",
+  "#c67a49","#c57948","#c57847","#c47646","#c47545","#c37444","#c37243","#c27142",
+  "#c27041","#c16e40","#c16d3f","#c06b3e","#c06a3d","#bf693c","#bf673b","#be663a",
+  "#be6539","#bd6338","#bd6237","#bc6136","#bc5f35","#bb5e34","#bb5d33","#ba5b32",
+  "#ba5a31","#b95830","#b9572f","#b8562e","#b8542d","#b6532d","#b5522c","#b3512c",
+  "#b2502c","#b04f2b","#af4e2b","#ad4d2a","#ac4c2a","#ab4b29","#a94a29","#a84928",
+  "#a64828","#a54727","#a34627","#a24526","#a04426","#9f4325","#9d4225","#9c4124",
+  "#9b4024","#993f24","#983e23","#963d23","#953c22","#933b22","#923a21","#903921",
+  "#8f3820","#8d3720","#8c361f","#8b351f","#89341e","#88331e","#86321d","#85311d",
+  "#83301c","#822f1c","#802e1c","#7f2d1b","#7d2c1b","#7c2b1a","#7a2a1a","#792919",
+  "#782819","#762718","#752618","#732517","#722417","#702316","#6f2216","#6d2115"
+];
+const RAMP = RAMP_HEX.map(h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]);
+// percentile -> colour: low (dry) = the warm end, high (wet) = the deep teal end
+const rampIndex = p => Math.max(0, Math.min(255, Math.round(255 - p * 2.55)));
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+// wall colours: 64 ramp steps x 8 shades (side walls darker), the lit top a little lighter
+const SHADES = 8;
+const WALL = [], TOP = [];
+for (let k = 0; k < 64; k++) {
+  const c = RAMP[k * 4];
+  for (let s = 0; s < SHADES; s++) {
+    const f = 0.55 + 0.45 * s / (SHADES - 1);
+    WALL.push(rgb(c.map(v => Math.round(v * f))));
+  }
+  TOP.push(rgb(c.map(v => Math.round(v + (255 - v) * 0.28))));
+}
+
+const $ = id => document.getElementById(id);
+const map = $("map"), ctx = map.getContext("2d");
+const spark = $("spark"), sctx = spark.getContext("2d");
+const N = D.n_cells, F = D.n_frames;
+let PCT = null, REL = null, MASK = null;
+
+async function inflate(b64) {
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// ---------------------------------------------------------------- the ground
+// ground coordinates: x east, z north (lon scaled by cos(lat) for a lat/lon grid),
+// centred on the grid and divided by its larger side, so the map spans about -0.5 .. 0.5
+const X = D.x, Y = D.y;
+const dx = X.length > 1 ? X[1] - X[0] : 1, dy = Y.length > 1 ? Y[1] - Y[0] : -1;
+const lat0 = D.latlon ? (Y[0] + Y[Y.length - 1]) / 2 : 0;
+const kx = D.latlon ? Math.cos(lat0 * Math.PI / 180) : 1;
+const ex = [X[0] - dx / 2, X[0] + (D.nx - 0.5) * dx].map(v => v * kx);
+const ez = [Y[0] - dy / 2, Y[0] + (D.ny - 0.5) * dy];
+const span = Math.max(Math.abs(ex[1] - ex[0]), Math.abs(ez[1] - ez[0])) || 1;
+const cxw = (ex[0] + ex[1]) / 2, czw = (ez[0] + ez[1]) / 2;
+const wx = c => ((X[0] + c * dx) * kx - cxw) / span;   // fractional column -> ground x
+const wz = r => ((Y[0] + r * dy) - czw) / span;        // fractional row -> ground z (north +)
+const cellW = Math.abs(dx * kx) / span;
+
+const maxMean = Math.max(...D.mean);
+const share = D.mean.map(m => m / maxMean);
+const cellIndex = new Map();
+for (let i = 0; i < N; i++) cellIndex.set(D.row[i] * D.nx + D.col[i], i);
+const down = new Int32Array(N);                         // index of the downstream cell, -1
+for (let i = 0; i < N; i++) {
+  const j = cellIndex.get((D.row[i] + D.drow[i]) * D.nx + (D.col[i] + D.dcol[i]));
+  down[i] = (D.drow[i] === 0 && D.dcol[i] === 0) || j === undefined ? -1 : j;
+}
+
+// ---------------------------------------------------------------- the camera
+const CAM_DIST = 2.4;                                   // camera distance, in map sizes
+const START = { tilt: 52, turn: 0, height: 100, zoom: 1, panx: 0, pany: 0 };
+let cam = { ...START };
+let view = { s: 1, ox: 0, oy: 0 };                      // unit -> screen fit
+let geo = null;                                         // per-camera cache
+
+function project(x, z, h) {
+  // ground (x, z) + height h -> unit screen coordinates (u right, v up) and depth
+  const a = cam.turn * Math.PI / 180, t = cam.tilt * Math.PI / 180;
+  const xr = x * Math.cos(a) - z * Math.sin(a), zr = x * Math.sin(a) + z * Math.cos(a);
+  const depth = CAM_DIST + zr * Math.sin(t) - h * Math.cos(t);
+  const up = zr * Math.cos(t) + h * Math.sin(t);
+  return [xr * CAM_DIST / depth, up * CAM_DIST / depth, depth];
+}
+const toScreen = (u, v) => [view.ox + u * view.s, view.oy - v * view.s];
+const hMax = () => 0.14 * cam.height / 100;             // the tallest wall, in map sizes
+const qRef = maxMean * 2.5;                              // discharge drawn at hMax
+const HEIGHT_POWER = 0.85;                               // ~linear: small rivers stay low
+
+function fit() {
+  // scale so the ground (and its tallest walls) fills the canvas, then zoom + pan
+  const w = map.clientWidth, h = map.clientHeight;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) for (const hh of [0, hMax() * 0.6]) {
+    const [u, v] = project(x * Math.abs(ex[1] - ex[0]) / span, z * Math.abs(ez[1] - ez[0]) / span, hh);
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const s = Math.min((w - 40) / (u1 - u0), (h - 30) / (v1 - v0)) * cam.zoom;
+  view = { s, ox: w / 2 - (u0 + u1) / 2 * s + cam.panx, oy: h / 2 + (v0 + v1) / 2 * s + cam.pany };
+}
+
+// the land as one small image (a pixel per grid cell), laid on the tilted ground in tiles:
+// each tile is two triangles, each drawn with the affine map of its three corners - close
+// enough to the perspective inside a tile, and a few hundred drawImage calls instead of
+// one polygon per cell
+let landImage = null;
+function makeLandImage() {
+  const c = document.createElement("canvas");
+  c.width = D.nx; c.height = D.ny;
+  const g = c.getContext("2d"), img = g.createImageData(D.nx, D.ny);
+  const hex = getComputedStyle(document.body).getPropertyValue("--slab").trim();
+  const col = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+  for (let k = 0; k < D.nx * D.ny; k++) {
+    if (!MASK[k]) continue;
+    img.data.set([col[0], col[1], col[2], 255], k * 4);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+function drawGround(g) {
+  landImage = landImage || makeLandImage();
+  g.imageSmoothingEnabled = false;
+  const T = Math.max(1, Math.ceil(Math.max(D.nx, D.ny) / 24));        // cells per tile side
+  const at = (px, py) => { const [u, v] = project(wx(px - 0.5), wz(py - 0.5), 0); return toScreen(u, v); };
+  for (let r0 = 0; r0 < D.ny; r0 += T) for (let c0 = 0; c0 < D.nx; c0 += T) {
+    const r1 = Math.min(D.ny, r0 + T), c1 = Math.min(D.nx, c0 + T);
+    const p = [[c0, r0], [c1, r0], [c1, r1], [c0, r1]], s = p.map(([x, y]) => at(x, y));
+    triangle(g, p[0], p[1], p[2], s[0], s[1], s[2]);
+    triangle(g, p[0], p[2], p[3], s[0], s[2], s[3]);
+  }
+}
+function triangle(g, p0, p1, p2, s0, s1, s2) {
+  // image triangle p -> screen triangle s: s = [a c e; b d f] * p
+  const det = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
+  if (!det) return;
+  const lin = (k) => [
+    ((s1[k] - s0[k]) * (p2[1] - p0[1]) - (s2[k] - s0[k]) * (p1[1] - p0[1])) / det,
+    ((s2[k] - s0[k]) * (p1[0] - p0[0]) - (s1[k] - s0[k]) * (p2[0] - p0[0])) / det];
+  const [a, c] = lin(0), [b, d] = lin(1);
+  const e = s0[0] - a * p0[0] - c * p0[1], f = s0[1] - b * p0[0] - d * p0[1];
+  const cx = (s0[0] + s1[0] + s2[0]) / 3, cy = (s0[1] + s1[1] + s2[1]) / 3;
+  const grow = q => { const L = Math.hypot(q[0] - cx, q[1] - cy) || 1; return [q[0] + (q[0] - cx) / L * 0.7, q[1] + (q[1] - cy) / L * 0.7]; };
+  g.save();
+  g.beginPath();                                          // clip, grown by 0.7 px: no seams
+  [s0, s1, s2].map(grow).forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]));
+  g.closePath(); g.clip();
+  g.transform(a, b, c, d, e, f);
+  g.drawImage(landImage, 0, 0);
+  g.restore();
+}
+
+function rebuild() {
+  // everything that depends only on the camera: the land slab, ground points, draw order
+  const dpr = window.devicePixelRatio || 1;
+  if (map.width !== Math.round(map.clientWidth * dpr) || map.height !== Math.round(map.clientHeight * dpr)) {
+    map.width = Math.round(map.clientWidth * dpr); map.height = Math.round(map.clientHeight * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fit();
+  const slab = document.createElement("canvas");
+  slab.width = map.width; slab.height = map.height;
+  const sc = slab.getContext("2d");
+  sc.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawGround(sc);
+  // ground points + perspective scale of every river cell, and the back-to-front order
+  const gx = new Float32Array(N), gy = new Float32Array(N), depth = new Float32Array(N);
+  const scale = new Float32Array(N), sx = new Float32Array(N), sy = new Float32Array(N);
+  const [, , d0] = project(0, 0, 0);
+  for (let i = 0; i < N; i++) {
+    const [u, v, d] = project(wx(D.col[i]), wz(D.row[i]), 0);
+    [gx[i], gy[i]] = toScreen(u, v); depth[i] = d; scale[i] = d0 / d;
+    // the screen direction "up" for this cell (for the wall tops) = project with height 1
+    const [u2, v2] = project(wx(D.col[i]), wz(D.row[i]), 1);
+    const [x2, y2] = toScreen(u2, v2);
+    sx[i] = x2 - gx[i]; sy[i] = y2 - gy[i];
+  }
+  const order = [...Array(N).keys()].sort((a, b) => depth[b] - depth[a]);   // far first
+  const a = cam.turn * Math.PI / 180;
+  // light from the north-west, turned with the map: shade a wall by its direction
+  const shade = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const j = down[i];
+    const ddx = j < 0 ? D.dcol[i] : D.col[j] - D.col[i], ddz = j < 0 ? -D.drow[i] : -(D.row[j] - D.row[i]);
+    const len = Math.hypot(ddx, ddz) || 1;
+    const nx = -ddz / len, nz = ddx / len;           // wall normal on the ground
+    const lx = Math.cos(a + 2.3), lz = Math.sin(a + 2.3);
+    shade[i] = Math.round((SHADES - 1) * (0.35 + 0.65 * Math.abs(nx * lx + nz * lz)));
+  }
+  geo = { slab, gx, gy, sx, sy, scale, order, shade };
+}
+
+// ---------------------------------------------------------------- state
+let t = 0, playing = false, last = null;
+const speeds = D.monthly ? [0.5, 1, 2, 4, 8] : [2, 5, 10, 18, 30, 60];
+const defaultSpeed = D.monthly ? 2 : 18;
+const stepWord = D.monthly ? "month" : "day";
+const perFrame = D.stride;
+for (const v of speeds) {
+  const o = document.createElement("option");
+  o.value = v; o.textContent = `${v} ${stepWord}${v === 1 ? "" : "s"}/s`;
+  if (v === defaultSpeed) o.selected = true;
+  $("speed").appendChild(o);
+}
+const densityShare = () => Math.pow(10, -4 + 3.3 * (1 - $("density").value / 100));
+
+function frameValues(i, f) {
+  // percentile + discharge / mean of cell i at fractional frame f (linear between frames)
+  const f0 = Math.floor(f), f1 = Math.min(F - 1, f0 + 1), a = f - f0;
+  const p = PCT[f0 * N + i] * (1 - a) + PCT[f1 * N + i] * a;
+  const c0 = REL[f0 * N + i], c1 = REL[f1 * N + i];
+  const r0 = c0 ? Math.pow(2, (c0 - 128) / 32) : 0, r1 = c1 ? Math.pow(2, (c1 - 128) / 32) : 0;
+  return [p, r0 * (1 - a) + r1 * a];
+}
+
+// ---------------------------------------------------------------- drawing
+const P = new Float32Array(N), Hpx = new Float32Array(N), Wd = new Float32Array(N);
+function draw() {
+  if (!PCT || !geo) return;
+  const w = map.clientWidth, h = map.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(geo.slab, 0, 0); ctx.restore();
+  const cellPx = cellW * view.s;
+  const wmax = Math.max(4, Math.min(16, cellPx * 1.4)), wmin = Math.min(0.6, wmax / 4);
+  const thr = densityShare(), H = hMax();
+  // this step's values: percentile, wall height (screen px at the cell), ribbon width
+  for (let i = 0; i < N; i++) {
+    if (share[i] < thr) { Hpx[i] = -1; continue; }
+    const [p, rel] = frameValues(i, t);
+    P[i] = p;
+    const q = rel * D.mean[i];
+    Hpx[i] = H * Math.pow(Math.min(2, q / qRef), HEIGHT_POWER);   // in map sizes
+    Wd[i] = (wmin + (wmax - wmin) * Math.pow(share[i], 0.62)) * geo.scale[i];
+  }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // 1) the ground ribbons (batched by colour + width)
+  const buckets = new Map();
+  for (let i = 0; i < N; i++) {
+    if (Hpx[i] < 0 || down[i] < 0 && D.drow[i] === 0 && D.dcol[i] === 0) continue;
+    const ci = rampIndex(P[i]) >> 2, wq = Math.round(Wd[i] * 4);
+    const key = ci * 1000 + wq;
+    let b = buckets.get(key);
+    if (!b) { b = { c: ci, w: wq / 4, path: new Path2D() }; buckets.set(key, b); }
+    const [x1, y1] = endPoint(i, 0);
+    b.path.moveTo(geo.gx[i], geo.gy[i]); b.path.lineTo(x1, y1);
+  }
+  for (const b of buckets.values()) {
+    ctx.strokeStyle = WALL[b.c * SHADES + 2]; ctx.lineWidth = Math.max(0.35, b.w);
+    ctx.stroke(b.path);
+  }
+  // 2) the walls, far to near: a quad from the ground line up to the water line, and a lit top
+  for (const i of geo.order) {
+    if (Hpx[i] < 0) continue;
+    const j = down[i];
+    const hA = Hpx[i], hB = j >= 0 && Hpx[j] >= 0 ? Hpx[j] : hA;
+    if (hA * view.s < 0.8 && hB * view.s < 0.8) continue;   // too low to be seen
+    if (j < 0 && D.drow[i] === 0 && D.dcol[i] === 0) continue;
+    const [bx, by] = endPoint(i, 0);
+    const ax = geo.gx[i], ay = geo.gy[i];
+    const [tax, tay] = [ax + geo.sx[i] * hA, ay + geo.sy[i] * hA];
+    const [tbx, tby] = endPoint(i, hB);
+    const ci = rampIndex(P[i]) >> 2;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(tbx, tby); ctx.lineTo(tax, tay); ctx.closePath();
+    ctx.fillStyle = WALL[ci * SHADES + geo.shade[i]]; ctx.fill();
+    ctx.strokeStyle = TOP[ci]; ctx.lineWidth = Math.max(0.6, Wd[i] * 0.7);
+    ctx.beginPath(); ctx.moveTo(tax, tay); ctx.lineTo(tbx, tby); ctx.stroke();
+  }
+  const fi = Math.round(t);
+  $("date").textContent = D.dates[Math.min(F - 1, fi)];
+  $("time").value = fi;
+  drawSpark();
+  if (tipCell !== null) showTip();
+}
+function endPoint(i, hh) {
+  // the screen point of the segment's downstream end at height hh (in map sizes)
+  const j = down[i];
+  if (j >= 0) return [geo.gx[j] + geo.sx[j] * hh, geo.gy[j] + geo.sy[j] * hh];
+  const [u, v] = project(wx(D.col[i] + D.dcol[i]), wz(D.row[i] + D.drow[i]), hh);
+  return toScreen(u, v);
+}
+
+// ---------------------------------------------------------------- outlet sparkline
+const Q = D.outlet_q;
+const qmax = Math.max(...Q.filter(v => v !== null)) || 1;
+function sizeSpark() {
+  const dpr = window.devicePixelRatio || 1;
+  spark.width = Math.round(spark.clientWidth * dpr); spark.height = Math.round(spark.clientHeight * dpr);
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function drawSpark() {
+  const w = spark.clientWidth, h = spark.clientHeight, top = 14;
+  sctx.clearRect(0, 0, w, h);
+  const xa = i => (F > 1 ? i / (F - 1) : 0) * w, ya = v => h - 2 - (v / qmax) * (h - top - 4);
+  const line = () => { sctx.beginPath(); Q.forEach((v, i) => { if (v === null) return; i ? sctx.lineTo(xa(i), ya(v)) : sctx.moveTo(xa(i), ya(v)); }); };
+  line(); sctx.lineTo(w, h); sctx.lineTo(0, h); sctx.closePath();
+  sctx.fillStyle = "rgba(29,78,92,.18)"; sctx.fill();
+  line(); sctx.strokeStyle = "rgba(29,78,92,.85)"; sctx.lineWidth = 1.2; sctx.stroke();
+  const fi = Math.min(F - 1, Math.round(t)), v = Q[fi];
+  sctx.fillStyle = "#1c2131"; sctx.fillRect(xa(t) - 0.75, top - 2, 1.5, h - top + 2);
+  if (v !== null) { sctx.beginPath(); sctx.arc(xa(t), ya(v), 3.5, 0, 7); sctx.fill(); }
+  $("sparklabel").textContent = `Discharge at the largest river cell: ${v === null ? "–" : fmt(v)} ${D.unit}`;
+}
+spark.addEventListener("click", e => {
+  const r = spark.getBoundingClientRect();
+  t = Math.max(0, Math.min(F - 1, (e.clientX - r.left) / r.width * (F - 1)));
+  draw();
+});
+
+// ---------------------------------------------------------------- tooltip
+let tipCell = null, tipXY = [0, 0];
+function fmt(v) { return v >= 100 ? Math.round(v).toLocaleString("en") : v.toPrecision(3); }
+function ordinal(n) { const s = ["th","st","nd","rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+function showTip() {
+  const i = tipCell, [p, rel] = frameValues(i, t), q = rel * D.mean[i];
+  const tip = $("tip");
+  tip.innerHTML = "";
+  const line = (text, bold) => { const d = document.createElement("div"); d.textContent = text; if (bold) d.style.fontWeight = 600; tip.appendChild(d); };
+  line(`≈ ${fmt(q)} ${D.unit}  ·  ${ordinal(Math.round(p))} percentile`, true);
+  line(`long-term mean ${fmt(D.mean[i])} ${D.unit}`);
+  const lon = X[D.col[i]], lat = Y[D.row[i]];
+  line(D.latlon ? `lon ${lon.toFixed(3)}  lat ${lat.toFixed(3)}` : `x ${lon.toFixed(0)}  y ${lat.toFixed(0)}`);
+  tip.style.display = "block";
+  tip.style.left = Math.min(tipXY[0] + 14, map.clientWidth - tip.offsetWidth - 6) + "px";
+  tip.style.top = Math.max(4, tipXY[1] - tip.offsetHeight - 10) + "px";
+}
+function pickCell(mx, my) {
+  // the shown river cell nearest to the mouse - its wall top or its ground point
+  let best = null, bestD = 12 * 12;
+  for (let i = 0; i < N; i++) {
+    if (Hpx[i] < 0) continue;
+    for (const hh of [0, Hpx[i]]) {
+      const x = geo.gx[i] + geo.sx[i] * hh - mx, y = geo.gy[i] + geo.sy[i] * hh - my;
+      const d = x * x + y * y;
+      if (d < bestD || (d === bestD && best !== null && D.mean[i] > D.mean[best])) { best = i; bestD = d; }
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- mouse: turn, tilt, zoom, pan
+let drag = null;
+map.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, y: e.clientY, turn: cam.turn, tilt: cam.tilt, panx: cam.panx, pany: cam.pany,
+           pan: e.button === 2 || e.shiftKey };
+  map.setPointerCapture(e.pointerId); map.classList.add("dragging");
+});
+map.addEventListener("pointermove", e => {
+  const r = map.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (drag) {
+    const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y;
+    if (drag.pan) { cam.panx = drag.panx + ddx; cam.pany = drag.pany + ddy; }
+    else {
+      cam.turn = ((drag.turn + ddx * 0.4 + 540) % 360) - 180;
+      cam.tilt = Math.max(0, Math.min(75, drag.tilt - ddy * 0.25));
+    }
+    syncSliders(); rebuild(); draw();
+    return;
+  }
+  if (!geo) return;
+  tipCell = pickCell(mx, my); tipXY = [mx, my];
+  if (tipCell === null) $("tip").style.display = "none"; else showTip();
+});
+map.addEventListener("pointerup", e => { drag = null; map.classList.remove("dragging"); });
+map.addEventListener("contextmenu", e => e.preventDefault());
+map.addEventListener("mouseleave", () => { tipCell = null; $("tip").style.display = "none"; });
+map.addEventListener("wheel", e => {
+  e.preventDefault();
+  const k = Math.exp(-e.deltaY * 0.0015);
+  const r = map.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  // zoom about the mouse
+  cam.panx = (cam.panx - (mx - map.clientWidth / 2)) * k + (mx - map.clientWidth / 2);
+  cam.pany = (cam.pany - (my - map.clientHeight / 2)) * k + (my - map.clientHeight / 2);
+  cam.zoom = Math.max(0.3, Math.min(30, cam.zoom * k));
+  rebuild(); draw();
+}, { passive: false });
+map.addEventListener("dblclick", () => resetView());
+function resetView() { cam = { ...START, height: cam.height }; syncSliders(); rebuild(); draw(); }
+function syncSliders() { $("tilt").value = Math.round(cam.tilt); $("turn").value = Math.round(cam.turn); $("height").value = cam.height; }
+$("tilt").addEventListener("input", e => { cam.tilt = Number(e.target.value); rebuild(); draw(); });
+$("turn").addEventListener("input", e => { cam.turn = Number(e.target.value); rebuild(); draw(); });
+$("height").addEventListener("input", e => { cam.height = Number(e.target.value); draw(); });
+$("reset").addEventListener("click", resetView);
+
+// ---------------------------------------------------------------- controls
+function setPlaying(on) {
+  playing = on; last = null;
+  $("play").textContent = on ? "❚❚ Pause" : "▶ Play";
+  if (on) requestAnimationFrame(tick);
+}
+function tick(now) {
+  if (!playing) return;
+  if (last !== null) {
+    t += Number($("speed").value) * (now - last) / 1000 / perFrame;
+    if (t > F - 1) t = 0;                            // loop
+  }
+  last = now;
+  draw();
+  requestAnimationFrame(tick);
+}
+$("play").addEventListener("click", () => setPlaying(!playing));
+$("time").addEventListener("input", e => { t = Number(e.target.value); draw(); });
+$("density").addEventListener("input", draw);
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
+  else if (e.code === "ArrowRight") { t = Math.min(F - 1, Math.floor(t) + 1); draw(); }
+  else if (e.code === "ArrowLeft") { t = Math.max(0, Math.ceil(t) - 1); draw(); }
+});
+window.addEventListener("resize", () => { if (PCT) { rebuild(); sizeSpark(); draw(); } });
+
+// ---------------------------------------------------------------- legend + texts
+(function legend() {
+  const bar = $("bar").getContext("2d");
+  for (let x = 0; x < 300; x++) { bar.fillStyle = rgb(RAMP[rampIndex(x / 299 * 100)]); bar.fillRect(x, 0, 1, 12); }
+  for (const p of [0, 10, 25, 50, 75, 90, 100]) {
+    const s = document.createElement("span"); s.style.left = (p * 3) + "px"; s.textContent = p;
+    $("ticks").appendChild(s);
+  }
+})();
+$("kicker").textContent = `CWatM · River pulse · ${D.file}`;
+if (!D.title) $("title").textContent = D.file;
+const step = D.stride > 1 ? ` · every ${D.stride}. ${stepWord} shown` : "";
+$("sub").textContent = `${D.dates[0]} – ${D.dates[F - 1]} · ${D.n_steps} ${stepWord}s${step} · `
+  + `${N.toLocaleString("en")} river cells · drag to turn and tilt, wheel to zoom, right-drag to move`;
+$("credit").textContent = `River network from ${D.network}. Colours after mapped.earth's River Pulse. `
+  + `Made with the CWatM GUI plugin "Map animator".`;
+$("time").max = F - 1;
+
+(async function init() {
+  if (typeof DecompressionStream === "undefined") {
+    $("msg").textContent = "This browser is too old for this page (no DecompressionStream). Please open it in a current Chrome, Edge or Firefox.";
+    return;
+  }
+  [PCT, REL, MASK] = await Promise.all([inflate(D.pct), inflate(D.rel), inflate(D.mask)]);
+  $("msg").remove();
+  // a link may name a step and a view: #date=2015-03-01&tilt=40&turn=20 (a step = start paused)
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const want = hash.has("date") ? D.dates.findIndex(d => d >= hash.get("date"))
+             : hash.has("frame") ? Number(hash.get("frame")) : NaN;
+  const start = Number.isFinite(want) && want >= 0 ? Math.min(F - 1, want) : null;
+  if (start !== null) t = start;
+  for (const k of ["tilt", "turn", "height"]) if (hash.has(k)) cam[k] = START[k] = Number(hash.get(k));
+  syncSliders();
+  rebuild(); sizeSpark(); draw();
+  setPlaying(start === null);
+})();
+</script>
+</body>
+</html>

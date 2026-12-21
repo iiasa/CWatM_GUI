@@ -569,7 +569,7 @@ class NetcdfWindow(NetcdfDataBase):
     def _build_menubar(self, layout):
         """File (Save HTML) and Action (Fast Display Timeserie / Total Timeseries /
         Compare A-B) menus, plus a top-level Display action (not a dropdown - opens
-        the appearance-settings window directly, like the main window's CWatM AI)."""
+        the appearance-settings window directly, like the main window's CWatM Academy)."""
         mbar = QMenuBar(self)
         mbar.setStyleSheet(
             f"QMenuBar {{ background-color: {theme.c('menubar_bg')}; "
@@ -628,7 +628,7 @@ class NetcdfWindow(NetcdfDataBase):
             "Save the map of the shown day (or month/year) as a GeoTIFF")
 
         # "Display" - a clickable menu-bar button (a top-level QAction fires on click
-        # instead of opening a dropdown), same pattern as the main window's CWatM AI.
+        # instead of opening a dropdown), same pattern as the main window's CWatM Academy.
         self._display_action = mbar.addAction("Display")
         self._display_action.setToolTip(
             "Colour scale and Basemap for this map")

@@ -41,6 +41,8 @@ from src.gui.components.settings_check import SettingsCheckMixin
 from src.gui.components.find_replace import FindReplaceMixin
 from src.gui.components.main_window_styles import MainWindowStyleMixin
 from src.gui.components.account_ui import AccountMixin
+from src.gui.components.claude_control import ClaudeControlMixin
+from src.gui.components.plugin_menus import PluginMenusMixin
 
 # Startup-cost note (report §4.1): basin_viewer (numpy/xarray/rasterio +
 # QtWebEngine) and check_data_window (cwatm.run_cwatm -> pandas/netCDF4)
@@ -111,7 +113,7 @@ class _LeftPanelFitter(QObject):
 class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                       OutputBoxMixin, SettingsTabsMixin,
                       SettingsCheckMixin, FindReplaceMixin, MainWindowStyleMixin,
-                      AccountMixin, QMainWindow):
+                      AccountMixin, ClaudeControlMixin, PluginMenusMixin, QMainWindow):
     """Main application window for CWatM GUI.
     
     This class orchestrates all GUI components and manages user interactions
@@ -1426,7 +1428,9 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         ``background=True`` (loading a file, saving, changing the working directory) does
         the work in a thread: the window stays usable, the mask is None until the
         build is done and ``_on_mask_built`` then redoes the gauge check and the small
-        map. Every other caller (Set max Gauge, Show Basin) builds at once."""
+        map. Without it the build runs at once in the GUI thread, unlocked: only for a
+        caller that knows no background build can run (Set max Gauge and Show Basin's Copy
+        Mask use claim_mask_build + busy_load.run_with_busy_dialog instead)."""
         content = self._live_content()
         maskmap = self.maskmap_field.text().strip() if getattr(self, "maskmap_field", None) else ""
         # Guard on "a build was attempted for this MaskMap", NOT on "a mask exists":
@@ -1438,16 +1442,44 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if not force and self._mask_context_built and maskmap == self._mask_context_key:
             return  # MaskMap unchanged - keep the cached result (mask or None)
         settings_file = self.file_manager.get_current_file_path()
-        # a build still running for an older state is now stale: its result is dropped
-        self._mask_build_token = getattr(self, "_mask_build_token", 0) + 1
         if background:
+            # a build still running for an older state is now stale: its result is dropped
+            self._mask_build_token = getattr(self, "_mask_build_token", 0) + 1
             self._start_mask_build(settings_file, content, maskmap)
             return
         from src.gui.widgets.basin_viewer import build_mask_context  # lazy (§4.1)
-        self._mask_context = build_mask_context(settings_file, content)
+        token = self.claim_mask_build(maskmap)
+        self.install_mask_context(token, build_mask_context(settings_file, content))
+
+    def claim_mask_build(self, maskmap):
+        """A caller builds the mask for ``maskmap`` itself, at once (the sync branch above,
+        Show Basin's Copy Mask in a thread behind a busy dialog). Every background build
+        still running is now stale - also the active tab's, whose result
+        ``_on_mask_built`` would otherwise still take - and a field edit with the same
+        MaskMap starts no second build meanwhile. Returns the token for
+        ``install_mask_context``."""
+        self._mask_build_token = getattr(self, "_mask_build_token", 0) + 1
+        tabs = getattr(self, "_tabs", None)
+        index = getattr(self, "_active_tab_index", 0)
+        if tabs and 0 <= index < len(tabs):
+            tabs[index].mask_build_token = self._mask_build_token
         self._mask_context_key = maskmap
         self._mask_context_built = True
-        self._note_mask_missing(maskmap)
+        return self._mask_build_token
+
+    def install_mask_context(self, token, context):
+        """Use the mask of a ``claim_mask_build``; False (nothing changed) when a newer
+        build was claimed or started since."""
+        if token != getattr(self, "_mask_build_token", None):
+            return False
+        self._mask_context = context
+        self._note_mask_missing(self._mask_context_key)
+        return True
+
+    def release_mask_build(self):
+        """A claimed build was cancelled: build the mask in the background instead."""
+        self._mask_context_built = False
+        self._rebuild_mask_cache(background=True)
 
     def _note_mask_missing(self, maskmap):
         # Small hint when a MaskMap is defined but its mask could not be built
@@ -1469,6 +1501,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         tab = tabs[index] if tabs and 0 <= index < len(tabs) else None
         builder = MaskContextBuilder(self)
         token = self._mask_build_token
+        if tab is not None:
+            tab.mask_build_token = token          # this tab's newest build (_on_mask_built)
         builder.built.connect(lambda tok, ctx, t=tab, b=builder: self._on_mask_built(tok, ctx, t, b))
         self._mask_builders = getattr(self, "_mask_builders", []) + [builder]
         if maskmap:
@@ -1476,15 +1510,23 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         builder.start(token, settings_file, content)
 
     def _on_mask_built(self, token, context, tab, builder):
-        """A background mask build finished (GUI thread). A stale one (newer build
-        started, other MaskMap) is dropped; a result for a tab that is no longer the
-        active one is stored in that tab."""
+        """A background mask build finished (GUI thread). A stale one (a newer build was
+        started for the same tab) is dropped; a result for a tab that is no longer the
+        active one is stored in that tab.
+
+        Stale is judged **per tab**: at start, "Load previous settings" opens every tab
+        one after the other, each starting its own build - with one window-wide counter
+        every build but the last was dropped, and the tab shown first kept "built, no
+        mask" (the approximate grey picture, no gauge check) until Save rebuilt it."""
         try:
             self._mask_builders.remove(builder)
         except ValueError:
             log.debug("mask builder already released", exc_info=True)
         builder.deleteLater()
-        if token != self._mask_build_token:
+        if tab is not None:
+            if getattr(tab, "mask_build_token", None) != token:
+                return
+        elif token != self._mask_build_token:
             return
         tabs = getattr(self, "_tabs", None)
         index = getattr(self, "_active_tab_index", 0)
@@ -1591,8 +1633,16 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             grid_file = asset_path("academy_ups_30min.nc")
             captured = io.StringIO()
             if os.path.exists(grid_file):
-                with contextlib.redirect_stderr(captured):   # the loader reports to stderr
-                    data, lats, lons = load_ups_grid()
+                from src.gui.utils.netcdf_lock import try_netcdf
+                # GUI thread: never read NetCDF while a background build is inside HDF5
+                # (not thread-safe - crashed the exe in hdf5.dll), and never wait for it
+                # either; the finished build redraws the map (_on_mask_built). Not cached.
+                with try_netcdf() as free:
+                    if not free:
+                        self._approx_error = "the basin mask is being built"
+                        return None
+                    with contextlib.redirect_stderr(captured):   # loader reports to stderr
+                        data, lats, lons = load_ups_grid()
             else:
                 data = lats = lons = None
                 captured.write("file not found: " + grid_file)
@@ -1819,15 +1869,50 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         if not self.file_manager.has_file_loaded():
             self.status_bar.showMessage("No file loaded")
             return
-        # Make sure the in-memory mask is available
-        self._rebuild_mask_cache()
         try:
             content = self.original_content or self.text_display.get_content()
         except Exception:
             content = ""
         settings_file = self.file_manager.get_current_file_path()
-        from src.gui.widgets.basin_viewer import find_largest_ups_gauge  # lazy (§4.1)
-        result = find_largest_ups_gauge(settings_file, content, self._mask_context)
+        live = self._live_content()
+        maskmap = self.maskmap_field.text().strip() if getattr(self, "maskmap_field", None) else ""
+        # The mask: the cached one, the background build still running for it, or a new
+        # build. ups.nc and the mask are read in a thread under NETCDF_LOCK behind a busy
+        # dialog (busy_load.py): in the GUI thread they overlapped the background build -
+        # HDF5 and CWatM's mask routine cannot run twice at once, the GUI crashed.
+        token = running = None
+        cached = None
+        if self._mask_context_built and maskmap == self._mask_context_key:
+            cached = self._mask_context
+            if cached is None:
+                running = next((b for b in reversed(getattr(self, "_mask_builders", []))
+                                if b.token == self._mask_build_token), None)
+        else:
+            token = self.claim_mask_build(maskmap)
+
+        def work():
+            from src.gui.widgets.basin_viewer import (  # lazy (§4.1)
+                build_mask_context, find_largest_ups_gauge)
+            context = cached
+            # holding the lock, a background build is either over or not started; it is
+            # never waited for (it needs the lock itself)
+            if running is not None and running.finished.is_set():
+                context = running.context
+            if context is None and (token is not None or running is not None):
+                context = build_mask_context(settings_file, live)
+            return context, find_largest_ups_gauge(settings_file, content, context)
+
+        from src.gui.utils.busy_load import run_with_busy_dialog
+        done = run_with_busy_dialog(self, "Set max Gauge",
+                                    "Finding the cell with the largest upstream area...", work)
+        if done is None:                         # cancelled, or failed (already said)
+            if token is not None:
+                self.release_mask_build()
+            self.status_bar.showMessage("Set max Gauge: not done")
+            return
+        context, result = done
+        if token is not None:
+            self.install_mask_context(token, context)
         if result is None:
             self.status_bar.showMessage(
                 "Set max Gauge: could not determine a gauge location "
@@ -2508,6 +2593,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         make_links_safe(browser)        # #anchors scroll, web links open, no programs
         browser.document().setBaseUrl(QUrl.fromLocalFile(os.path.dirname(doc_path) + os.sep))
         browser.setMarkdown(md)  # html-safe: our own bundled documentation files
+        from src.gui.utils.doc_style import prettify
+        prettify(browser.document(), base_pt=max(browser.font().pointSizeF(), 10.5))
         layout.addWidget(browser)
         dlg.exec()
 
@@ -2972,7 +3059,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 # RUN CWatM button - saturated blue "ready" state (readable in
                 # every theme; run_controller uses the same style after a run)
                 self.set_cwatm_button_ready_state()
-                
+                self._plugin_event("settings_loaded",
+                                   {"path": self.file_manager.get_current_file_path()})
 
     def parse_file(self, target_line=None, expand_all=True, show_status=False,load=False,content=""):
         """Apply settings content to the editor and the left-panel fields.
@@ -3279,6 +3367,7 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
                 self.run_cwatm_button.setStyleSheet(self._run_button_idle_style())
             # editors + gutters of EVERY tab, clock, output box
             self._style_tab_chrome()          # tab bar + the '+' tab
+            self._style_claude_indicator()    # the ● Claude label (claude_control.py)
             for _tab in getattr(self, "_tabs", []):
                 _tab.editor.setStyleSheet(self._editor_style())
                 _tab.editor.retheme()
@@ -3552,40 +3641,6 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
         except Exception as e:
             print(f"Error opening Full Waterbalance analysis: {str(e)}", file=sys.stderr)
 
-    def open_cwatm_ai(self):
-        """CWatM AI button: open the Gemini NotebookLM chat window (lazy import so
-        notebooklm/httpx never load at startup - fast-startup rule)."""
-        try:
-            from src.gui.widgets.notebooklm_window import open_cwatm_ai
-            open_cwatm_ai(parent=self)
-        except Exception as e:
-            print(f"Error opening CWatM AI: {str(e)}", file=sys.stderr)
-            try:
-                from PySide6.QtWidgets import QMessageBox
-                QMessageBox.warning(
-                    self, "CWatM AI",
-                    "Could not open CWatM AI.\n\n"
-                    "The 'notebooklm-py' package may not be installed:\n"
-                    "    pip install notebooklm-py[cookies]\n\n" + str(e))
-            except Exception:
-                log.debug("open_cwatm_ai: ignored", exc_info=True)
-
-    # -------------------------------------------- CWatM AI <-> settings bridge
-    def ai_current_settings_line(self):
-        """Text of the settings editor's current cursor line (or the selection if
-        any), for CWatM AI 'explain this line'. Empty string if no editor."""
-        ed = getattr(self, "text_area", None)
-        if ed is None:
-            return ""
-        cur = ed.textCursor()
-        if cur.hasSelection():
-            # QTextCursor.selectedText() joins lines with U+2029 (PARAGRAPH SEPARATOR),
-            # not a newline. Written as an escape so the source holds no literal
-            # separator: str.splitlines() breaks on one and the tokenizer does not,
-            # which puts every line-based tool one line out of step from here on.
-            return cur.selectedText().replace('\u2029', '\n').strip()
-        return cur.block().text().strip()
-
     def open_compare_settings(self):
         """Tools ▸ Compare settings: side-by-side diff of the current settings file
         and another one (loaded in the window)."""
@@ -3738,6 +3793,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             # inside the MaskMap (force so the check is always fresh, like on load).
             self._rebuild_mask_cache(force=True, background=True)
             self._update_warnings()
+            self._plugin_event("settings_saved",
+                               {"path": self.file_manager.get_current_file_path()})
         else:
             self.status_bar.showMessage(message)
 
@@ -3974,6 +4031,15 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
 
         # Let a pending account request finish and close its HTTP client
         self._stop_account_worker()
+
+        # Plugins: gui_closing, then every plugin thread is asked to end (daemon threads,
+        # so a plugin that does not end cannot keep the GUI from closing)
+        manager = getattr(self, "plugin_manager", None)
+        if manager is not None:
+            try:
+                manager.shutdown()
+            except Exception:
+                log.warning("plugin shutdown failed", exc_info=True)
 
         # Accept the close event
         event.accept()

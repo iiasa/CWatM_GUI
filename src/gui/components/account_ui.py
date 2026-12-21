@@ -51,6 +51,9 @@ _STATUS_OPS = {"restore", "login", "get_status", "update_profile", "buy",
                "touch_activity", "reset_history"}
 # ...of those, the ones that start a session: the offline queue is sent after them.
 _LOGIN_OPS = {"restore", "login"}
+# earlier runs' locations sent at one login: below the service's 20 a day per user
+# (game.LOCATIONS_PER_DAY), so the runs of that day still have room
+_LOCATIONS_PER_LOGIN = 15
 # Interactive logins after which the one-time run-location question is asked.
 _ASK_LOCATION_OPS = {"login"}
 # award_run answers that settle a run for good (anything else = try again later).
@@ -757,7 +760,59 @@ class AccountMixin:
                 bool(value) != self._shares_locations():
             self.account_worker().submit("update_profile", share_locations=bool(value))
 
-    def _report_location(self, gauge):
+    # ---- the leaderboard opt-in: one setting, two faces ---------------------------------
+    # Preferences ▸ Account and the account window (menu-bar account button) both show and
+    # change the profile's show_on_leaderboard through these methods, so they always agree.
+    def _leaderboard_decided_key(self):
+        return f"account/leaderboard_decided/{account_runs.user_key(self._account_username())}"
+
+    def account_leaderboard_decided(self):
+        """The user has saved a leaderboard choice once on this computer; until then the
+        tick is shown ticked (the default) in both windows."""
+        return bool(self._settings.value(self._leaderboard_decided_key(), False, type=bool))
+
+    def account_mark_leaderboard_decided(self):
+        if self._account_username():
+            self._settings.setValue(self._leaderboard_decided_key(), True)
+
+    def account_leaderboard_saved(self):
+        """The choice the points service has (False while logged out)."""
+        profile = (self.account_status() or {}).get("profile") or {}
+        return bool(profile.get("show_on_leaderboard"))
+
+    def account_show_on_leaderboard(self):
+        """What the leaderboard tick shows: the saved choice, else ticked (the default).
+        False while logged out."""
+        profile = (self.account_status() or {}).get("profile")
+        if profile is None:
+            return False
+        return bool(profile.get("show_on_leaderboard")) or not self.account_leaderboard_decided()
+
+    def _set_show_on_leaderboard(self, value):
+        """Preferences ▸ Account ▸ Show me on the leaderboard. Opting in needs a display
+        name: the one saved, else the full name, else the user name."""
+        if self._account_state != "logged_in":
+            return
+        self.account_mark_leaderboard_decided()
+        profile = (self.account_status() or {}).get("profile") or {}
+        if bool(value) == bool(profile.get("show_on_leaderboard")):
+            return
+        kwargs = {"show_on_leaderboard": bool(value)}
+        if value and not (profile.get("display_name") or "").strip():
+            kwargs["display_name"] = (profile.get("full_name") or profile.get("username")
+                                      or "CWatM user").strip()[:40]
+        self.account_worker().submit("update_profile", **kwargs)
+
+    def _refresh_account_window(self, status):
+        """An open account window follows a profile change made in Preferences."""
+        win = getattr(self, "_account_window", None)
+        try:
+            if win is not None and win.isVisible() and isinstance(status, dict):
+                win._fill(status)
+        except RuntimeError:
+            log.debug("account window already gone", exc_info=True)
+
+    def _report_location(self, gauge, settings_hash=None):
         """An AWARDED run's first gauge -> the anonymous run-location count (consent
         only). Sent as its own request, never inside award_run: the server stores it
         without any user, and the two must not be joinable."""
@@ -766,6 +821,44 @@ class AccountMixin:
         loc = account_runs.location_of({"gauge": gauge}) if gauge else None
         if loc is not None:
             self.account_worker().submit("record_location", loc[0], loc[1])
+            if settings_hash:
+                self._mark_location_sent(settings_hash)
+
+    # the setups whose location this computer already sent, per user - so the catch-up
+    # below sends each counted setup once (the server stores no user, it cannot tell)
+    def _locations_sent_key(self):
+        return f"account/locations_sent/{account_runs.user_key(self._account_username())}"
+
+    def _locations_sent(self):
+        value = self._settings.value(self._locations_sent_key(), []) or []
+        return set([value] if isinstance(value, str) else value)
+
+    def _mark_location_sent(self, settings_hash):
+        sent = self._locations_sent()
+        if settings_hash not in sent:
+            sent.add(settings_hash)
+            self._settings.setValue(self._locations_sent_key(), sorted(sent))
+
+    def _send_earlier_locations(self):
+        """With location sharing on: the locations of this user's runs that earned a point
+        BEFORE (counted while sharing was off, or lost by a restart of the service), each
+        setup once - so Info ▸ World Map shows where CWatM has been used. The service
+        takes at most LOCATIONS_PER_DAY a day per user; the rest follows at a later login."""
+        if self._account_state != "logged_in" or not self._shares_locations():
+            return
+        sent = self._locations_sent()
+        budget = _LOCATIONS_PER_LOGIN
+        for item in reversed(account_runs.confirmed_for(self._account_username())):
+            h = item.get("settings_hash")
+            loc = account_runs.location_of(item)
+            if not h or h in sent or loc is None:
+                continue
+            if budget <= 0:
+                break
+            budget -= 1
+            self.account_worker().submit("record_location", loc[0], loc[1])
+            self._mark_location_sent(h)
+            sent.add(h)
 
     def _ask_location_consent(self):
         """Once per user and computer, at an interactive login: may the first gauge
@@ -911,11 +1004,16 @@ class AccountMixin:
         user = self._account_username()
         if not user:
             return 0
+        # runs re-sent in the background after a login (_heal_lost_points) are left out:
+        # they are not new, and counting them made the button count down from e.g. 45
+        quiet = self._quiet_uids()
         waiting = set()
         for item in account_runs.pending_for(user):
-            waiting.add((item.get("meta") or {}).get("settings_hash") or item["uid"])
+            if item["uid"] not in quiet and not str(item["uid"]).startswith("restore-"):
+                waiting.add((item.get("meta") or {}).get("settings_hash") or item["uid"])
         for uid, meta, _user, _gauge in self._award_fifo:
-            waiting.add((meta or {}).get("settings_hash") or uid)
+            if uid not in quiet:
+                waiting.add((meta or {}).get("settings_hash") or uid)
         return len(waiting)
 
     def _heal_lost_points(self, status):
@@ -925,12 +1023,19 @@ class AccountMixin:
         service really answered with its points. The Journal of Runs counts as memory too,
         so the older runs come back without pressing Preferences ▸ Account ▸ Re-send."""
         user = self._account_username()
-        if not user or "earned_points" not in (status or {}) \
+        if not user or not isinstance(status, dict) \
                 or getattr(self, "_healed_for", None) == user:
             return
+        if "counted_runs" in status:
+            server_runs = max(0, int(status.get("counted_runs") or 0))
+        elif "earned_points" in status:
+            # an older service: estimate. A completed Academy level is always a paid one,
+            # so this can only show too MANY runs - it never resends what the service has
+            academy = len((status.get("profile") or {}).get("academy_completed") or [])
+            server_runs = max(0, int(status.get("earned_points") or 0) - 5 * academy)
+        else:
+            return
         self._healed_for = user
-        academy = len((status.get("profile") or {}).get("academy_completed") or [])
-        server_runs = max(0, int(status.get("earned_points") or 0) - 5 * academy)
         known = account_runs.confirmed_for(user)
         # the Journal of Runs knows the older runs, from before the durable list existed
         journal = []
@@ -1066,7 +1171,7 @@ class AccountMixin:
                 self._account_note(line)
         if status == "awarded":
             # only a run that earned a point goes on the run-location map
-            self._report_location(gauge)
+            self._report_location(gauge, (meta or {}).get("settings_hash"))
             if self._account_state == "logged_in":
                 # points + badges changed: refresh the button (next badge included)
                 self.account_worker().submit("get_status")
@@ -1150,6 +1255,7 @@ class AccountMixin:
                 self._heal_lost_points(result)
                 self._send_pending_awards()
                 self._claim_pending_reward()
+                self._send_earlier_locations()
                 # a login = CWatM GUI is used: record the point decay due, restart the
                 # clock (the answer is a status - handled just above) and send the
                 # privacy notice the user agreed to (the proof of consent)
@@ -1161,6 +1267,11 @@ class AccountMixin:
                 note = decay_message(result)
                 if note:
                     self._account_note(note)
+            if op == "update_profile":
+                # sharing just switched on (account window / Preferences / the question):
+                # the earlier runs follow at once
+                self._send_earlier_locations()
+                self._refresh_account_window(result)
             if op in _ASK_LOCATION_OPS:
                 # after the login dialog has closed
                 QTimer.singleShot(400, self._ask_location_consent)

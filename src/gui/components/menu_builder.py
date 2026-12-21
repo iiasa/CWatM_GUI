@@ -315,6 +315,10 @@ class MenuBuilderMixin:
             "Shows the full waterbalance but needs the waterbalance.csv")
         full_wb_action.triggered.connect(self.open_full_waterbalance_analysis)
 
+        # Plugins menu (right of Analyse) - one sub-menu per plugin, hidden until a
+        # plugin adds an item (plugin_menus.py)
+        plugins_menu = self._build_plugins_menu(menu_bar)
+
         # --- Group divider: between "analyse results" and "Help & Info" ---
         self._add_menubar_separator(menu_bar)
 
@@ -330,24 +334,18 @@ class MenuBuilderMixin:
             "All GUI settings - output, startup, display, editor, run history")
         prefs_action.triggered.connect(lambda: self.open_preferences())
         self._preferences_action = prefs_action
+        # Configure ▸ Plugins… - the Plugins window (plugin_menus.py, plugins_window.py)
+        self._build_configure_plugins_action(configure_menu)
 
         self._init_configure_state()
 
-        # "CWatM Academy" - a clickable menu-bar button (same pattern as CWatM AI
-        # below), placed left of it. Opens the ten-level guided tour. Kept
-        # referenced so PySide cannot GC it.
+        # "CWatM Academy" - a clickable menu-bar button (a top-level QAction fires on
+        # click instead of opening a dropdown), placed left of Help. Opens the
+        # ten-level guided tour. Kept referenced so PySide cannot GC it.
         self._academy_action = menu_bar.addAction("CWatM Academy")
         self._academy_action.setToolTip(
             "A guided, ten-level introduction to the CWatM GUI")
         self._academy_action.triggered.connect(lambda: self.open_academy())
-
-        # "CWatM AI" - a clickable menu-bar button (a top-level QAction fires on
-        # click instead of opening a dropdown), placed left of Help. Opens the
-        # Gemini NotebookLM chat window. Kept referenced so PySide cannot GC it.
-        self._cwatm_ai_action = menu_bar.addAction("CWatM AI")
-        self._cwatm_ai_action.setToolTip(
-            "Ask questions about CWatM, answered by Google NotebookLM (Gemini)")
-        self._cwatm_ai_action.triggered.connect(lambda: self.open_cwatm_ai())
 
         # Help menu — displays the documentation (Markdown)
         help_menu = menu_bar.addMenu("Help")
@@ -358,6 +356,12 @@ class MenuBuilderMixin:
         faq_action = help_menu.addAction("FAQ")
         faq_action.setToolTip("Common questions & troubleshooting")
         faq_action.triggered.connect(lambda: self.show_faq())
+        plugins_doc_action = help_menu.addAction("Writing plugins")
+        plugins_doc_action.setToolTip("How to write a plugin for the CWatM GUI")
+        plugins_doc_action.triggered.connect(
+            lambda: self.show_documentation("CWatM_GUI_Plugins.md",
+                                            "CWatM GUI — Writing plugins"))
+        self._plugins_doc_action = plugins_doc_action
         privacy_action = help_menu.addAction("Privacy policy")
         privacy_action.setToolTip(
             "What CWatM GUI stores and sends, and what the optional CWatM account stores")
@@ -366,6 +370,12 @@ class MenuBuilderMixin:
         homepage_action.setToolTip("Open the CWatM homepage in your web browser")
         homepage_action.triggered.connect(
             lambda: QDesktopServices.openUrl(QUrl("https://cwatm.iiasa.ac.at")))
+        forum_action = help_menu.addAction("CWatM GUI Forum")
+        forum_action.setToolTip("Questions, problems and ideas about the CWatM GUI "
+                                "(GitHub issues, in your web browser)")
+        forum_action.triggered.connect(
+            lambda: QDesktopServices.openUrl(
+                QUrl("https://github.com/iiasa/CWatM_GUI/issues")))
 
         # Create Info menu and place it on the right side
         info_menu = menu_bar.addMenu("Info")
@@ -405,6 +415,7 @@ class MenuBuilderMixin:
         corner_lay = QHBoxLayout(corner)
         corner_lay.setContentsMargins(0, 0, 0, 0)
         corner_lay.setSpacing(2)
+        corner_lay.addWidget(self._create_claude_indicator())   # claude_control.py
         corner_lay.addWidget(self._create_shop_button())
         corner_lay.addWidget(self._create_account_button())
         corner_lay.addWidget(prefs_button)
@@ -423,7 +434,8 @@ class MenuBuilderMixin:
         # "Internal C++ object (QAction) already deleted" errors.
         self._menus = [file_menu, settings_menu,
                        tools_menu, run_menu, configure_menu,
-                       analyse_menu, watercycle_menu, help_menu, info_menu]
+                       analyse_menu, watercycle_menu, help_menu, info_menu,
+                       plugins_menu]
         # Entries a **Beginner** does not see (Skill of user). The level restricts the
         # settings sections shown in the editor; the same idea applied to the menus -
         # everything a beginner has no use for yet, and could set up wrongly, is out of
@@ -439,6 +451,7 @@ class MenuBuilderMixin:
             flowdiagram_action, full_wb_action,                 # Analyse
             chord_action, mean_fluxes_action,                   # (tests, see above)
             annual_bars_action,
+            self._plugins_doc_action,                           # Help (plugins)
         ]
         # Entries only an **Expert** sees. Compare Tab works on the settings-file
         # tabs, and those are Expert-only themselves (Preferences ▸ Use Tabs ×
@@ -490,6 +503,8 @@ class MenuBuilderMixin:
             self._settings.value("editor/bookmark_change", False, type=bool))
         # Tooltip reverse: the app-wide QToolTip rule (no-op when off)
         self._apply_tooltip_style()
+        # Claude control (Preferences ▸ Claude): serve when ticked - claude_control.py
+        self._init_claude_control()
 
     def _set_theme_mode(self, key):
         """Configure ▸ Mode: switch the whole GUI to the chosen colour theme,
@@ -610,6 +625,8 @@ class MenuBuilderMixin:
                 action.setEnabled(level == "Expert")
             except RuntimeError:
                 log.debug("level: expert-only action already gone", exc_info=True)
+        # The plugin menus: none for a Beginner (plugin_menus.py)
+        self._update_plugin_menus_visibility()
         # A section title with nothing left under it is noise - hide it too.
         headers = set(getattr(self, "_section_headers", []))
         if not headers:

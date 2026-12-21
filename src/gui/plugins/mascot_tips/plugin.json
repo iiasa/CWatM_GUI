@@ -1,0 +1,10 @@
+{
+  "id": "mascot_tips",
+  "name": "Mascot tips",
+  "version": "1.0",
+  "author": "CWatM team, IIASA",
+  "description": "The GUI's animals give short tips about the settings file you load or save and about the run you just finished - e.g. 'this run has no reservoirs switched on', a cold start without spin-up, a run without discharge output. The tips come from fixed rules inside the plugin; nothing is sent anywhere. Plugins > Mascot tips > Give me a tip shows the next one, Show all tips lists them.",
+  "plugin_api": 1,
+  "entry": "main.py",
+  "permissions": ["read_settings"]
+}

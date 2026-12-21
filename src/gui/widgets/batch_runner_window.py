@@ -357,7 +357,7 @@ class BatchRunnerWindow(GeometryMemoryMixin, QDialog):
         all) - the rest of the old button row became menus; Run all / Stop all stayed
         (also) as buttons, added below the table in _build_ui. Preferences (Parallel
         runs / Stop on first failure / Skip finished) is a top-level clickable action -
-        same pattern as the main window's CWatM AI / Display - opening a small buffered
+        same pattern as the main window's CWatM Academy / Display - opening a small buffered
         dialog (OK/Cancel/Apply, like the main window's Configure > Preferences)
         instead of a dropdown, since there is only the one destination. Close was a
         plain button before; the window still closes via its title-bar X

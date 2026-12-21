@@ -11,7 +11,6 @@ Developer reference for producing `CWatM_GUI.exe`, `CWatM_model.exe` and
 - **dask** (`xr.open_dataset(path, chunks={})` in the NetCDF viewer) — parallelises
   chunked point-series reads for Total Timeseries / Flow duration / Flow regime on a
   large `.nc`; trimmed in the frozen build (below).
-- **notebooklm-py** + **playwright** — CWatM AI and its login (needs Python ≥ 3.10).
 - **keyring** (+ `pywin32-ctypes` on Windows, `SecretStorage`/`jeepney` on Linux) — keeps
   the Accelerator login token of the optional CWatM account; imported lazily by
   `accelerator_store.py` only. Bundled into the **GUI exe only** (`account_*` in
@@ -54,14 +53,9 @@ The **one-folder** build (faster startup, easier debugging than a single-file ex
   (`pd.read_excel`) import it lazily.
 - **`requests`** (+ `certifi`/`urllib3`/`charset_normalizer`/`idna`) for the GUI's
   `osmtile://` tile/WMS fetching.
-- **CWatM AI** (GUI exe only): `collect_all` for `notebooklm`,
-  `httpx`/`httpcore`/`h11`/`anyio`/`sniffio`, `rich`, `markdown_it`/`mdurl`/`pygments`,
-  `filelock`, `playwright`/`greenlet`/`pyee` (+ `copy_metadata` for the version-reading
-  ones). playwright has **no PyInstaller hook**: `collect_all` brings its driver
-  (`node.exe` + package, ~105 MB) as data. **Login** works frozen through the exe's
-  `--notebooklm-browser-login <browser>`
-  self-dispatch, opening the **installed** browser — nothing downloaded. `rookiepy` is
-  excluded (no browser cookies are read).- **MODFLOW coupling** (`flopy` + its `matplotlib` stack — `contourpy`/`kiwisolver`/
+- The removed CWatM AI chat's libraries (`notebooklm`, `playwright`, `pyee`) and
+  `rookiepy` are **excluded**, so a stray install in the build venv is never bundled.
+- **MODFLOW coupling** (`flopy` + its `matplotlib` stack — `contourpy`/`kiwisolver`/
   `cycler`/`fontTools`/`PIL`) is `collect_all`-ed into **both** exes (`modflow_*`);
   `matplotlib` is not excluded. `xmipy` + `bmipy` are hidden imports **only if `xmipy`
   is installed** (guarded by a real import in the spec). `black` (a `bmipy` dependency,
@@ -79,6 +73,10 @@ The **one-folder** build (faster startup, easier debugging than a single-file ex
   `CREATE_NO_WINDOW`). Built with `contents_directory='.'` and **moved into
   `_internal/`** at the end of the spec — never rename `_internal` or the model exe's
   bootstrap breaks. The GUI looks for it in `_internal/` first, then the folder root.
+  It is also the **CWatM MCP server** for Claude: `CWatM_model.exe --mcp` runs
+  `src/gui/utils/mcp_bridge.py` (standard library only - it reaches the model exe's graph
+  through the `--mcp` import in `cwatm_model.py`, nothing to add to the spec). It must stay a
+  console exe: Claude talks to it over stdin/stdout.
 - The spec's `_netsafe_copyfile` patch (SMB `OSError 22` on large writes) stays for
   anyone who runs PyInstaller directly on P:.
 
@@ -91,8 +89,8 @@ createallsubdirs`) so `_internal\` keeps its exact layout. Optional **[Tasks]**:
 shortcut, `.ini` **"Open with"** association (per-user `HKCU\Software\Classes` ProgID +
 `OpenWithProgids` — does not hijack the default `.ini` handler; passes `"%1"`), launch
 after install. The uninstaller **asks** whether to also remove user data (default: keep) — the
-`[Code]` section at the end of the script: `CWatM_GUI.exe --forget-login` (drops the keyring login and
-the CWatM AI session, `uninstall_helper.py`), then `%LOCALAPPDATA%\CWatM_GUI` and
+`[Code]` section at the end of the script: `CWatM_GUI.exe --forget-login` (drops the keyring login,
+`uninstall_helper.py`), then `%LOCALAPPDATA%\CWatM_GUI` and
 `HKCU\Software\IIASA\CWatM_GUI`; silent uninstall keeps data unless `/REMOVEUSERDATA`.
 Keep the fixed `AppId` GUID.
 - `ISCC.exe` location differs per machine — probe `C:\Apps\Inno Setup 7\ISCC.exe` and

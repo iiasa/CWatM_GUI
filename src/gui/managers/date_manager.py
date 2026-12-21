@@ -169,7 +169,9 @@ class _DateChip(QFrame):
 
     def event(self, ev):
         # a name changed (language, theme font): the three names are made equally wide again
-        if ev.type() == QEvent.LayoutRequest:
+        # ... and the date fields checked against the real text area (Show: before it
+        # the fields are not laid out)
+        if ev.type() in (QEvent.LayoutRequest, QEvent.Show):
             self._dm._schedule_align()
         return super().event(ev)
 
@@ -610,6 +612,7 @@ class DateManager:
             if not isValid(self.card):         # the widgets were torn down while the timer waited
                 return
             self._align_names()
+            self._fit_date_fields()
         except RuntimeError:                   # widgets already gone
             log.debug("date names not aligned: widgets deleted", exc_info=True)
 
@@ -811,6 +814,32 @@ class DateManager:
             self._style_calendar(pop._cal)
         if self.timeline is not None:
             self.timeline.update()   # reads theme tokens at paint time
+
+    def _fit_date_fields(self):
+        """Widen a date field by what its text area lacks for the widest date. Qt's own
+        width hint (set in ``retheme``) leaves the native Windows style a text area just
+        the text's width, while QLineEdit keeps 2 px free on each side - the last digit
+        of 31/12/2000 was cut off. Measured on the laid-out field (the style's numbers
+        for a field not yet shown do not match); only the field grows, the chip's free
+        space takes it, so the card keeps its width. A second pass finds nothing to add."""
+        from shiboken6 import isValid
+        from PySide6.QtWidgets import QStyle, QStyleOptionFrame
+        for edit in self._edits().values():
+            if edit is None or not isValid(edit) or not edit.isVisible():
+                continue
+            line = edit.lineEdit()
+            if line is None or line.width() <= 0:
+                continue
+            fm = line.fontMetrics()
+            widest = max("0123456789", key=fm.horizontalAdvance)
+            sample = "".join(widest if ch.isdigit() else ch
+                             for ch in edit.date().toString(edit.displayFormat()))
+            need = fm.horizontalAdvance(sample) + 2 * 2 + 1   # QLineEdit margins + cursor
+            opt = QStyleOptionFrame()
+            line.initStyleOption(opt)
+            have = line.style().subElementRect(QStyle.SE_LineEditContents, opt, line).width()
+            if have > 0 and need > have:
+                edit.setFixedWidth(edit.width() + need - have)
 
     def _style_calendar(self, cal):
         """Apply the theme QSS + text formats to one calendar widget (drop-down

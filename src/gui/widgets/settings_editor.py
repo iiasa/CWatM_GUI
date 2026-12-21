@@ -580,6 +580,23 @@ class SettingsEditor(QPlainTextEdit):
         self.reveal_cursor()
         self.undoRedoPerformed.emit()
 
+    # set per editor by the main window's tabs: ``hook(menu, row)`` adds entries (the
+    # plugins' right-click items) to the standard menu; None = the plain Qt menu
+    context_menu_hook = None
+
+    def contextMenuEvent(self, event):
+        hook = self.context_menu_hook
+        if hook is None:
+            super().contextMenuEvent(event)
+            return
+        menu = self.createStandardContextMenu(event.pos())
+        try:
+            hook(menu, self.cursorForPosition(event.pos()).blockNumber())
+        except Exception:
+            log.warning("context-menu entries not added", exc_info=True)
+        menu.exec(event.globalPos())
+        menu.deleteLater()
+
     def keyPressEvent(self, event):
         if event.matches(QKeySequence.Undo):
             self.undo()

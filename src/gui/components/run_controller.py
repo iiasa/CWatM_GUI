@@ -325,6 +325,7 @@ class RunControllerMixin:
         # Set running state
         self.cwatm_running = True
         self.set_cwatm_button_running_state()
+        self._plugin_event("run_started", {"settings": file_path})
 
         # Disable the menu tools while CWatM runs (re-enabled on finish/error)
         self._set_tools_enabled(False)

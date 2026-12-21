@@ -29,13 +29,12 @@ visualise the model results — all without leaving the GUI. A guided course, th
 11. [Check Data](#11-check-data)
 12. [Excel Editor (Crops / Reservoirs)](#12-excel-editor-crops--reservoirs)
 13. [Result Analysis](#13-result-analysis)
-14. [CWatM AI (NotebookLM)](#14-cwatm-ai-notebooklm)
-15. [Configuration and Appearance](#15-configuration-and-appearance)
-16. [CWatM Academy](#16-cwatm-academy)
-17. [CWatM Account, Badges and the Shop](#17-cwatm-account-badges-and-the-shop)
-18. [Building the Executable and Installer](#18-building-the-executable-and-installer)
-19. [Troubleshooting](#19-troubleshooting)
-20. [Versioning](#20-versioning)
+14. [Configuration and Appearance](#14-configuration-and-appearance)
+15. [CWatM Academy](#15-cwatm-academy)
+16. [CWatM Account, Badges and the Shop](#16-cwatm-account-badges-and-the-shop)
+17. [Building the Executable and Installer](#17-building-the-executable-and-installer)
+18. [Troubleshooting](#18-troubleshooting)
+19. [Versioning](#19-versioning)
 
 ---
 
@@ -58,7 +57,6 @@ period, and switches processes on/off. This GUI wraps the whole workflow:
 - **map and plot** windows to inspect the basin and the results, including several
   views of the **water balance** (sunburst, Sankey, chord, weekly and annual fluxes, the
   full balance of every part of the water cycle);
-- a **CWatM AI** chat that answers questions about CWatM from Google NotebookLM;
 - the **CWatM Academy**, a guided ten-level introduction with a small map game;
 - an optional **CWatM account** with points, river badges, a leaderboard and a Shop.
 
@@ -71,9 +69,8 @@ and the whole Academy are free.
 
 **Requirements**: Python 3.10+ (3.12 recommended), PySide6 (incl. QtWebEngine), NumPy,
 pandas, xarray, rasterio, netCDF4, folium, plotly, openpyxl, requests, and the CWatM
-model package. The optional **CWatM AI** chat needs `notebooklm-py` (+
-`playwright` for the login); the optional **MODFLOW** coupling needs `flopy` + `xmipy` (and the
-MODFLOW 6 `libmf6` library); the optional **CWatM account** uses `supabase` + `keyring`.
+model package. The optional **MODFLOW** coupling needs `flopy` + `xmipy` (and the
+MODFLOW 6 `libmf6` library); the optional **CWatM account** uses `keyring`.
 All pinned versions are in `requirements.txt`.
 
 ```bash
@@ -87,7 +84,7 @@ Do **not** install a separate GDAL wheel — rasterio ships its own GDAL.
 
 A pre-built **`CWatM_GUI.exe`** (one-folder build) or the per-user **installer**
 (`CWatM_GUI_Setup.exe`) can be run with no Python installation. See
-[Building the Executable and Installer](#18-building-the-executable-and-installer).
+[Building the Executable and Installer](#17-building-the-executable-and-installer).
 
 **Linux**: the GUI runs from source (the exe and installer are Windows-only). Start it
 with `./gui.sh`; `./gui.sh --check` diagnoses a missing library. The full guide —
@@ -107,7 +104,7 @@ troubleshooting — is in `cwatm_gui_linux.md` in the GUI folder.
 4. Edit as needed, then **RUN CWATM ▸ Run CWATM** (Ctrl+R).
 
 New to CWatM? Click **CWatM Academy** in the menu bar — it walks you through loading,
-checking, running and analysing a model in ten short levels ([§16](#16-cwatm-academy)).
+checking, running and analysing a model in ten short levels ([§15](#15-cwatm-academy)).
 The **skill level** button next to the editor (Beginner / Advanced / Expert) decides how
 much of the settings file and of the menus you see; start with Beginner and switch up
 when you need more.
@@ -143,9 +140,9 @@ when you need more.
 ## 5. Menus and Keyboard Shortcuts
 
 Menu bar (left → right): **File · Settings · Tools · RUN CWATM ·
-Configure │ Analyse │ CWatM Academy · CWatM AI · Help · Info**. Recently opened files
-are listed directly in the **File** menu, and **CWatM Academy** and **CWatM AI** are
-clickable buttons, not dropdowns.
+Configure │ Analyse │ CWatM Academy · Help · Info**. Recently opened files
+are listed directly in the **File** menu, and **CWatM Academy** is a
+clickable button, not a dropdown.
 
 Some entries depend on the **skill level**: *Beginner* hides the advanced ones (marked
 *Adv.* below), and a few are shown to *Expert* only. Nothing is removed — switch the
@@ -155,7 +152,7 @@ Inside the longer menus the items are grouped under **bold section headers** (fo
 example Settings has *View · Find & Replace · Edit · Bookmarks & Changes · Check &
 Compare*; Tools has *Basin & Gauges · Outputs · Setup & Data*).
 **Configure** holds a single item, *Preferences…*, which opens the settings window
-described in [§15](#15-configuration-and-appearance); the **⋮** button on the far
+described in [§14](#14-configuration-and-appearance); the **⋮** button on the far
 right of the menu bar opens the same window.
 
 ![The Tools menu with its section headers](figures/screenshot_menubar.png)
@@ -198,7 +195,7 @@ right of the menu bar opens the same window.
 | RUN CWATM | Windowed Run CWatM | — | *(Adv.)* *Run CWatM in a separate window* — its own process, several in parallel — see [§9](#9-running-the-model) |
 | RUN CWATM | **Batch Run…** | — | *(Adv.)* Run many scenarios from the loaded file (base .ini + per-row overrides, N in parallel) — see [§9](#9-running-the-model) |
 | RUN CWATM | Create batch | — | *(Expert only)* Write a Windows `.bat` that runs the current settings file without the GUI |
-| Configure | **Preferences…** | **Ctrl+,** | The window holding **every** GUI setting, on seven pages — see [§15](#15-configuration-and-appearance) |
+| Configure | **Preferences…** | **Ctrl+,** | The window holding **every** GUI setting, on seven pages — see [§14](#14-configuration-and-appearance) |
 | _(menu bar)_ | **⋮** | — | The button on the far right of the menu bar — opens the same Preferences window |
 | Analyse | Open PathOut Folder | — | Open the resolved PathOut directory |
 | Analyse | **Output Explorer** | — | Browse PathOut; double-click a result to open the right viewer |
@@ -210,17 +207,16 @@ right of the menu bar opens the same window.
 | Analyse ▸ Watercycle | Mean Weekly Fluxes | — | *(Adv.)* Mean seasonal cycle, week by week, one panel per component (experimental) |
 | Analyse ▸ Watercycle | Annual bars | — | *(Adv.)* One stacked column per complete year |
 | Analyse | Full Waterbalance | — | *(Adv.)* Balance table + sunbursts of **every** part of the water cycle (needs the WaterBalance csv) |
-| CWatM Academy | (button) | — | The guided introduction — see [§16](#16-cwatm-academy) |
-| CWatM AI | (button) | — | Chat about CWatM, answered by Google NotebookLM — see [§14](#14-cwatm-ai-notebooklm) |
+| CWatM Academy | (button) | — | The guided introduction — see [§15](#15-cwatm-academy) |
 | Help | CWatM GUI Documentation / Features / **FAQ** | — | This manual / the feature tour / common questions & troubleshooting |
 | Help | CWatM account privacy | — | The privacy notice of the optional CWatM account |
 | Help | CWatM Homepage | — | Open the CWatM website in your browser |
 | Info | About CWatM | — | Versions of the GUI and of the bundled CWatM model (GitHub branch + commit) |
-| Info | World Map | — | Where CWatM has been run (anonymous counts), and the users who chose to show their location — see [§17](#17-cwatm-account-badges-and-the-shop) |
+| Info | World Map | — | Where CWatM has been run (anonymous counts), and the users who chose to show their location — see [§16](#16-cwatm-account-badges-and-the-shop) |
 | Info | Leaderboard | — | *(only while logged in)* Ranking of the users who opted in |
 
 While CWatM is running the GUI stays fully usable (you can analyse results, browse the
-ledger, chat with CWatM AI, …) — only **Save** is disabled, because the run uses the
+ledger, edit another tab, …) — only **Save** is disabled, because the run uses the
 file on disk. **Save As** still works.
 
 ---
@@ -540,8 +536,9 @@ UTM33) are shown on the raw x/y without an OSM basemap.
 - **Click** anywhere to read the coordinates, basin area and mask state in the strip
   under the map.
 - **Buttons** (also in the **Mask** and **Gauge** menus): Hide/Show Mask, Create new
-  Mask, **Copy Mask**, Zoom to Mask, Create gauge / **Copy Gauge** (accumulate several
-  gauges, then commit them all to the Gauges box). The **File** menu loads a **GeoJSON**
+  Mask, **Copy Mask**, Zoom to Mask, Clear Gauge / Create Gauge / **Copy Gauge**
+  (accumulate several gauges, then commit them all to the Gauges box). Create new Mask
+  and Copy Mask generate the basin behind a small progress window. The **File** menu loads a **GeoJSON**
   or **Shapefile** overlay (e.g. a basin outline). **Clicking a gauge pin removes
   it** from the working list. **Copy Mask** also removes from Gauges every station
   that lies outside the new mask (typically left over from the previous basin); if none
@@ -851,99 +848,7 @@ which CWatM version, which settings file) above the full attribute table:
 
 ---
 
-## 14. CWatM AI (NotebookLM)
-
-The **CWatM AI** button (left of *Help*) opens a chat window where questions about
-CWatM are answered by Google **NotebookLM** (Gemini). NotebookLM is a *grounded* AI: it
-answers only from the **sources in a notebook** — for CWatM that is the CWatM
-documentation — which makes answers verifiable and greatly reduces made-up replies.
-
-CWatM AI needs a **one-time Google sign-in** ([§14.2](#142-sign-in-from-cwatm)). By
-default it asks the **openly available CWatM notebook** maintained for the GUI, so no
-preparation is needed. To use a notebook of your own instead, paste its link or id into
-**Preferences ▸ Editor & Dates ▸ NotebookLM** (or the **Notebook…** button of the chat
-window); emptying the field goes back to the default.
-
-### 14.1 Your own NotebookLM notebook *(optional)*
-
-Only if you want answers from your own sources — do this once in your browser at
-**notebooklm.google.com**:
-
-1. **Sign in** to NotebookLM with a personal Google account (or a Workspace/school
-   account — those may need administrator approval). If it is your first visit, complete
-   any **age verification** Google asks for (Google Account → *"Access age-restricted
-   content and features"*). *If NotebookLM works in the browser, CWatM AI can use it.*
-2. **Create a new notebook** and give it a clear title (e.g. `CWatM`).
-3. **Add the CWatM sources.** Upload the CWatM documentation PDFs as sources. The GUI
-   ships one ready to use — **`documentation/CWATM_shorter.pdf`** — and you can add
-   more for deeper coverage:
-   - `CWATM_shorter.pdf` (the condensed CWatM documentation — a good default),
-   - the CWatM model-description papers (e.g. the *GMD* CWatM papers), the supplement,
-     and any of your own CWatM notes/protocols.
-   The more focused and CWatM-specific the sources, the better the answers.
-4. Wait until NotebookLM shows every source as **ready** (green), then ask it a test
-   question in the browser to confirm the notebook works.
-5. Copy the notebook's **URL** from the browser and paste it into **Preferences ▸ Editor
-   & Dates ▸ NotebookLM**. An open CWatM AI window uses it from the next question on.
-
-### 14.2 Sign in from CWatM
-
-Open **CWatM AI**, click **Login** and choose a browser — **Microsoft Edge**, or **Google
-Chrome** (the installed one; your last choice is remembered). A separate
-window of that browser opens on **Google's own sign-in page**; sign in there and it
-closes by itself. Your password goes only to Google, none of your browsers' cookies or
-data are read, and no administrator rights are needed. If the chosen browser is not
-installed, CWatM says so and lets you choose another.
-
-- The login-state line at the top of the window shows **Logout** (blue) once a
-  working session is confirmed, **Checking…** while it verifies, or **Login**
-  (red) when you need to sign in.
-- After a successful login the session is **stored and reused automatically** on later
-  runs — you normally sign in only once, until Google expires it.
-- **What the login stores.** Before the first login CWatM AI asks once, and explains it:
-  it **stores the Google session in a file on this computer** —
-  `%USERPROFILE%\.notebooklm\profiles\…\storage_state.json`. Anyone, or any program,
-  with access to your Windows account could use that file to act as your Google
-  account, so treat it like a password. **Delete the file (or the `.notebooklm`
-  folder) to remove the session.** It is used only to ask NotebookLM and is never sent
-  to the CWatM points service.
-### 14.3 Using the chat
-
-- **Ask a question:** type in the input box and press **Enter** (**Shift+Enter** for a
-  new line) or click **Send**. Answers stream back and are rendered as **Markdown**
-  (bold, lists, tables, code). While a question is in flight, **Send** becomes **Stop
-  thinking** to cancel it.
-- **Answer length:** the **Short / Long** toggle sets how detailed replies are
-  (Short is fastest). Your choice is remembered.
-- **Question history:** press **Up / Down** in the input box to recall previous
-  questions. The transcript and history are **kept across close/open**.
-- **Explain current line:** the **Explain current line** button (or typing "explain
-  this line") asks NotebookLM to explain the settings line your editor cursor is on.
-- **Notebook… / Clear / Exit:** point at a specific notebook, clear the transcript, or
-  close the window (your session and history are saved either way).
-
-### 14.4 Getting good answers
-
-- **Be specific.** Instead of *"explain routing"*, ask *"What does the `PathOut` option
-  control and what files are written there?"* — precise keywords retrieve the right
-  passage.
-- **Verify with the sources.** Answers point back to the notebook sources; read a little
-  around a cited snippet to be sure a detail wasn't taken out of context.
-- **It stays inside its sources.** A refused / "not found" answer usually means the
-  question is **outside the CWatM sources** — add a relevant source to the notebook or
-  rephrase with exact CWatM keywords.
-
-> CWatM AI is an **experimental** aid. Its grounding makes it far more accurate than a
-> generic chatbot, but verify against the CWatM documentation and code before relying on
-> it for a decision. For the full NotebookLM feature set, use **notebooklm.google.com**
-> directly — the CWatM AI window is a focused chat client over your CWatM notebook.
-
-A dedicated guide is also in **`documentation/CWatM_AI_NotebookLM.md`** (Help ▸ FAQ links
-to it).
-
----
-
-## 15. Configuration and Appearance
+## 14. Configuration and Appearance
 
 All GUI settings live in one **Preferences** window, opened with
 **Configure ▸ Preferences…**, **Ctrl+,**, or the **⋮** button on the far right of the
@@ -1029,8 +934,6 @@ the settings — the GUI does not ship the DLL.)*
   at once (**Expert** level only; see [§6](#6-editing-settings)). Unticking hides only the
   bar — the open tabs keep their content and the active file stays in the editor.
 - **PNG dpi** — the resolution of **Save PNG** in the Analyse windows (default 150).
-- **NotebookLM** — the notebook CWatM AI asks: the openly available CWatM notebook
-  (default) or the link of your own ([§14](#14-cwatm-ai-notebooklm)).
 
 **Run History**
 
@@ -1085,7 +988,7 @@ bar, left of your name.
 
 ---
 
-## 18. Building the Executable and Installer
+## 17. Building the Executable and Installer
 
 A release is built with the script **`build_release.ps1`**, which copies the source to a
 local build folder (never build on a network drive), runs PyInstaller with
@@ -1099,8 +1002,8 @@ pwsh -NoProfile -Command "& '.\build_release.ps1' -Steps sync,build"  # exe only
 The result is `dist/CWatM_GUI/CWatM_GUI.exe` (plus an `_internal/` folder that also
 contains the lightweight `CWatM_model.exe` child process used for model runs). The
 spec collects rasterio + GDAL data, xarray backends, folium/plotly, **openpyxl**,
-requests, QtWebEngine, the **MODFLOW** stack (flopy + matplotlib + xmipy), the CWatM AI
-libraries (`notebooklm` + `playwright`), the `cwatm`/`src` code and the documentation.
+requests, QtWebEngine, the **MODFLOW** stack (flopy + matplotlib + xmipy), the `cwatm`/`src`
+code and the documentation.
 
 The **per-user installer** (no administrator rights) is compiled from the Inno Setup
 script `installer/CWatM_GUI.iss` (the script's `installer` step). It copies `dist\CWatM_GUI\` verbatim (keeping `_internal\` intact), offers a
@@ -1109,7 +1012,7 @@ current user's locations. Packaging details are in `documentation/CWatM_GUI_Buil
 
 ---
 
-## 19. Troubleshooting
+## 18. Troubleshooting
 
 - **A map or plot is blank** — the map/plot windows need QtWebEngine; behind a
   corporate proxy the tiles are fetched with Python (proxy-proof). If the OSM basemap
@@ -1125,9 +1028,6 @@ current user's locations. Packaging details are in `documentation/CWatM_GUI_Buil
 - **The run stops early with a date/time error** — the run window is likely past your
   forcing data; run **Check settingsfile** (F4), which warns when `StepEnd` is after the
   meteo forcing ends.
-- **CWatM AI says "Login"** — the Google session expired, or none was found.
-  Click **Login**, choose Edge or Chrome and sign in. With your own notebook, check its
-  link in Preferences ▸ Editor & Dates ▸ NotebookLM — see [§14.1](#141-your-own-notebooklm-notebook-optional).
 - **A MODFLOW run fails** — it needs `xmipy` + `flopy` installed and the `libmf6`
   library path set in the settings.
 - **A run fails and the message is not clear** — run it again with **RUN CWATM ▸ Run
@@ -1144,7 +1044,7 @@ current user's locations. Packaging details are in `documentation/CWatM_GUI_Buil
 
 ---
 
-## 20. Versioning
+## 19. Versioning
 
 The **CWatM GUI** carries its own version number, independent of the CWatM model
 version it drives. The current release is **Version 1.14**. A build made with

@@ -1,0 +1,10 @@
+{
+  "id": "discharge_stations",
+  "name": "Discharge at a station",
+  "version": "1.0",
+  "author": "CWatM team, IIASA",
+  "description": "A table of the discharge at every station a run wrote to PathOut (period, mean, lowest, highest), the newest discharge file in the Timeseries window, and a short summary in the output box after each run.",
+  "plugin_api": 1,
+  "entry": "main.py",
+  "permissions": ["read_outputs"]
+}

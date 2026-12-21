@@ -11,7 +11,7 @@ Three pages in a QStackedWidget: a welcome page (the ``academy_welcome.png``
 artwork + New/Continue) shown every time the window opens, Level 1's
 interactive outlet-picker map (``academy_outlet_map.py``), and the level
 browser for everything else. Non-modal, ``GeometryMemoryMixin`` + ``QDialog``
-like the other secondary windows (NetCDF / Watercycle / CWatM AI); opened via
+like the other secondary windows (NetCDF / Watercycle); opened via
 the module-level ``open_academy()`` singleton-reuse function from the "CWatM
 Academy" menu-bar button, and optionally auto-opened at startup when
 Preferences ▸ CWatM Academy ▸ Enable CWatM Academy is on (see

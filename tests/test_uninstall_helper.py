@@ -1,11 +1,11 @@
-"""``--forget-login`` (the uninstaller's helper) removes both logins and never fails."""
+"""``--forget-login`` (the uninstaller's helper) removes the login and never fails."""
 
 
 from src.gui.utils import uninstall_helper
 
 
-def _fake(monkeypatch, store_raises=False, logout_result=None, logout_raises=False):
-    from src.gui.utils import accelerator_store, notebooklm_client
+def _fake(monkeypatch, store_raises=False):
+    from src.gui.utils import accelerator_store
     calls = []
 
     def clear():
@@ -13,35 +13,23 @@ def _fake(monkeypatch, store_raises=False, logout_result=None, logout_raises=Fal
         if store_raises:
             raise RuntimeError("keyring locked")
 
-    def logout():
-        calls.append("notebooklm")
-        if logout_raises:
-            raise RuntimeError("no notebooklm")
-        return logout_result
-
     monkeypatch.setattr(accelerator_store, "clear_refresh_token", clear)
-    monkeypatch.setattr(notebooklm_client, "logout", logout)
     return calls
 
 
-def test_both_logins_are_removed(monkeypatch):
+def test_the_login_is_removed(monkeypatch):
     calls = _fake(monkeypatch)
     assert uninstall_helper.forget_login() == []
-    assert calls == ["accelerator", "notebooklm"]
+    assert calls == ["accelerator"]
 
 
-def test_one_failure_does_not_stop_the_other(monkeypatch, capsys):
-    calls = _fake(monkeypatch, store_raises=True, logout_result="could not remove x")
+def test_a_failure_is_reported_not_raised(monkeypatch, capsys):
+    calls = _fake(monkeypatch, store_raises=True)
     problems = uninstall_helper.forget_login()
-    assert calls == ["accelerator", "notebooklm"]
-    assert len(problems) == 2
+    assert calls == ["accelerator"]
+    assert len(problems) == 1
     assert uninstall_helper.main([]) == 0            # uninstalling goes on regardless
     assert "keyring locked" in capsys.readouterr().err
-
-
-def test_logout_exception_is_reported_not_raised(monkeypatch):
-    _fake(monkeypatch, logout_raises=True)
-    assert any("CWatM AI" in p for p in uninstall_helper.forget_login())
 
 
 def test_the_exe_dispatches_the_flag():

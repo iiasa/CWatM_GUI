@@ -576,22 +576,6 @@ views, Full Waterbalance) the nearest city and its distance follow it, e.g.
 list of all places with more than 15,000 people, and the distance is measured from the
 station to the city's centre point. A station on a projected (x/y) grid gets no city.
 
-### CWatM AI (CWatM AI button)
-Ask questions about CWatM in a chat window answered by Google **NotebookLM** (Gemini),
-grounded on a notebook that holds the CWatM documentation. Answers are formatted, the
-transcript/history persist between sessions, and a **Short / Long** selector
-sets the answer length (Short = fastest).
-
-- **Prepare once:** at *notebooklm.google.com* create a notebook whose title contains
-  **"CWatM"** and upload the CWatM docs as sources (the GUI ships
-  `documentation/CWATM_shorter.pdf`); CWatM AI auto-selects that notebook.
-- **Login:** **Login** → choose **Edge or Chrome** → Google's own sign-in page
-  opens in that (installed) browser; sign in there and it closes by itself. No browser
-  cookies are read, no admin rights needed, and the session is verified afterwards.
-- **Explain current line** asks NotebookLM to explain the settings line at the cursor.
-
-Full guide: `documentation/CWatM_AI_NotebookLM.md`.
-
 ### CWatM account, points and the Shop
 
 The CWatM account is **optional** - CWatM and the GUI work fully without it. You log in
@@ -630,9 +614,68 @@ Thames, Morava, …).
 - **Where runs happen (optional, off):** if you agree, the first gauge of every run that earns a
   point is counted anonymously - 0.5° (about 50 km) cells, no name, no date - and shown on
   **Info ▸ World Map**, which anyone can open.
-- **Not interested in the game?** Tick **Cheat - and get the Expert level without buying it**
-  in Preferences ▸ Account: every skill level is open for this session, logged in or not. It
-  switches itself off when the GUI is restarted.
+- **Not interested in the game?** **Cheat - and get the Expert level without buying it**
+  (Preferences ▸ Account) opens every skill level, logged in or not. It is on at every start;
+  unticking it lasts until the GUI is restarted.
+
+### Let Claude work with the GUI (Preferences ▸ Claude)
+
+The GUI comes with a **CWatM MCP server**, so the AI assistant Claude (Claude Desktop or
+Claude Code) can work with the running GUI: read and change the settings, check them, save,
+run CWatM and follow the run, read the output box, the Journal of Runs and result files, open
+the Analyse windows for you, and take a picture of a window to see what you see.
+
+1. Preferences ▸ **Claude** ▸ tick **Allow Claude to control the CWatM GUI** (off by default).
+2. Press **Add to Claude Desktop** (then restart Claude Desktop) and/or **Add to Claude Code**.
+   **Copy configuration** puts both on the clipboard, to add them by hand.
+3. Ask Claude, e.g. *"Set the run to 2001-2005, check the settings and run CWatM"*.
+
+- Every change Claude makes is an ordinary editor change: **Ctrl+Z** undoes it, the Save
+  button turns blue, nothing is saved until Claude (or you) saves. Each change is also written
+  to the output box (`Claude: set_value(...)`), and **● Claude** shows in the menu bar while
+  Claude works.
+- **"Explain this line"**: put the text cursor on a line of the settings file and ask
+  Claude *"explain the line under my cursor"*. Claude sees that line, its section, its value
+  (placeholders resolved), what you selected and the lines around it. It answers on your
+  normal Claude subscription - give it the CWatM documentation (e.g. as PDFs in a Claude
+  Project) so the answer comes from the documentation.
+- If the GUI is not running, Claude is told so. Tick **Start the CWatM GUI when Claude needs
+  it** to let Claude start it.
+- It works with the installed program (Claude starts `_internal\CWatM_model.exe --mcp`) and
+  from source (`python cwatm_model.py --mcp`).
+- The connection is local only (no network port, your user account only). What Claude reads
+  becomes part of your Claude conversation - see the privacy policy (*Claude control*).
+
+### Plugins (Configure ▸ Plugins…, the Plugins menu)
+Plugins add their own entries to the GUI. They start a few seconds after the GUI opens,
+so they never slow down the start.
+- **Discharge at a station** comes with the GUI. In the Plugins menu, *Discharge table*
+  lists every station of every `discharge*.csv` in PathOut (for example from
+  `OUT_TSS_Daily = discharge`): the period and the mean, lowest and highest discharge in
+  m³/s. *Open newest discharge file* shows the newest one in the Timeseries window. After
+  every successful run into that PathOut, it writes one line per station (up to five) to
+  the output box.
+- **Help ▸ Writing plugins** explains how to write your own plugin.
+- **Configure ▸ Plugins…** opens the Plugins window, laid out like Preferences. The plugins
+  are listed on the left (an off one in grey). Click one to see its page: version, author,
+  what it does, the **Turned on** tick, what it may do, its last error, and **Uninstall**
+  (only plugins you installed) and **Open folder**. Your on/off choice is remembered. The
+  plugins that come with the GUI are on; plugins you add yourself are off until you turn
+  them on. A plugin that does not work with this GUI says why on its page.
+- Below the list: **Install from file…** installs a plugin from a `.zip`. The GUI checks
+  the zip first and then shows who made the plugin and what it may do; a plugin has full
+  access to your PC and your Accelerator login, so install only plugins from people you
+  trust. A new plugin is installed turned off; installing a newer version of an installed
+  plugin replaces it. **Open plugin folder** opens the folder for plugins you install
+  yourself, and **Reload plugins** looks for plugins again.
+- **Plugins** (right of Analyse) holds one sub-menu per plugin with its entries. It appears
+  once a plugin has added an entry. A plugin can also add entries to the right-click menu
+  of the settings editor.
+- A plugin that fails three times in a row is turned off for this session and marked ⚠.
+  What it changes in the settings is one undo step and is never saved on its own; a run a
+  plugin asks for is refused while there are unsaved changes.
+
+- Beginners see neither menu.
 
 ## Usage
 
@@ -684,7 +727,7 @@ Thames, Morava, …).
     CWatM, Batch Run…, Create batch.
   - **Configure** — Preferences…
   - **Analyse** — see *The Analyse menu* above.
-  - **CWatM Academy** and **CWatM AI** — buttons, not menus.
+  - **CWatM Academy** — a button, not a menu.
   - **Help** — this documentation, the feature tour, FAQ, the account privacy notice, the
     CWatM homepage.
   - **Info** — About CWatM (with the GitHub branch and commit of the CWatM inside the

@@ -164,6 +164,7 @@ class SettingsTab:
         self.mask_context = None
         self.mask_context_key = None
         self.mask_context_built = False
+        self.mask_build_token = None    # the newest background mask build for THIS tab
         # Scroll this tab together with the one BEFORE it (tab menu ▸ Link
         # scrolling). Meaningless on the first tab, which has no predecessor.
         self.link_scroll = False
@@ -203,6 +204,8 @@ class SettingsTabsMixin:
         # anywhere else in the window), instead of QPlainTextEdit's default of
         # inserting the dropped path as plain text.
         editor.fileDropped.connect(self.load_recent_file)
+        # right-click: the standard entries + the plugins' items (plugin_menus.py)
+        editor.context_menu_hook = self._editor_context_menu
         editor.setStyleSheet(self._editor_style())
         try:
             editor.set_auto_bookmark_changed(

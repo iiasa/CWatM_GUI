@@ -86,7 +86,7 @@ machine** — changing or upgrading the X server on your Windows PC (Xming → V
 no difference to it.
 
 **QtWebEngine** (only the map and plot windows need it — Show Basin, NetCDF, Timeseries,
-Watercycle, Flow Diagram, CWatM AI. The settings editor, the Excel editor, Check Data,
+Watercycle, Flow Diagram. The settings editor, the Excel editor, Check Data,
 Options and the model run all work without it):
 
 ```bash
@@ -214,7 +214,6 @@ CWATM_GUI_PYTHON=~/cwatm-venv/bin/python ./gui.sh
 ```
 
 **Optional blocks** in `requirements.txt` you can drop if you do not need them:
-`playwright` (only for the CWatM AI Google-login window) and
 `flopy` / `matplotlib` / `xmipy` / `bmipy` / `black` (only for MODFLOW coupling). That
 saves a lot of download.
 

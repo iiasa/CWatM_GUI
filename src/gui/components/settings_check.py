@@ -859,7 +859,9 @@ class SettingsCheckMixin:
                 config.read_string(content)
             except Exception:
                 return None
-            rng = self._forcing_time_range(content, config, base_dir)
+            from src.gui.utils.netcdf_lock import NETCDF_LOCK
+            with NETCDF_LOCK:                # HDF5 is not thread-safe (netcdf_lock.py)
+                rng = self._forcing_time_range(content, config, base_dir)
             if rng is None:
                 return None
             _key, _row, tmin, tmax = rng

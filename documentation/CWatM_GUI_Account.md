@@ -23,7 +23,19 @@ GUI (AccountMixin) ── AccountWorker (QThread) ── AcceleratorAccountClien
 - The service never dispatches jobs and never uses the platform's built-in service token.
 - A sleeping routine needs **1–2 minutes** to wake on the first call; `touch_activity` /
   `award_run` / `record_feature_run` wait up to 150 s (`_WAKE_TIMEOUT_S`), other calls 30 s;
-  an unreachable service is `offline` (the queues retry at the next login). A routine ends
+  an unreachable service is `offline` (the queues retry at the next login).
+- **Waking needs the gateway's start request.** A sleeping app (idle longer than the job's
+  `IDLE_TIMEOUT_MINUTES`, default 1 h) gets an HTML 503 "Starting your app" page for every
+  path; no plain request starts it. `_wake_service` does what that page's script does:
+  `POST /_wkube/wake` with the page's `ticket` (form field) every 3 s, always with the newest
+  ticket the answer returns, until `state` is `ready`; then it waits for `/health` → `{"ok":
+  true}` and the request repeats once. `cooling_down` / `rate_limited` / `not_found` stop the
+  wait at once; `bad_ticket` fetches a fresh page. Three answers in a row from the proxy in
+  front of the gateway (502 / 504 / Cloudflare 52x, no start page) mean **down, not asleep**:
+  no wait. `cancel_wake()` ends a running wait.
+- **Logout never queues**: `AccountWorker.submit("logout")` cancels a running wait, forgets
+  the login at once and answers on the next event-loop turn; the account window's *Log out*
+  button stays enabled while another request waits. A routine ends
   after 7 days at the latest; the read-write folder is saved when it stops (also after a
   crash) and visible again after the next wake.
 - Accelerator's firewall refuses Python's default `urllib` User-Agent, so the service sends an
@@ -193,7 +205,9 @@ ganges, inn, mekong, morava, nile, rhine, thames; feature and Field Test badges 
 ## Points the service forgot
 The service's folder is saved by Accelerator only when the app sleeps, so a restart can lose
 recent points. After every login (once per start) `AccountMixin._heal_lost_points` compares
-the service's counted runs with what this computer remembers - the durable list
+the service's counted runs (the status field `counted_runs`; for an older service without it,
+`earned_points` minus 5 per completed Academy level) with what this
+computer remembers - the durable list
 `account_points_log.json` plus the qualifying runs of the Journal of Runs - and, when the
 service shows fewer, sends the missing setups again (one point per distinct setup, daily limit
 applies, so a long backlog finishes over the following starts). **Preferences ▸ Account ▸

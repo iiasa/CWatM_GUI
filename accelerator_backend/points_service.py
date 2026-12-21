@@ -188,13 +188,17 @@ def status_of(store, uid, points=None, moment=None):
     whole badge ladder and the caller's profile."""
     if points is None:
         points = points_of(store, uid)
+    counted_runs = len(run_state(store.run_filenames(uid), "")[0])
     held = store.badge_codes(uid)
     held_badges = [b for b in LADDER if b["code"] in held]
     profile = store.read_profile(uid)
     moment = moment or _utc_now()
     events = store.decay_events(uid)
     last = events[-1] if events else {}
-    return {"earned_points": points, "balance": balance_of(store, uid, moment),
+    # counted_runs: the GUI's lost-points recovery compares against it - earned_points
+    # minus 5 per *completed* Academy level is wrong, a level pays only once, ever
+    return {"earned_points": points, "counted_runs": counted_runs,
+            "balance": balance_of(store, uid, moment),
             "last_decay": {"points": int(last.get("points") or 0),
                            "weeks": int(last.get("weeks") or 0),
                            "decayed_at": last.get("decayed_at")} if last else None,

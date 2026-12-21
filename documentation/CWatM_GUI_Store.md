@@ -28,10 +28,6 @@ Re-read them before each submission - they change. Status: ✅ done in the code 
 
 ## Other points before a wide release
 
-- **CWatM AI** talks to Google NotebookLM through an **unofficial client** (`notebooklm-py`,
-  undocumented endpoints, the user's own Google session in `%USERPROFILE%\.notebooklm`). That may
-  conflict with Google's terms. ❓ Leave CWatM AI out of the Store build, or move to an officially
-  supported API.
 - **Map tiles**: the standard OpenStreetMap tile servers are for light use and need an identifying
   `User-Agent` (done) and attribution; a Store app can exceed that, and the other free providers
   (OpenTopoMap, CARTO, terrestris) have their own limits. ❓ Choose a provider with a plan for

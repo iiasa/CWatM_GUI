@@ -35,7 +35,7 @@ log = get_logger("preferences")
 
 # Category pages, in list order.
 CATEGORIES = ["Output", "Startup & Model", "Display", "Editor & Dates", "Run History",
-              "Account", "CWatM Academy"]
+              "Account", "CWatM Academy", "Claude"]
 
 # Points for each finished Academy level - the server's game_config
 # 'points_per_academy_level' (migration ..._academy_progress.sql) decides.
@@ -54,12 +54,6 @@ def _saved_basemap(settings):
     """The persisted default basemap, migrating an old (XYZ) key to OSM-WMS."""
     saved = settings.value("basin/default_basemap", theme.default_basemap())
     return saved if saved in {k for _l, k in BASEMAPS} else theme.default_basemap()
-
-
-def _saved_notebook(settings):
-    """The CWatM AI notebook link in use (empty/unset = the default notebook)."""
-    from src.gui.utils.notebooklm_client import saved_notebook
-    return saved_notebook(settings)
 
 
 class PreferencesWindow(QDialog):
@@ -120,6 +114,7 @@ class PreferencesWindow(QDialog):
         self.pages.addWidget(self._page_history())
         self.pages.addWidget(self._page_account())
         self.pages.addWidget(self._page_academy())
+        self.pages.addWidget(self._page_claude())
 
         self.cat_list.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.cat_list.setCurrentRow(0)
@@ -354,18 +349,6 @@ class PreferencesWindow(QDialog):
                   "Resolution of an image saved with Save PNG (Timeseries, NetCDF, "
                   "Watercycle, Flow Diagram, ...). Default 150; e.g. 300 gives a "
                   "sharper image with twice as many pixels in each direction")
-        # CWatM AI notebook: pick one of the offered links or type your own
-        from src.gui.utils.notebooklm_client import NOTEBOOK_CHOICES
-        self.cmb_notebook = QComboBox()
-        self.cmb_notebook.setEditable(True)
-        self.cmb_notebook.setInsertPolicy(QComboBox.NoInsert)
-        self.cmb_notebook.addItems(NOTEBOOK_CHOICES)
-        self.cmb_notebook.setMinimumWidth(460)
-        self.cmb_notebook.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self._row(lay, "NotebookLM:", self.cmb_notebook,
-                  "Source of open available Gemini NotebookLM to search for "
-                  "information. You can use the default entry or you can put your "
-                  "own link")
         lay.addStretch(1)
         return page
 
@@ -416,6 +399,14 @@ class PreferencesWindow(QDialog):
             "the settings and the number of timesteps (checked, not stored) are "
             "sent; the service keeps the fingerprint and the day - no paths, no "
             "settings.")
+        self.cb_account_leaderboard = self._check(
+            lay, "Show me on the leaderboard (name, country and points only)",
+            "Other CWatM GUI users who open Info ▸ Leaderboard see your name, country, "
+            "points and highest badge. The same setting as in your account window (the "
+            "account button on the right of the menu bar); the name is set there - "
+            "without one your Accelerator name is used. Saved in your account, so it can "
+            "be changed while you are logged in.")
+        self.cb_account_leaderboard.setEnabled(status is not None)
         self.cb_account_locations = self._check(
             lay, "Record the location of my runs anonymously (first gauge, ~50 km)",
             "For every run that earns a badge point, the location of its first gauge "
@@ -571,6 +562,80 @@ class PreferencesWindow(QDialog):
         lay.addStretch(1)
         return page
 
+    def _page_claude(self):
+        page, lay = self._page(
+            "Claude",
+            "Let Claude (Claude Desktop or Claude Code) work with the CWatM GUI: read "
+            "and edit the settings, save, run CWatM and open the result windows. It "
+            "connects only from this computer and this user account.")
+        self.cb_claude = self._check(
+            lay, "Allow Claude to control the CWatM GUI",
+            "Starts a local connection (no network port) that the CWatM MCP server "
+            "uses. Off by default.")
+        self.cb_claude_autostart = self._check(
+            lay, "Start the CWatM GUI when Claude needs it",
+            "When the GUI is not running, Claude starts it. Unticked, Claude is told "
+            "that the GUI is not running.")
+        self.cb_claude.toggled.connect(self.cb_claude_autostart.setEnabled)
+        lay.addSpacing(6)
+        row = QHBoxLayout()
+        btn_desktop = QPushButton("Add to Claude Desktop")
+        btn_desktop.setToolTip("Adds the CWatM MCP server to Claude Desktop's "
+                               "configuration. Restart Claude Desktop afterwards.")
+        btn_desktop.clicked.connect(self._add_to_claude_desktop)
+        btn_code = QPushButton("Add to Claude Code")
+        btn_code.setToolTip("Registers the CWatM MCP server with Claude Code for all "
+                            "projects (claude mcp add).")
+        btn_code.clicked.connect(self._add_to_claude_code)
+        btn_copy = QPushButton("Copy configuration")
+        btn_copy.setToolTip("Copies the configuration to the clipboard, to add it by "
+                            "hand.")
+        btn_copy.clicked.connect(self._copy_claude_config)
+        for btn in (btn_desktop, btn_code, btn_copy):
+            row.addWidget(btn)
+        row.addStretch(1)
+        lay.addLayout(row)
+        lay.addStretch(1)
+        return page
+
+    def _add_to_claude_desktop(self):
+        written, errors = self.mw.add_to_claude_desktop()
+        if written and not errors:
+            QMessageBox.information(
+                self, "Claude",
+                i18n.tr("Added to Claude Desktop. Restart Claude Desktop to use it.")
+                + "\n\n" + "\n".join(written))
+        else:
+            QMessageBox.warning(self, "Claude", (errors or "") + (
+                "\n\n" + "\n".join(written) if written else ""))
+        if written and not self.cb_claude.isChecked():
+            self.cb_claude.setChecked(True)
+
+    def _add_to_claude_code(self):
+        ok, message = self.mw.add_to_claude_code()
+        if ok:
+            QMessageBox.information(self, "Claude",
+                                    i18n.tr("Added to Claude Code.") + "\n\n" + message)
+            if not self.cb_claude.isChecked():
+                self.cb_claude.setChecked(True)
+            return
+        from PySide6.QtWidgets import QApplication
+        QApplication.clipboard().setText(message.split("\n\n", 1)[0])
+        QMessageBox.warning(
+            self, "Claude",
+            i18n.tr("The claude command was not found or failed. The command to run "
+                    "in a terminal is on the clipboard:") + "\n\n" + message)
+
+    def _copy_claude_config(self):
+        from PySide6.QtWidgets import QApplication
+        from src.gui.utils import control_tools as ct
+        command = ct.bridge_command()
+        text = (ct.desktop_config_snippet(command) + "\n\n"
+                + ct.claude_code_command_line(command))
+        QApplication.clipboard().setText(text)
+        QMessageBox.information(self, "Claude",
+                                i18n.tr("Copied to the clipboard:") + "\n\n" + text)
+
     # -------------------------------------------------------------- browsing
 
     def _default_output_file_hint(self):
@@ -634,14 +699,18 @@ class PreferencesWindow(QDialog):
             "bookmark_change": s.value("editor/bookmark_change", False, type=bool),
             "use_tabs": s.value("editor/use_tabs", True, type=bool),
             "png_dpi": display_format.get_png_dpi(),
-            "notebook": _saved_notebook(s),
             "history_folder": run_ledger.history_dir(),
             "history_retention": run_ledger.retention_days(),
             "account_remember": mw.account_remember(),
             "account_count_runs": mw.account_count_runs(),
             "account_share_locations": mw.account_share_locations(),
+            # what the service has - so OK / Apply with the default tick saves it, like
+            # the account window's Save changes (the tick itself shows the default)
+            "account_leaderboard": mw.account_leaderboard_saved(),
             "cheat_levels": getattr(mw, "cheat_levels", lambda: False)(),
             "cheat_animals": getattr(mw, "cheat_animals", lambda: False)(),
+            "claude_enabled": getattr(mw, "claude_control_enabled", lambda: False)(),
+            "claude_autostart": getattr(mw, "claude_autostart", lambda: False)(),
         }
 
     def _to_widgets(self, st):
@@ -669,13 +738,18 @@ class PreferencesWindow(QDialog):
         self.cb_bookmark_change.setChecked(st["bookmark_change"])
         self.cb_use_tabs.setChecked(st["use_tabs"])
         self.sp_png_dpi.setValue(st["png_dpi"])
-        self.cmb_notebook.setCurrentText(st["notebook"])
         self.ed_history_folder.setText(st["history_folder"])
         self.sp_retention.setValue(st["history_retention"])
         self.cb_account_remember.setChecked(st["account_remember"])
         self.cb_account_count_runs.setChecked(st["account_count_runs"])
         self.cb_account_locations.setChecked(st["account_share_locations"])
+        # the saved choice, or ticked while none was saved yet (AccountMixin rule)
+        self.cb_account_leaderboard.setChecked(
+            st["account_leaderboard"] or self.mw.account_show_on_leaderboard())
         self.cb_cheat.setChecked(st["cheat_levels"])
+        self.cb_claude.setChecked(st["claude_enabled"])
+        self.cb_claude_autostart.setChecked(st["claude_autostart"])
+        self.cb_claude_autostart.setEnabled(st["claude_enabled"])
         self._sync_level_box()
 
     def _from_widgets(self):
@@ -703,14 +777,16 @@ class PreferencesWindow(QDialog):
             "bookmark_change": self.cb_bookmark_change.isChecked(),
             "use_tabs": self.cb_use_tabs.isChecked(),
             "png_dpi": self.sp_png_dpi.value(),
-            "notebook": self.cmb_notebook.currentText().strip(),
             "history_folder": self.ed_history_folder.text().strip(),
             "history_retention": self.sp_retention.value(),
             "account_remember": self.cb_account_remember.isChecked(),
             "account_count_runs": self.cb_account_count_runs.isChecked(),
             "account_share_locations": self.cb_account_locations.isChecked(),
+            "account_leaderboard": self.cb_account_leaderboard.isChecked(),
             "cheat_levels": self.cb_cheat.isChecked(),
             "cheat_animals": self.cb_cheat_animals.isChecked(),
+            "claude_enabled": self.cb_claude.isChecked(),
+            "claude_autostart": self.cb_claude_autostart.isChecked(),
         }
 
     @staticmethod
@@ -823,19 +899,6 @@ class PreferencesWindow(QDialog):
             mw._on_bookmark_change_toggled(value)
         elif key == "use_tabs":
             mw._on_use_tabs_toggled(value)
-        elif key == "notebook":
-            from src.gui.utils.notebooklm_client import NOTEBOOK_SETTINGS_KEY
-            mw._settings.setValue(NOTEBOOK_SETTINGS_KEY, value)
-            win = getattr(mw, "_cwatm_ai_window", None)   # an open CWatM AI window
-            if win is not None:
-                try:
-                    win.set_notebook(value)
-                except RuntimeError:
-                    # The Qt/C++ object may have been deleted while the window is closing.
-                    log.debug(
-                        "CWatM AI window was unavailable while updating the notebook",
-                        exc_info=True,
-                    )
         elif key == "history_folder":
             if value and os.path.isdir(value):
                 run_ledger.set_history_dir(value)
@@ -847,13 +910,26 @@ class PreferencesWindow(QDialog):
             mw._set_account_count_runs(value)
         elif key == "account_share_locations":
             mw._set_share_locations(value)
+        elif key == "account_leaderboard":
+            mw._set_show_on_leaderboard(value)
+        elif key == "claude_enabled":
+            mw._set_claude_control(value)
+        elif key == "claude_autostart":
+            mw._set_claude_autostart(value)
 
     # ----------------------------------------------------------------- theme
 
     def _apply_style(self):
         """Theme the dialog chrome. Only the pieces that are not already covered
         by the app palette are styled, so Normal keeps its native look."""
-        self.setStyleSheet(f"""
+        self.setStyleSheet(category_style())
+
+
+def category_style():
+    """The stylesheet of the list-on-the-left + framed-page layout (``#prefCats``,
+    ``#prefPanel``, ``#prefHead``, ``#prefSub``) - Preferences and the Plugins window
+    share it, so the two windows look the same."""
+    return (f"""
             QListWidget#prefCats {{
                 background-color: {theme.c('panel_bg')};
                 border: 1px solid {theme.c('border')};

@@ -9,6 +9,49 @@ Release notes, newest first. The version itself lives in `src/gui/__init__.py`
 The CWatM account now runs on your **IIASA Accelerator** login. Everything earned in the
 earlier test accounts is gone: this is a clean start.
 
+- **Claude can control the GUI** (Preferences ▸ Claude, off by default): a built-in **CWatM MCP
+  server** lets Claude Desktop and Claude Code read and edit the settings, check them, save, run
+  CWatM, follow the run, read results and open the Analyse windows. *Add to Claude Desktop* /
+  *Add to Claude Code* set it up; every change is one undo step and is listed in the output box.
+  Optionally Claude may start the GUI itself. Works with the installed program and from source.
+- **Explain that line** (a built-in plugin): right-click a line of the settings file ▸ *Explain
+  that line* - the line and the lines around it go to Claude through **Claude Code** on your PC,
+  with your own Claude login (a Pro subscription is enough), and the explanation appears in a
+  window. Needs Claude Code installed and logged in; nothing is sent until you click.
+- **Report export** (a built-in plugin, Plugins ▸ Report export ▸ *Write a Word report of the
+  run*): writes `cwatm_report.docx` into PathOut and opens it in Word - a summary of the settings
+  (run period, mask, gauges, the options switched on and off, the main input maps), per station
+  the discharge time series, seasonal cycle and flow duration curve with a statistics table, the
+  mean discharge per year, the basin water balance per year and per month (mm and share of
+  precipitation), the map of the mean discharge and the list of result files. Everything is
+  computed on your PC. With the plugin *Explain the result* turned on, the report starts with
+  Claude's plain-language explanation of the results (sent to Claude as that plugin does - only a
+  numeric summary); with it off, nothing is sent anywhere. Plugins can now draw Plotly figures as pictures
+  (`render_figure`) and open a document they wrote (`open_viewer("document")`).
+- **Mascot tips** (a built-in plugin, Plugins ▸ Mascot tips): one of the GUI's animals (a different one each time) pops up in a
+  speech bubble with a short tip when you load or save a settings file or a run finishes - e.g.
+  *"This run has no lakes and reservoirs switched on"*, a cold start without spin-up, no discharge
+  or WaterCycle output, a missing PathOut. One new tip at a time; *Give me a tip* shows the next,
+  *Show all tips for this file* lists them. The tips come from fixed rules - nothing is sent
+  anywhere. Plugins can use the bubble too (`show_tip`).
+- **Explain the result** (a built-in plugin, Plugins ▸ Explain the result): Claude describes the
+  last run's output in plain language - the seasonal pattern, wet and dry years, the extremes,
+  where the water goes and the water use, with the reasons the numbers show (*"discharge is
+  lowest in July, when evapotranspiration peaks"*) and what is worth checking (e.g. a cold start).
+  It reads the discharge station tables and the basin water balance (`OUT_TSS_AreaSum_Daily =
+  WaterBalance` or `WaterCycle`) in PathOut and sends Claude only a small numeric summary, through
+  Claude Code with your own Claude login. The answer is shown in a window and
+  saved as `result_explanation.md` in PathOut.
+- **Map animator** (a built-in plugin, Plugins ▸ Map animator): animates a discharge NetCDF
+  from PathOut (`discharge_daily.nc`, `discharge_monthavg.nc`, …) as a pulsing river map in your
+  web browser, after mapped.earth's *River Pulse*, in a **tilted 3D view**: every river stands as
+  a wall whose height is the day's discharge, its ribbon width is the long-term mean, and its
+  colour shows how wet or dry that day is for the river (the percentile of the day in the river's
+  own series - brick red = dry, deep teal = wet). Drag to turn and tilt, wheel to zoom; sliders for
+  tilt, height and turn; play / pause, time slider, speed, river density, a hover read-out and the
+  discharge of the largest river below the map. The page is one file next to the NetCDF
+  (`…_animation.html`) and can be passed on; `#date=2013-06-05&tilt=60&turn=20` at the end of its
+  address opens a given day and view.
 - **Run CWatM on Accelerator** (RUN CWATM menu): runs CWatM on IIASA's Accelerator, on the settings
   open in the GUI (or a settings file in an Accelerator project) - nothing is uploaded or copied. Log in with the
   account button, enter the project and the settings file's path in it, press *Run on
@@ -29,6 +72,14 @@ earlier test accounts is gone: this is a clean start.
   no date - **Info ▸ World Map**, open to everyone. The "where users are" layer is gone.
 - **Your data**: *Export my data…* and *Reset my CWatM history…* in the account window; to
   delete the Accelerator account itself, contact Accelerator support.
+- **CWatM AI removed**: the CWatM AI button, its chat window (Google NotebookLM / Gemini),
+  its Google login and *Preferences ▸ Editor & Dates ▸ NotebookLM* are gone, and so are its
+  libraries (`notebooklm-py`, `playwright`, `httpx`, …) - the installed program is about
+  100 MB smaller. A Google session stored by an older version stays in
+  `%USERPROFILE%\.notebooklm`; delete that folder to remove it.
+- **Normal mode**: the banner shows the small IIASA emblem and the title *CWatM*; the basin in
+  the small map is drawn blue (Normal), light blue (Dark) or orange (Mikhail).
+- *Cheat - and get the Expert level without buying it* is ticked at every start.
 - **Privacy policy** (Help ▸ Privacy policy, replaces *CWatM account privacy*): now covers the
   whole application - what it stores on your computer and every connection it makes - as well as
   the account; nothing is stored by third parties any more, and the policy is checked against the

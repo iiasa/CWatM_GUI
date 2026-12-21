@@ -29,6 +29,7 @@ class MaskPreview(QWidget):
         self._img_green = None      # the same basin in the theme's basin colour (over a map)
         self._img_green_colour = None
         self._mask = None           # bool array of the basin
+        self._basin_box = None      # (row0, row1, col0, col1) of the basin in the picture
         self._base = None           # QImage of sea / land / rivers (approximate basin)
         self._backdrop = None       # optional terrain picture
         self._shape = None          # (rows, cols)
@@ -109,6 +110,7 @@ class MaskPreview(QWidget):
             self._img = qimage(argb)
             # the basin over a map: coloured per theme at paint time (_basin_overlay)
             self._mask = np.asarray(image, dtype=bool)
+            self._basin_box = basin_box(self._mask)
             self._img_green = None
             self._img_green_colour = None
             self.setCursor(Qt.PointingHandCursor)
@@ -182,13 +184,7 @@ class MaskPreview(QWidget):
         if caption is not None:
             strip = 34.0
             inner = inner.adjusted(0, 0, 0, -strip)
-        h, w = self._shape
-        # fill the picture's area: a little larger than "fit" (the basin sits in the middle
-        # with land around it), cropped to the area, so no blank space is left above it
-        fit = min(inner.width() / w, inner.height() / h)
-        scale = min(max(inner.width() / w, inner.height() / h), fit * 1.35)
-        target = QRectF(0, 0, w * scale, h * scale)
-        target.moveCenter(inner.center())
+        target = picture_rect(self._shape, self._basin_box, inner)
         p.setClipRect(inner)
         p.setRenderHint(QPainter.SmoothPixmapTransform, False)
         if self._backdrop is not None:
@@ -268,6 +264,45 @@ class MaskPreview(QWidget):
         box.exec()
         if box.clickedButton() is copy:
             self._copy_details()
+
+
+def basin_box(mask):
+    """``(row0, row1, col0, col1)`` (end exclusive) of the True cells of a 2D bool array,
+    or ``None`` when there is none."""
+    import numpy as np
+    rows = np.flatnonzero(mask.any(axis=1))
+    cols = np.flatnonzero(mask.any(axis=0))
+    if rows.size == 0 or cols.size == 0:
+        return None
+    return int(rows[0]), int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1
+
+
+def picture_rect(shape, box, area):
+    """Where the picture (``shape`` = rows, cols) is drawn in ``area`` (a QRectF, the
+    picture is clipped to it): as large as possible so the area is filled, but **never so
+    large that a part of the basin** (``box``, see ``basin_box``) **is cut off**; centred
+    on the basin, and moved so no blank strip is left at an edge where the picture
+    reaches past the area."""
+    h, w = shape
+    fit = min(area.width() / w, area.height() / h)           # the whole picture fits
+    fill = max(area.width() / w, area.height() / h)          # the area is covered
+    scale = fill
+    if box is not None:
+        r0, r1, c0, c1 = box
+        scale = min(fill, area.width() / max(c1 - c0, 1), area.height() / max(r1 - r0, 1))
+        cx, cy = (c0 + c1) / 2.0, (r0 + r1) / 2.0
+    else:
+        cx, cy = w / 2.0, h / 2.0
+    scale = max(scale, fit)
+    pw, ph = w * scale, h * scale
+
+    def place(start, size, extent, centre):
+        if size <= extent:                                   # smaller: centred
+            return start + (extent - size) / 2.0
+        pos = start + extent / 2.0 - centre * scale          # basin in the middle ...
+        return min(start, max(pos, start + extent - size))  # ... without a blank edge
+    return QRectF(place(area.left(), pw, area.width(), cx),
+                  place(area.top(), ph, area.height(), cy), pw, ph)
 
 
 def darken_terrain(image):

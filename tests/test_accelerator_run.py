@@ -425,12 +425,22 @@ class TestMount:
                 thread.wait(3000)
         _dispose(app, win, parent)
 
-    def test_commands_are_argument_lists_never_a_shell(self):
+    @pytest.mark.parametrize("module_installed", [True, False])
+    def test_commands_are_argument_lists_never_a_shell(self, monkeypatch, module_installed):
+        # accli is started as a module when it is installed next to the GUI, else as the
+        # accli program on the PATH - force each, so the test does not depend on this PC
+        import importlib.util
+        import shutil
+        import sys
         from src.gui.utils import accelerator_mount as am
-        cmd = am.mount_command("cwatm-gui-dev")
-        assert cmd[1:] == ["-m", "accli", "mount", "start", "cwatm-gui-dev", "W:"]
-        assert am.unmount_command()[1:] == ["-m", "accli", "mount", "stop", "W:"]
-        assert am.login_command()[1:] == ["-m", "accli", "login"]
+        monkeypatch.setattr(importlib.util, "find_spec",
+                            lambda name, *a: object() if module_installed else None)
+        monkeypatch.setattr(shutil, "which", lambda name: r"C:\tools\accli.exe")
+        base = [sys.executable, "-m", "accli"] if module_installed else [r"C:\tools\accli.exe"]
+        assert am.mount_command("cwatm-gui-dev") == base + ["mount", "start",
+                                                            "cwatm-gui-dev", "W:"]
+        assert am.unmount_command() == base + ["mount", "stop", "W:"]
+        assert am.login_command() == base + ["login"]
 
     def test_run_reports_success_and_the_last_lines_of_a_failure(self):
         from src.gui.utils import accelerator_mount as am

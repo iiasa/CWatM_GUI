@@ -1,0 +1,10 @@
+{
+  "id": "report_export",
+  "name": "Report export",
+  "version": "1.0",
+  "author": "CWatM team, IIASA",
+  "description": "Plugins > Report export: writes a Word report (cwatm_report.docx in PathOut) of the run - a summary of the settings (run period, mask, gauges, the options switched on and off, the main input maps), the main figures (discharge at the stations: time series, seasonal cycle, flow duration curve; the basin water balance per year and per month; the map of the mean discharge) and the statistics behind them in tables, plus the list of the result files. Everything is computed on this PC from the files in PathOut. When the plugin Explain the result is turned on, the report starts with Claude's explanation of the results, asked the way that plugin does (only a numeric summary is sent, through Claude Code with your own login); otherwise nothing is sent anywhere. The report opens in Word (or the program set for .docx files).",
+  "plugin_api": 1,
+  "entry": "main.py",
+  "permissions": ["read_settings", "read_outputs"]
+}

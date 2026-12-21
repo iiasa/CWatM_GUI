@@ -8,7 +8,8 @@
 [extend]
 useDefault = true
 
-# Google session cookies (CWatM AI / NotebookLM login state) - a logged-in Google account.
+# Google session cookies (the login state of the removed CWatM AI / NotebookLM chat) - a
+# logged-in Google account. Kept so an old session file can never be committed.
 [[rules]]
 id = "google-session-cookie"
 description = "Google account session cookie (e.g. a NotebookLM storage_state.json)"

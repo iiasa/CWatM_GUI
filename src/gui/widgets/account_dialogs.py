@@ -183,6 +183,7 @@ class _AccountDialogBase(QDialog):
         self.setWindowTitle(title)
         self.setAttribute(Qt.WA_DeleteOnClose)
         self._pending = None
+        self._logout_asked = False
         self._action_buttons = []
         self.worker = mw.account_worker()
         self.worker.succeeded.connect(self._on_succeeded)
@@ -195,6 +196,7 @@ class _AccountDialogBase(QDialog):
     # ---- requests ----------------------------------------------------------------
     def _run(self, op, *args, **kwargs):
         self._pending = op
+        self._logout_asked = self._logout_asked or op == "logout"
         self._set_busy(True)
         self._say("Please wait…", "text_gray")
         self.worker.submit(op, *args, **kwargs)
@@ -212,7 +214,8 @@ class _AccountDialogBase(QDialog):
         self._say(message, "warn_color")
 
     def _on_succeeded(self, op, result):
-        if op != self._pending:
+        # a logout answers at once, even while another request still waits
+        if op != self._pending and not (op == "logout" and self._logout_asked):
             return
         self._pending = None
         self._set_busy(False)
@@ -220,7 +223,7 @@ class _AccountDialogBase(QDialog):
         self.handle_result(op, result)
 
     def _on_failed(self, op, code, message):
-        if op != self._pending:
+        if op != self._pending and not (op == "logout" and self._logout_asked):
             return
         self._pending = None
         self._set_busy(False)
@@ -234,14 +237,16 @@ class _AccountDialogBase(QDialog):
         """Subclasses: the pending operation failed (message already shown)."""
 
     # ---- building blocks ---------------------------------------------------------
-    def _button(self, text, slot):
+    def _button(self, text, slot, always_enabled=False):
         # No default/auto-default button: Enter is handled by the fields'
         # returnPressed - a default button as well would submit the request twice.
+        # always_enabled: not greyed out while a request waits (Log out never waits).
         b = QPushButton(text)
         b.clicked.connect(slot)
         b.setDefault(False)
         b.setAutoDefault(False)
-        self._action_buttons.append(b)
+        if not always_enabled:
+            self._action_buttons.append(b)
         return b
 
     @staticmethod
@@ -1024,7 +1029,8 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         row.addWidget(self._button("Export my data…", lambda: self._run("export_data")))
         row.addWidget(self._button("Reset my CWatM history…", self._do_reset))
         row.addStretch(1)
-        row.addWidget(self._button("Log out", lambda: self._run("logout")))
+        row.addWidget(self._button("Log out", lambda: self._run("logout"),
+                                   always_enabled=True))
         close = QPushButton("Close")
         close.setAutoDefault(False)
         close.clicked.connect(self.reject)
@@ -1074,9 +1080,14 @@ class AcceleratorAccountWindow(_AccountDialogBase):
             else "Badges: none yet - every run that earns a point brings you closer "
                  "to the first one")
         self._fill_badges(badges, nxt, points)
-        self.cb_leaderboard.setChecked(bool(profile.get("show_on_leaderboard")))
+        # ticked by default until the user has saved a choice once (then the saved one);
+        # the same rule as Preferences ▸ Account (AccountMixin.account_leaderboard_decided)
+        self.cb_leaderboard.setChecked(bool(profile.get("show_on_leaderboard"))
+                                       or not self._leaderboard_decided())
+        # the same name Preferences ▸ Account uses when it opts in without one
         self.ed_display_name.setText(profile.get("display_name")
-                                     or profile.get("full_name") or "")
+                                     or profile.get("full_name")
+                                     or profile.get("username") or "")
         self.ed_country.setText(profile.get("country") or "")
         self.cb_locations.setChecked(bool(profile.get("share_locations")))
 
@@ -1139,11 +1150,24 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         except OSError as e:
             self._say(f"Could not save: {e}", "warn_color")
 
+    def _leaderboard_decided(self):
+        """The user has saved the leaderboard choice once on this computer (shared with
+        Preferences ▸ Account)."""
+        try:
+            return self.mw.account_leaderboard_decided()
+        except Exception:
+            log.debug("leaderboard choice unreadable", exc_info=True)
+            return True
+
     def _do_save(self):
         show = self.cb_leaderboard.isChecked()
         name = self.ed_display_name.text().strip()
         if show and not name:
             return self._problem("Please enter the name the others should see.")
+        try:
+            self.mw.account_mark_leaderboard_decided()
+        except Exception:
+            log.debug("leaderboard choice not stored", exc_info=True)
         self._run("update_profile", show_on_leaderboard=show, display_name=name,
                   country=self.ed_country.text().strip(),
                   share_locations=self.cb_locations.isChecked())

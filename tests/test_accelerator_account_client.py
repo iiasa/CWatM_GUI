@@ -152,10 +152,11 @@ class TestOperations:
 
 
 class FakeResponse:
-    def __init__(self, code=200, body=None, text_only=False):
+    def __init__(self, code=200, body=None, text_only=False, text=""):
         self.status_code = code
         self._body = body
         self._text_only = text_only
+        self.text = text
 
     @property
     def ok(self):
@@ -175,10 +176,11 @@ class FakeRequests:
         pass
 
     def __init__(self, response=None, error=None):
-        self.response, self.error, self.calls = response, error, []
+        self.response, self.error, self.calls, self.data = response, error, [], []
 
-    def request(self, method, url, json=None, timeout=None, headers=None):
+    def request(self, method, url, json=None, timeout=None, headers=None, data=None):
         self.calls.append((method, url, json, timeout, headers))
+        self.data.append(data)
         if self.error:
             raise self.error
         return self.response
@@ -362,8 +364,9 @@ class SeqRequests(FakeRequests):
         super().__init__()
         self.answers = list(answers)
 
-    def request(self, method, url, json=None, timeout=None, headers=None):
+    def request(self, method, url, json=None, timeout=None, headers=None, data=None):
         self.calls.append((method, url, json, timeout, headers))
+        self.data.append(data)
         answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
         if isinstance(answer, Exception):
             raise answer
@@ -416,3 +419,126 @@ class TestWakeUp:
         with pytest.raises(AccountError):
             AAC.AcceleratorAccountClient().get_status()
         assert len(f.calls) == 1
+
+
+def _start_page(ticket):
+    """The wkube gateway's "Starting your app" page (503, HTML with the wake ticket)."""
+    return FakeResponse(503, text_only=True, text=(
+        '<html><script>(() => {\n  let ticket = "%s";\n'
+        '  fetch("/_wkube/wake", {method: "POST"});\n})();</script></html>' % ticket))
+
+
+class TestWakeTicket:
+    """The wkube gateway starts a sleeping app only for the start page's wake request:
+    POST /_wkube/wake with the page's ticket, repeated until it answers "ready"."""
+
+    ME = TestWakeUp.ME
+
+    def _install(self, monkeypatch, answers):
+        f = SeqRequests(answers)
+        monkeypatch.setitem(sys.modules, "requests", f)
+        monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 30)
+        return f
+
+    def test_the_start_page_ticket_starts_the_app_and_the_request_is_repeated(
+            self, fake, monkeypatch):
+        f = self._install(monkeypatch, [
+            _start_page("T1"),                                    # /me: asleep
+            _start_page("T1"),                                    # /health: the page
+            FakeResponse(200, {"state": "starting", "stage": "queued", "ticket": "T2"}),
+            FakeResponse(200, {"state": "starting", "stage": "preparing", "ticket": "T3"}),
+            FakeResponse(200, {"state": "ready"}),
+            FakeResponse(200, {"ok": True}),                      # /health: up
+            FakeResponse(200, self.ME)])                          # /me again
+        status = AAC.AcceleratorAccountClient().get_status()
+        assert status["earned_points"] == 7
+        wakes = [(c, d) for c, d in zip(f.calls, f.data) if c[1].endswith("/_wkube/wake")]
+        assert [c[0] for c, _ in wakes] == ["POST"] * 3
+        assert [d for _, d in wakes] == [{"ticket": "T1"}, {"ticket": "T2"},
+                                         {"ticket": "T3"}]       # always the newest ticket
+        assert wakes[0][0][4]["Origin"] == "https://points.example"
+        assert f.calls[-1][1].endswith("/me")
+
+    @pytest.mark.parametrize("state", ["cooling_down", "rate_limited", "not_found"])
+    def test_a_start_the_gateway_refuses_stops_the_wait(self, fake, monkeypatch, state):
+        f = self._install(monkeypatch, [
+            _start_page("T1"), _start_page("T1"),
+            FakeResponse(200, {"state": state, "retry_after": 300}),
+            FakeResponse(200, {"ok": True})])                     # never asked for
+        with pytest.raises(AccountError) as exc:
+            AAC.AcceleratorAccountClient().get_status()
+        assert exc.value.code == "offline"
+        assert len([c for c in f.calls if c[1].endswith("/_wkube/wake")]) == 1
+        assert len([c for c in f.calls if c[1].endswith("/health")]) == 1
+
+    def test_a_bad_ticket_fetches_the_page_again(self, fake, monkeypatch):
+        f = self._install(monkeypatch, [
+            _start_page("OLD"), _start_page("OLD"),
+            FakeResponse(200, {"state": "bad_ticket"}),
+            _start_page("NEW"),                                   # /health: a fresh page
+            FakeResponse(200, {"state": "ready"}),
+            FakeResponse(200, {"ok": True}),
+            FakeResponse(200, self.ME)])
+        AAC.AcceleratorAccountClient().get_status()
+        sent = [d for c, d in zip(f.calls, f.data) if c[1].endswith("/_wkube/wake")]
+        assert sent == [{"ticket": "OLD"}, {"ticket": "NEW"}]
+
+    @pytest.mark.parametrize("code", [502, 504, 520, 530])
+    def test_a_broken_gateway_is_not_waited_for(self, fake, monkeypatch, code):
+        """The proxy's own error (no start page) means down, not asleep: give up after
+        _WAKE_DOWN_TRIES answers instead of waiting the whole _WAKE_WAIT_S."""
+        monkeypatch.setattr(AAC, "_WAKE_POLL_S", 0)
+        f = self._install(monkeypatch, [FakeResponse(code, text_only=True,
+                                                     text=f"error code: {code}")] * 50)
+        monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 600)
+        with pytest.raises(AccountError) as exc:
+            AAC.AcceleratorAccountClient().get_status()
+        assert exc.value.code == "offline"
+        health = [c for c in f.calls if c[1].endswith("/health")]
+        assert len(health) == AAC._WAKE_DOWN_TRIES
+        assert not [c for c in f.calls if c[1].endswith("/_wkube/wake")]
+
+    def test_a_plain_503_without_a_page_is_still_waited_for(self, fake, monkeypatch):
+        """An empty 503 can be a gateway that is starting the app: keep asking."""
+        f = self._install(monkeypatch, [FakeResponse(503, text_only=True)] * 6 + [
+            FakeResponse(200, {"ok": True}), FakeResponse(200, self.ME)])
+        AAC.AcceleratorAccountClient().get_status()
+        assert len([c for c in f.calls if c[1].endswith("/health")]) > AAC._WAKE_DOWN_TRIES
+
+    def test_cancel_ends_the_wait_and_the_next_call_may_wait_again(self, fake, monkeypatch):
+        monkeypatch.setattr(AAC, "_WAKE_POLL_S", 0.01)
+        f = self._install(monkeypatch, [FakeResponse(503, text_only=True)])
+
+        def health_then_cancel(*args, **kwargs):
+            AAC.cancel_wake()                         # e.g. the user logs out meanwhile
+            return FakeResponse(503, text_only=True)
+
+        f.request = lambda method, url, **kw: (
+            health_then_cancel() if url.endswith("/health")
+            else FakeResponse(503, text_only=True))
+        monkeypatch.setattr(AAC, "_WAKE_WAIT_S", 600)
+        with pytest.raises(AccountError):
+            AAC.AcceleratorAccountClient().get_status()   # returns at once, not after 600 s
+        assert AAC._wake_failed_at[0] == float('-inf')   # not marked as a failed wake
+
+    def test_the_wake_requests_share_one_session(self, fake, monkeypatch):
+        class Session:
+            opened, closed = [], []
+
+            def __init__(self):
+                Session.opened.append(self)
+
+            def request(self, *args, **kwargs):
+                return f.request(*args, **kwargs)
+
+            def close(self):
+                Session.closed.append(self)
+
+        f = self._install(monkeypatch, [
+            _start_page("T1"), _start_page("T1"),
+            FakeResponse(200, {"state": "ready"}),
+            FakeResponse(200, {"ok": True}),
+            FakeResponse(200, self.ME)])
+        f.Session = Session
+        AAC.AcceleratorAccountClient().get_status()
+        assert len(Session.opened) == 1 and Session.closed == Session.opened

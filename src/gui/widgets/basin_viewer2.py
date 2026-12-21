@@ -19,12 +19,12 @@ a rough geographic reference only.
 
 Everything else works like Show Basin: red = gauges, blue = mask-start,
 black = last clicked cell (all drawn as **folium.Icon** pins); Create new Mask /
-Copy Mask, Create gauge / Copy Gauge, Zoom to Mask, Hide/Show Mask, a
+Copy Mask, Clear Gauge / Create Gauge / Copy Gauge, Zoom to Mask, Hide/Show Mask, a
 transparency slider and a basemap selector. Clicks are routed to Python via
 ``document.title`` (like the classic viewer and the NetCDF window).
 
 Menu-driven for File/Load JSON: **File** (Load JSON), **Mask** (Hide Mask / Create new
-Mask / Copy Mask / Zoom to Mask), **Gauge** (Create gauge / Copy gauge) - the Mask/Gauge
+Mask / Copy Mask / Zoom to Mask), **Gauge** (Clear Gauge / Create Gauge / Copy gauge) - the Mask/Gauge
 actions mirror the buttons below (kept, since editing the mask/gauges is this window's
 core action) and stay in sync with them at every enable/disable site. Load JSON's button
 was deleted; the menu item is now the only way to reach it. There is no Exit button any
@@ -207,100 +207,10 @@ def _inline_remote_assets(html):
     return html
 
 
-class _LoadSignal(QObject):
-    done = Signal()
-
-
-class _BusyDialog(QProgressDialog):
-    """A busy dialog with a Cancel button that the other ways out (Esc, the close button) do
-    not trigger by accident: only Cancel ends it early, and nothing in the code behind it
-    waits for the thread in the GUI thread (a plain QProgressDialog closed on Esc, and the
-    blocking wait() after it froze the window - the very freeze the dialog is there to
-    prevent)."""
-
-    def __init__(self, text, parent=None):
-        super().__init__(text, "Cancel", 0, 0, parent)
-        self._allow_close = False
-        self.setAutoReset(False)
-        self.setAutoClose(False)
-
-    def finish(self):
-        self._allow_close = True
-        self.close()
-
-    def reject(self):
-        pass                                   # Esc does nothing; Cancel is the button
-
-    def closeEvent(self, event):
-        if self._allow_close:
-            super().closeEvent(event)
-        else:
-            event.ignore()
-
-
-def run_with_busy_dialog(parent, title, text, fn):
-    """Call ``fn()`` in a daemon thread while a modal busy dialog with a Cancel button is
-    shown and the event loop keeps running (a file on a network drive can take minutes), and
-    return its value; ``None`` after telling the user it failed, or when they cancelled (the
-    thread then finishes unseen, its result dropped). The GUI thread never blocks."""
-    import threading
-    box = {"value": None, "error": ""}
-    signal = _LoadSignal()
-
-    def work():
-        try:
-            box["value"] = fn()
-        except Exception as exc:
-            log.warning("background load failed", exc_info=True)
-            box["error"] = f"{type(exc).__name__}: {exc}"
-        try:
-            signal.done.emit()
-        except RuntimeError:                   # the dialog's owner is gone already
-            log.debug("load finished after the dialog closed", exc_info=True)
-
-    busy = _BusyDialog(text, parent)
-    busy.setWindowTitle(title)
-    busy.setWindowModality(Qt.WindowModal)
-    busy.setMinimumDuration(0)
-    loop = QEventLoop()
-    cancelled = []
-    signal.done.connect(loop.quit)             # queued across threads: fires inside loop.exec()
-    finishing = []                             # closing the dialog itself also emits canceled()
-
-    def on_cancel():
-        if not finishing:
-            cancelled.append(1)
-            loop.quit()
-    busy.canceled.connect(on_cancel)
-    busy.show()
-    # a slow drive: show that it is working, with the seconds it has taken
-    import time
-    began = time.time()
-    base_text = i18n.tr(text)
-
-    def tick():
-        seconds = int(time.time() - began)
-        if seconds >= 3:
-            busy.setLabelText(f"{base_text}\n{i18n.tr(f'Elapsed: {seconds} s')}")
-    ticker = QTimer(busy)
-    ticker.timeout.connect(tick)
-    ticker.start(1000)
-    threading.Thread(target=work, name="busy-load", daemon=True).start()
-    loop.exec()
-    ticker.stop()
-    finishing.append(1)
-    busy.finish()
-    busy.deleteLater()
-    if cancelled:
-        _KEEP_ALIVE.append(signal)             # the thread may still emit into it
-        return None
-    if box["error"]:
-        QMessageBox.warning(parent, title, box["error"])
-        return None
-    return box["value"]
-
-
-_KEEP_ALIVE = []        # signal objects of cancelled loads (their thread is still running)
+# the busy dialog moved to src/gui/utils/busy_load.py (Set max Gauge uses it too, without
+# importing this module's QtWebEngine/folium); the names stay importable from here
+from src.gui.utils.busy_load import (  # noqa: F401
+    _KEEP_ALIVE, _BusyDialog, _LoadSignal, run_with_busy_dialog)
 
 
 def data_from_context(context):
@@ -470,7 +380,7 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         self.show_mask = True
         self._blue_pt = self._mask_start_point()
         # Working list of gauges (lon, lat) shown as numbered red pins; seeded from the
-        # live Gauges box. Create gauge appends, clicking a pin removes, Copy gauge
+        # live Gauges box. Create Gauge appends, clicking a pin removes, Copy gauge
         # commits the whole list to the box.
         self._gauges = list(self._field_gauges() or [])
         self._temp_html = None
@@ -596,7 +506,14 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         self.zoom_mask_button.clicked.connect(self._zoom_to_mask)
         row.addWidget(self.zoom_mask_button)
 
-        self.create_gauge_button = QPushButton("Create gauge")
+        self.clear_gauge_button = QPushButton("Clear Gauge")
+        self.clear_gauge_button.setStyleSheet(red)
+        self.clear_gauge_button.setToolTip(
+            "Remove all gauges from the map and clear the main-window Gauges box")
+        self.clear_gauge_button.clicked.connect(self._clear_gauge)
+        row.addWidget(self.clear_gauge_button)
+
+        self.create_gauge_button = QPushButton("Create Gauge")
         self.create_gauge_button.setStyleSheet(red)
         self.create_gauge_button.clicked.connect(self._create_gauge)
         row.addWidget(self.create_gauge_button)
@@ -656,7 +573,7 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
 
     def _build_menubar(self, lay):
         """File (Load JSON), Mask (Hide Mask / Create new Mask / Copy Mask / Zoom to
-        Mask) and Gauge (Create gauge / Copy gauge). Tooltips moved from the buttons
+        Mask) and Gauge (Clear Gauge / Create Gauge / Copy gauge). Tooltips moved from the buttons
         to the QActions. Mask/Gauge stay ALSO as buttons below (this window's core,
         most-clicked actions - the menu items call the exact same slots and are kept
         in sync with the buttons' text/enabled state at every mutation site). Load
@@ -689,7 +606,10 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         mask_menu.addAction("Zoom to Mask", self._zoom_to_mask)
 
         gauge_menu = mbar.addMenu("Gauge")
-        gauge_menu.addAction("Create gauge", self._create_gauge)
+        clear_action = gauge_menu.addAction("Clear Gauge", self._clear_gauge)
+        clear_action.setToolTip(
+            "Remove all gauges from the map and clear the main-window Gauges box")
+        gauge_menu.addAction("Create Gauge", self._create_gauge)
         self.copy_gauge_action = gauge_menu.addAction("Copy gauge", self._copy_gauge)
         self.copy_gauge_action.setToolTip(
             "Write ALL displayed gauges to the main-window Gauges box")
@@ -1221,12 +1141,52 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
             print("Could not find MaskMap field in main GUI", file=sys.stderr)
             return
         mw.maskmap_field.setText(coord)
-        self._run_gauge_check(mw, rebuild_mask=True)
+        if not self._build_main_mask(mw):
+            self.info_label.setText(f"Mask copied to settings: {coord} - "
+                                    "the basin is built in the background")
+            return
+        self._run_gauge_check(mw, rebuild_mask=False)
         dropped = self._drop_gauges_outside_mask(mw, coord)
         self._refresh_markers()
         self.use_coords_button.setEnabled(False)
         self.copy_mask_action.setEnabled(False)
         self.info_label.setText(f"Mask copied to settings: {coord}" + dropped)
+
+    def _build_main_mask(self, mw):
+        """Copy Mask: build the main window's mask for the new MaskMap at once, so the
+        gauges outside it can be dropped right after. CWatM's mask routine keeps its state
+        in module globals and HDF5 is not thread-safe, so it runs in a thread under
+        NETCDF_LOCK (behind a busy dialog, the GUI thread never waits for the lock) - in
+        the GUI thread it overlapped a background mask build and crashed the GUI. False
+        when it was cancelled or failed: the main window then builds it in the background."""
+        claim = getattr(mw, "claim_mask_build", None)
+        if not callable(claim):                  # an older main window: build as before
+            self._run_gauge_check(mw, rebuild_mask=True)
+            return True
+        # claimed BEFORE the flush: the flush applies the new MaskMap, and its gauge check
+        # must not start a background build of the same mask (the busy build would wait for it)
+        token = claim(mw.maskmap_field.text().strip())
+        try:
+            flush = getattr(mw, "_flush_pending_field_changes", None)
+            if callable(flush):
+                flush()
+            settings_file = mw.file_manager.get_current_file_path()
+            content = mw._live_content()
+        except Exception:
+            log.warning("Copy Mask: the settings could not be read", exc_info=True)
+            mw.release_mask_build()
+            return False
+
+        def build():
+            from src.gui.widgets.basin_viewer import build_mask_context
+            return (build_mask_context(settings_file, content),)
+
+        built = run_with_busy_dialog(self, "Copy Mask",
+                                     "Generating the basin from the outlet...", build)
+        if built is None:
+            mw.release_mask_build()
+            return False
+        return mw.install_mask_context(token, built[0])
 
     def _drop_gauges_outside_mask(self, mw, outlet):
         """After Copy Mask: take the gauges that lie outside the NEW mask (mostly
@@ -1287,6 +1247,21 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
             f"Copied {len(self._gauges)} gauge(s) to the settings"
             + ("" if mw is not None else " (main Gauges field not found)"))
 
+    def _clear_gauge(self):
+        """Clear Gauge: empty the main-window Gauges box (which auto-applies to the
+        settings, one undo step like any field edit) and drop every gauge pin here."""
+        mw = self._main_window()
+        self._gauges = []
+        self._refresh_markers()
+        if mw is not None:
+            mw.gauges_field.setText("")
+            self._run_gauge_check(mw, rebuild_mask=False)
+        self.copy_gauge_button.setEnabled(False)
+        self.copy_gauge_action.setEnabled(False)
+        self.info_label.setText(
+            "Cleared the gauges" + ("" if mw is not None
+                                    else " (main Gauges field not found)"))
+
     def _remove_gauge(self, idx):
         """Clicking a red gauge pin removes it from the working list; the remaining
         pins are renumbered. (Commit to the settings with Copy Gauge.)"""
@@ -1329,13 +1304,21 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
             config.write(text)
             with open(temp_path, 'w') as f:
                 f.write(_content_for_local_read(text.getvalue()))
-            try:
-                result = run_cwatm.mainwarm(temp_path, ["-vgm"], [])
-            finally:
+
+            def generate():
+                # CWatM's mask routine keeps its state in module globals and HDF5 is not
+                # thread-safe: run_with_busy_dialog runs it in a thread under NETCDF_LOCK, so
+                # it never overlaps the main window's mask build (that crashed the GUI)
                 try:
-                    os.remove(temp_path)
-                except Exception:
-                    log.debug("_create_new_mask: ignored", exc_info=True)
+                    return run_cwatm.mainwarm(temp_path, ["-vgm"], [])
+                finally:
+                    try:
+                        os.remove(temp_path)
+                    except Exception:
+                        log.debug("_create_new_mask: ignored", exc_info=True)
+
+            result = run_with_busy_dialog(self, "Create new Mask",
+                                          "Generating the basin from the outlet...", generate)
             if not result:
                 print("Failed to create new mask - no result from CWatM",
                       file=sys.stderr)

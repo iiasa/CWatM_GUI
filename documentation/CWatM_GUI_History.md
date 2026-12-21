@@ -63,6 +63,18 @@ are persisted keys or file names.
   (Playwright `moz-firefox` over WebDriver BiDi) was dropped from the browser picker;
   the window was redesigned flat (header card, chat blocks, composer) and its **Exit**
   button removed (the window's close button does the same).
+- **CWatM AI** (2026-12-20) — removed completely at the user's request: the menu-bar
+  button, `notebooklm_window.py` / `notebooklm_worker.py` / `notebooklm_client.py` /
+  `notebooklm_browser_login.py`, the `--notebooklm-browser-login` child mode, the
+  *Preferences ▸ Editor & Dates ▸ NotebookLM* row (`notebooklm/*` QSettings keys are simply
+  no longer read), the uninstaller's Google-session step, `tests/test_notebooklm_login.py`,
+  `documentation/CWatM_AI_NotebookLM.md`, `notebooklm_help.md`, `ai.md`, 32 translation rows,
+  and its libraries (`notebooklm-py`, `playwright`, `greenlet`, `pyee`, `httpx`, `httpcore`,
+  `h11`, `anyio`, `sniffio`, `rich`, `markdown-it-py`, `mdurl`, `Pygments`, `filelock` -
+  none used by anything else; `click` stays for rasterio/dask). The spec now **excludes**
+  `notebooklm`/`playwright`/`pyee`. The gitleaks Google-session-cookie rule stays (an old
+  session file must never be committed). Privacy notice → DRAFT 10 / `PRIVACY_VERSION`
+  `2026-12-20-draft10`.
 - **Single-file `cwatm_gui.spec`** — only the one-folder `cwatm_gui_dir.spec` remains.
 - **`build_env/`** — a copied venv, deprecated; the project venv is `venv/`.
 - **`cwatm`/`src` trees as PyInstaller datas** — code ships only in the PYZ (report §4.2).
@@ -79,6 +91,68 @@ are persisted keys or file names.
   email/password.
 
 ## Fixes and regressions behind current rules
+
+### Crash in hdf5.dll at load; grey small map until Save; basin cut off (2026-12-21)
+Rules: `netcdf_lock.NETCDF_LOCK` around every background NetCDF read, `try_netcdf()` in the
+GUI thread; mask builds stale per tab; `mask_preview.picture_rect` never cuts the basin.
+Loading `CWatM-Earth-30min/settings_earth_30min.ini` (coordinate MaskMap) crashed the
+installed exe - Windows logged access violations in `hdf5.dll` and heap corruption in
+`ntdll.dll`. While the background mask build was inside HDF5 (`ups.nc` + CWatM's basin
+routine, which uses netCDF4 directly, outside xarray's own lock), the small map read the
+bundled 30 arcmin grid in the GUI thread for its approximate picture; every Gauges edit
+redraws the map, so it looked like the gauge caused it. The source run happened to miss
+the timing. Second: with *Load previous settings* every tab starts a build, and one
+window-wide counter dropped all but the last - the tab shown kept "built, no mask" (the
+grey approximate picture, no gauge check) until Save forced a rebuild. Third: the picture
+was zoomed up to 1.35x past "fit" to fill its frame, which cut off the west and east of
+the Danube and the north and south of the Rhine.
+
+### Configure ▸ Plugins became a window; the Hello plugin was removed (2026-12-21)
+Configure ▸ Plugins was a sub-menu (Manage plugins…, Install plugin from file…, Open plugin
+folder, Reload plugins, then a tick per plugin) and a separate table window with a Details
+message box. Both became one item, **Plugins…**, opening a window laid out like Preferences
+(`preferences_window.category_style` is shared): the plugins on the left, the selected one's
+page - including what Details showed - on the right. `show_plugin_details` and the menu
+builders `_fill_configure_plugins_menu` / `_add_configure_plugin_item` were removed. The
+example plugin **Hello** (`src/gui/plugins/hello`, *Say hello*) was deleted. A built-in plugin **Explain this line** (`explain_line`: right-click a line, the Claude API explains it from the user's PDFs with citations - idea 1 of `ideasforgui.md`) was written the same day and removed again: the Claude API is a separate, pay-per-question Console account that a claude.ai subscription does not cover. Instead Claude control got the tool `get_cursor_line`, so Claude Desktop / Claude Code explain the line under the cursor on the user's own subscription.
+
+### A plugin's viewer path must lie inside PathOut (2026-12-21)
+Rule: `PluginHost._op_open_viewer` passes a plugin's `path` through `_in_pathout` first. The
+shared `cmd_open_viewer` accepted any absolute path (Claude may open any result it names),
+so a plugin with `read_outputs` could have shown any file on the PC in a viewer - more
+than the permission promises ("read the results in PathOut"). Found while writing the
+first real plugin (step 8 of `plan_plugins.md`), which also added `start` (paging) to
+`read_output`: one call returns at most 2000 lines, and a daily station csv over decades
+is longer. The plugin's `run_finished` comes from the Journal of Runs listener the host
+already had (so Windowed / Batch runs announce it too) - not from `run_controller`.
+
+### Claude's handlers became the shared command layer (2026-12-21)
+Rule: the handlers Claude and plugins share live in `gui_commands.GuiCommands`; Claude's
+`ControlCommands` is a subclass, and Claude-specific wording (naming its tools) comes from
+`CommandError.claude`. Before, they existed only inside the Claude control server (created
+only with Preferences ▸ Claude ticked) and their texts named Claude, so plugins (step 2 of
+`plan_plugins.md`) could not use them. The pure text helpers moved to `settings_text.py`;
+`OptionsWindow._rewrite_value` delegates there. Test note: a window test that loads a file
+must wait for the background mask build before closing the window - closing it mid-build
+crashed the next test module (0xC0000005); `tests/test_gui_commands.py` waits for it.
+
+### The points service now reports `counted_runs` (2026-12-21)
+Rule: `_heal_lost_points` compares against the status field `counted_runs`; only for an
+older service without it does it estimate `earned_points - 5 × len(academy_completed)`
+(safe: a completed level is always a paid one, so the estimate can only show too many
+runs). Seen: *"the service shows 0 counted runs, this computer remembers 41 - sending them
+again"* at three starts in one morning - most likely true, the service losing its ledger on
+each stop (README, "Open problem"). A first fix that skipped the check for an older service
+was reverted the same day: it would have switched the recovery off until the deploy.
+
+### Claude's `set_option` appended a dead `load_initial` to [OPTIONS] (2026-12-21)
+Rule: `ControlCommands.tool_set_option` switches only a key that **is** in `[OPTIONS]`;
+a key found in another section is refused with its line + section (use `set_value`), an
+unknown key only with `add=true`. Asked to "load the init file", Claude called
+`set_option("load_initial", True)`; the key lives in `[INITITIAL CONDITIONS]` (CWatM
+reads it with `returnBool`, `initcondition.py`), so `set_key_in_text` silently appended
+a second `load_initial = True` at the end of `[OPTIONS]` — the real switch stayed False
+and the file got a duplicate key.
 
 ### `OUT_suffix` was refused as "Error 135" before CWatM started
 Rule: `run_guard.is_output_list_key` - only `OUT_` keys that hold a variable list are

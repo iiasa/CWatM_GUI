@@ -29,21 +29,37 @@ from src.gui.utils.gui_log import get_logger
 
 log = get_logger("accelerator_account_client")
 
+import re
+import threading
 import time
 
 _STATUS_TIMEOUT_S = 30
 _WAKE_TIMEOUT_S = 150          # a sleeping service takes 1-2 minutes to wake
-# An Accelerator app that slept (no connection for 24 h) starts again for any request to its
-# address (confirmed by Accelerator) - but the gateway answers that first request with an
-# empty 503 at once. So a request that finds the service asleep waits here for /health and
-# then repeats itself.
-_WAKE_WAIT_S = 120
-_WAKE_POLL_S = 5
+# An Accelerator app that slept (no visitor for IDLE_TIMEOUT_MINUTES of its job config) is
+# not started by a plain request: the wkube gateway answers every path with an HTML 503
+# "Starting your app" page, and only that page's script starts the app - it POSTs the
+# page's one-time ``ticket`` to ``/_wkube/wake`` every few seconds and follows the
+# ``state`` it gets back. ``_wake_service`` does the same, then waits for /health and the
+# request repeats itself.
+_WAKE_WAIT_S = 180
+_WAKE_POLL_S = 3               # the start page asks again every 3 s while "starting"
 _WAKE_RETRY_AFTER_S = 120      # after a wake that failed, later calls fail fast for this long
+_WAKE_PATH = "/_wkube/wake"
+_TICKET_RE = re.compile(r"""\bticket\s*=\s*["']([^"']+)["']""")
+# A sleeping app always gets the start page (503 + ticket). 502 / 504 / Cloudflare's 52x
+# come from the proxy in front of the gateway: the service is broken, not asleep, and no
+# wake request helps - so a few such answers in a row end the wait at once.
+_GATEWAY_DOWN = frozenset({502, 504}) | frozenset(range(520, 531))
+_WAKE_DOWN_TRIES = 3
+_wake_cancel = threading.Event()       # set by cancel_wake(): a running wait ends now
+
+
+def cancel_wake():
+    """End a wait for the service now (any thread) - e.g. the user logs out meanwhile."""
+    _wake_cancel.set()
 # Measured (job 27485): an app started by a plain request, which it answered 20 s later, was still
 # stopped after 15 minutes as "no visitor", while a browser visit kept an app for 23 hours. The
-# visit that wakes the app therefore looks like a browser's (Accelerator said a plain request
-# counts - the log says otherwise).
+# visit that wakes the app therefore looks like a browser's.
 _BROWSER_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                   "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -59,28 +75,100 @@ class _Asleep(AccountError):
     gateway's "starting your app" page): it may be asleep and a visit can wake it."""
 
 
+def _health(http, base):
+    """``(up, ticket, status)``: ``up`` when ``/health`` answers ``{"ok": true}``; else
+    the start page's wake ticket (None when the answer was not that page) and the HTTP
+    status."""
+    res = http.request("GET", base + "/health", timeout=15, headers=_BROWSER_HEADERS)
+    if res.status_code == 200:
+        try:
+            data = res.json()
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and data.get("ok"):
+            return True, None, res.status_code
+    match = _TICKET_RE.search(getattr(res, "text", "") or "")
+    return False, (match.group(1) if match else None), res.status_code
+
+
+def _ask_to_start(http, base, ticket):
+    """One ``POST /_wkube/wake`` as the start page sends it -> the gateway's JSON answer
+    (``{"state": "starting" | "ready" | "cooling_down" | ..., "ticket": ...}``)."""
+    headers = {"User-Agent": _BROWSER_HEADERS["User-Agent"],
+               "Accept": "application/json",
+               "Origin": base, "Referer": base + "/"}
+    res = http.request("POST", base + _WAKE_PATH, data={"ticket": ticket}, timeout=15,
+                       headers=headers)
+    try:
+        reply = res.json()
+    except ValueError:
+        reply = None
+    return reply if isinstance(reply, dict) else {}
+
+
+# The gateway's answers that mean "this start will not come up now": stop waiting.
+_WAKE_GIVE_UP = {
+    "cooling_down": "the app failed to start (the gateway retries later; see the job log)",
+    "rate_limited": "too many apps were started from this network",
+    "not_found": "the gateway does not know this app any more",
+}
+
+
 def _wake_service(base, requests):
-    """Ask ``base`` ``/health`` until it answers ``{"ok": true}`` (the first request already
-    wakes a sleeping app). True when the service is up. After a failed wake the next calls
-    return False at once for ``_WAKE_RETRY_AFTER_S``, so a service that is really down does
-    not hold every call."""
+    """Start a sleeping service the way the gateway's start page does, then wait until
+    ``/health`` answers ``{"ok": true}``. True when the service is up. After a failed wake
+    the next calls return False at once for ``_WAKE_RETRY_AFTER_S``, so a service that is
+    really down does not hold every call. ``_WAKE_DOWN_TRIES`` answers in a row from the
+    proxy in front of the gateway (``_GATEWAY_DOWN``) end the wait at once, and so does
+    ``cancel_wake()``."""
     if _WAKE_WAIT_S <= 0 or time.monotonic() - _wake_failed_at[0] < _WAKE_RETRY_AFTER_S:
         return False
     log.info("the points service looks asleep - waiting for it to wake up")
+    _wake_cancel.clear()
+    # One session, so the gateway's cookies (if it sets any) go with the wake requests.
+    session = getattr(requests, "Session", None)
+    http = session() if session else requests
     deadline = time.monotonic() + _WAKE_WAIT_S
-    while True:
-        try:
-            res = requests.request("GET", base + "/health", timeout=15,
-                                   headers=_BROWSER_HEADERS)
-            data = res.json() if res.status_code == 200 else None
-            if isinstance(data, dict) and data.get("ok"):
-                log.info("the points service is awake")
-                return True
-        except (requests.RequestException, ValueError):
-            log.debug("wake: /health not answering yet", exc_info=True)
-        if time.monotonic() >= deadline:
-            break
-        time.sleep(_WAKE_POLL_S)
+    ticket, stage, down = None, None, 0
+    try:
+        while True:
+            try:
+                if ticket is None:
+                    up, ticket, status = _health(http, base)
+                    if up:
+                        log.info("the points service is awake")
+                        return True
+                    down = down + 1 if ticket is None and status in _GATEWAY_DOWN else 0
+                    if down >= _WAKE_DOWN_TRIES:
+                        log.warning("the points service is down, not asleep (HTTP %s from "
+                                    "the proxy, no start page) - not waiting", status)
+                        break
+                if ticket is not None:
+                    reply = _ask_to_start(http, base, ticket)
+                    state = reply.get("state")
+                    ticket = reply.get("ticket") or ticket
+                    if state in ("ready", "bad_ticket"):
+                        # ready: confirm on /health next round; bad_ticket: the page
+                        # served then brings a new one
+                        ticket = None
+                    elif state in _WAKE_GIVE_UP:
+                        log.warning("the points service cannot be started: %s (%s)",
+                                    _WAKE_GIVE_UP[state], reply.get("retry_after", "?"))
+                        break
+                    elif state == "starting" and reply.get("stage") != stage:
+                        stage = reply.get("stage")
+                        log.info("the points service is starting (%s)", stage)
+            except (requests.RequestException, ValueError):
+                log.debug("wake: the gateway is not answering yet", exc_info=True)
+            if time.monotonic() >= deadline:
+                break
+            if _wake_cancel.wait(_WAKE_POLL_S):
+                # not a failed wake: the next call (e.g. after a new login) may wait again
+                log.info("the wait for the points service was cancelled")
+                return False
+    finally:
+        if http is not requests:
+            http.close()
     _wake_failed_at[0] = time.monotonic()
     log.info("the points service did not wake up")
     return False
@@ -156,8 +244,8 @@ class AcceleratorAccountClient:
         """One request to the points service -> the JSON answer, or ``AccountError``.
         ``public``: anonymous totals the service answers without a login (world map,
         Field Test record) - the token is sent when there is one, never required.
-        A service that looks asleep is visited like a browser (``_wake_service``) and the
-        request is sent once more when it is up."""
+        A service that looks asleep is started the way the gateway's start page does it
+        (``_wake_service``) and the request is sent once more when it is up."""
         base = config.points_service_url()
         if not base:
             raise AccountError("not_available", _NOT_AVAILABLE)
@@ -206,8 +294,8 @@ class AcceleratorAccountClient:
     @staticmethod
     def _apply_points(status, me):
         """Merge the service's view (points, badges, purchases, profile settings)."""
-        for key in ("earned_points", "balance", "badges", "next_badge", "ladder",
-                    "purchases", "last_decay"):
+        for key in ("earned_points", "counted_runs", "balance", "badges", "next_badge",
+                    "ladder", "purchases", "last_decay"):
             if key in me:
                 status[key] = me[key]
         if isinstance(me.get("profile"), dict):           # opt-in, name, country, academy

@@ -105,6 +105,7 @@ class TestClaims:
             PS.handle_claim(store, 7, claim(n), lambda: NOW)
         st = PS.status_of(store, 7)
         assert st["earned_points"] == 5 and st["balance"] == 5
+        assert st["counted_runs"] == 5
         assert [b["code"] for b in st["badges"]] == ["breg"]
         assert st["next_badge"]["code"] == "thames"
 

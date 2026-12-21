@@ -257,7 +257,7 @@ fi
 
 # --------------------------------------------- Remote X11 (Xming, X2Go, VNC)
 # The map and plot windows (Show Basin, NetCDF, Timeseries, Watercycle, Flow
-# Diagram, CWatM AI) are QtWebEngine = Chromium, which wants a GPU/GLX that a
+# Diagram) are QtWebEngine = Chromium, which wants a GPU/GLX that a
 # forwarded X11 display does not really provide: without these it renders blank
 # or dies. They cost nothing on a local desktop, so they are set unconditionally
 # - use CWATM_GUI_SOFTWARE_GL=0 ./gui.sh to take the hardware path instead.
@@ -344,7 +344,7 @@ if [ -z "${QT_QPA_PLATFORM:-}" ] && [ -z "${CWATM_GUI_SKIP_LIB_CHECK:-}" ] \
     if [ -n "$_webmissing" ]; then
         echo "gui.sh: warning - QtWebEngine is missing system libraries, so the map" >&2
         echo "        and plot windows (Show Basin, NetCDF, Timeseries, Watercycle," >&2
-        echo "        Flow Diagram, CWatM AI) will not open. The rest works." >&2
+        echo "        Flow Diagram) will not open. The rest works." >&2
         echo "$_webmissing" | sed 's/^/            /' >&2
         _apt_hint_web
     fi

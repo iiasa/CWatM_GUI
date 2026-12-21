@@ -61,6 +61,15 @@ class FakeMainWindow(QWidget):
     def account_status(self):
         return self._status
 
+    # the leaderboard choice, as AccountMixin keeps it (in memory here)
+    leaderboard_decided = False
+
+    def account_leaderboard_decided(self):
+        return self.leaderboard_decided
+
+    def account_mark_leaderboard_decided(self):
+        self.leaderboard_decided = True
+
 
 class TestButtonLabels:
     def test_logged_in(self):
@@ -760,6 +769,32 @@ class TestRunLocations:
         h._on_account_succeeded("award_run", AWARDED)
         assert ("record_location", (17.25, 48.6), {}) in h.fake.sent
 
+    def test_earlier_counted_runs_are_sent_once_with_sharing_on(self, host, monkeypatch):
+        from src.gui.components import account_ui
+        from src.gui.utils import account_runs
+        monkeypatch.setattr(account_ui, "_LOCATIONS_PER_LOGIN", 2)
+        for n in range(3):
+            account_runs.record_confirmed("Blabla", {"settings_hash": f"h{n}"}, [10 + n, 45])
+        account_runs.record_confirmed("Blabla", {"settings_hash": "nogauge"})
+        h = self._logged_in(host, STATUS)                    # no consent: nothing
+        h._on_account_succeeded("restore", STATUS)
+        assert all(op != "record_location" for op, _a, _k in h.fake.sent)
+        h._on_account_succeeded("restore", SHARING)          # consent: newest first, 2
+        sent = [a for op, a, _k in h.fake.sent if op == "record_location"]
+        assert sent == [(12.0, 45.0), (11.0, 45.0)]
+        h.fake.sent.clear()
+        h._on_account_succeeded("restore", SHARING)          # next login: the rest, once
+        h._on_account_succeeded("restore", SHARING)
+        assert [a for op, a, _k in h.fake.sent if op == "record_location"] == [(10.0, 45.0)]
+
+    def test_a_new_awarded_run_is_not_sent_again_as_an_earlier_one(self, host):
+        h = self._logged_in(host, SHARING)
+        h._on_run_recorded(dict(_run(), gauge=[17.25, 48.6]))
+        h._on_account_succeeded("award_run", AWARDED)
+        h.fake.sent.clear()
+        h._on_account_succeeded("restore", SHARING)
+        assert all(op != "record_location" for op, _a, _k in h.fake.sent)
+
     def test_asked_once_at_login_yes_turns_it_on(self, host, monkeypatch):
         from PySide6.QtWidgets import QMessageBox
         asked = []
@@ -1084,6 +1119,19 @@ class TestAcceleratorDialogs:
         mw_logged_in.worker.succeeded.emit("update_profile", saved)
         assert d.cb_leaderboard.isChecked() and d.status.text() == "Saved."
 
+    def test_leaderboard_is_ticked_until_a_choice_is_saved(self, mw_logged_in):
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
+        d = AcceleratorAccountWindow(mw_logged_in)
+        mw_logged_in.worker.succeeded.emit("get_status", self.ACCOUNT)
+        assert d.cb_leaderboard.isChecked()                     # the default: ticked
+        d.cb_leaderboard.setChecked(False)
+        d._do_save()                                            # the user's own choice
+        mw_logged_in.worker.succeeded.emit("update_profile", self.ACCOUNT)
+        assert not d.cb_leaderboard.isChecked()
+        d2 = AcceleratorAccountWindow(mw_logged_in)             # kept next time
+        mw_logged_in.worker.succeeded.emit("get_status", self.ACCOUNT)
+        assert not d2.cb_leaderboard.isChecked()
+
     def test_account_window_shows_decay_and_the_balance(self, mw_logged_in):
         from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
         d = AcceleratorAccountWindow(mw_logged_in)
@@ -1092,6 +1140,20 @@ class TestAcceleratorDialogs:
             "last_decay": {"points": 2, "weeks": 3, "decayed_at": "2026-11-01T10:00:00+00:00"}})
         assert d.lbl_points.text() == "Points: 6  ·  Droplets: 💧 4"
         assert "-3 %" in d.lbl_decay.text() and "Last decay: -2 points" in d.lbl_decay.text()
+
+    def test_log_out_works_while_the_status_still_waits_for_the_service(self, mw_logged_in):
+        from PySide6.QtWidgets import QPushButton
+        from src.gui.widgets.account_dialogs import AcceleratorAccountWindow
+        d = AcceleratorAccountWindow(mw_logged_in)
+        assert mw_logged_in.worker.sent == [("get_status", (), {})]   # no answer yet
+        buttons = {b.text(): b for b in d.findChildren(QPushButton)}
+        assert not buttons["Export my data…"].isEnabled()             # waits for the answer
+        assert buttons["Log out"].isEnabled()                          # never waits
+        buttons["Log out"].click()
+        assert mw_logged_in.worker.sent[-1] == ("logout", (), {})
+        mw_logged_in.worker.succeeded.emit("logout", None)
+        from PySide6.QtWidgets import QDialog
+        assert d.result() == QDialog.DialogCode.Accepted               # the window closed
 
     def test_export_saves_the_answer_and_reset_asks_first(self, mw_logged_in, monkeypatch,
                                                            tmp_path):
@@ -1308,7 +1370,7 @@ class TestNoPointIsLost:
         for x in ("a", "b", "c"):
             account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": x * 64,
                                                                "timesteps": 40})
-        h._on_account_succeeded("login", dict(STATUS, earned_points=1))     # service shows 1 < 3
+        h._on_account_succeeded("login", dict(STATUS, counted_runs=1))     # service shows 1 < 3
         sent = [a for op, a, _k in h.fake.sent if op == "award_run"]
         assert len(sent) == 3 and all(a[1]["timesteps"] == 40 for a in sent)
         assert not any("sending them again" in n for n in h.notes)   # no startup noise
@@ -1318,7 +1380,7 @@ class TestNoPointIsLost:
                 "timesteps": 60}
         entries = [good, dict(good, uid="r2", settings_hash="b" * 64)]
         monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: entries)
-        h._on_account_succeeded("login", dict(STATUS, earned_points=0))      # service forgot all
+        h._on_account_succeeded("login", dict(STATUS, counted_runs=0))      # service forgot all
         sent = [a for op, a, _k in h.fake.sent if op == "award_run"]
         assert sorted(a[0] for a in sent) == ["r1", "r2"]
         assert not any("sending them again" in n for n in h.notes)
@@ -1327,7 +1389,7 @@ class TestNoPointIsLost:
         good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
                 "timesteps": 60}
         monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: [good])
-        h._on_account_succeeded("login", dict(STATUS, earned_points=0))
+        h._on_account_succeeded("login", dict(STATUS, counted_runs=0))
         h.notes.clear()
         h._on_award_answer({"status": "same_settings"})      # already counted: no line
         assert not [n for n in h.notes if "already" in n or "bereits" in n]
@@ -1337,28 +1399,65 @@ class TestNoPointIsLost:
         good = {"success": True, "kind": "run", "uid": "r1", "settings_hash": "a" * 64,
                 "timesteps": 60}
         monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: [good])
-        h._on_account_succeeded("login", dict(STATUS, earned_points=1))
+        h._on_account_succeeded("login", dict(STATUS, counted_runs=1))
         assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
 
     def test_nothing_is_sent_when_the_service_has_them(self, h):
         for x in ("a", "b"):
             account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": x * 64})
-        h._on_account_succeeded("login", dict(STATUS, earned_points=2))
+        h._on_account_succeeded("login", dict(STATUS, counted_runs=2))
         assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
 
     def test_academy_points_are_not_counted_as_runs(self, h):
         account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
-        status = dict(STATUS, earned_points=6,
+        status = dict(STATUS, earned_points=6, counted_runs=1,
                       profile=dict(STATUS["profile"], academy_completed=[1]))   # 5 + 1 run
         h._on_account_succeeded("login", status)
         assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
 
+    def test_counted_runs_wins_over_the_estimate(self, h):
+        for x in "abc":
+            account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": x * 64})
+        status = dict(STATUS, earned_points=25, counted_runs=20,
+                      profile=dict(STATUS["profile"], academy_completed=[1, 2, 3, 4, 5]))
+        h._on_account_succeeded("login", status)
+        assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
+
+    def test_an_older_service_is_estimated_from_its_points(self, h):
+        account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
+        h._on_account_succeeded("login", dict(STATUS, earned_points=0))   # really lost it
+        assert len([1 for op, _a, _k in h.fake.sent if op == "award_run"]) == 1
+
     def test_healing_happens_once_per_start(self, h):
         account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
-        h._on_account_succeeded("login", dict(STATUS, earned_points=0))
+        h._on_account_succeeded("login", dict(STATUS, counted_runs=0))
         h.fake.sent.clear()
-        h._on_account_succeeded("restore", dict(STATUS, earned_points=0))
+        h._on_account_succeeded("restore", dict(STATUS, counted_runs=0))
         assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
+
+    def test_leaderboard_one_setting_for_both_windows(self, host):
+        host._init_account()
+        host._on_account_succeeded("restore", STATUS)          # not shown, no choice yet
+        assert host.account_show_on_leaderboard() and not host.account_leaderboard_saved()
+        host.fake.sent.clear()
+        host._set_show_on_leaderboard(True)                    # Preferences: OK with the tick
+        assert host.fake.sent == [("update_profile", (), {
+            "show_on_leaderboard": True, "display_name": "Blabla"})]
+        host.fake.sent.clear()
+        host._set_show_on_leaderboard(False)                   # already off: only remembered
+        assert host.fake.sent == [] and host.account_leaderboard_decided()
+        assert not host.account_show_on_leaderboard()          # both windows now unticked
+
+    def test_background_resends_do_not_count_as_waiting(self, host):
+        from src.gui.utils import account_runs
+        host._init_account()
+        host._on_account_succeeded("restore", STATUS)
+        account_runs.add_pending("restore-abc", {"settings_hash": "abc"}, "Blabla")
+        account_runs.add_pending("u-quiet", {"settings_hash": "q"}, "Blabla")
+        host._quiet_uids().add("u-quiet")
+        assert host._waiting_runs() == 0
+        account_runs.add_pending("u-new", {"settings_hash": "new"}, "Blabla")
+        assert host._waiting_runs() == 1
 
     def test_waiting_runs_show_on_the_button(self):
         assert account_button_text("logged_in", STATUS, waiting=2) == "Blabla · 1 pt (+2) · 💧1"

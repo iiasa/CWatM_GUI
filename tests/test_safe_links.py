@@ -1,7 +1,6 @@
-"""Links in rich-text views (Help viewer, CWatM AI transcript) and AI answers
-(sast.md step 4). A link must never start a program: QTextBrowser's own
-setOpenExternalLinks(True) would hand file:///…/x.exe to the desktop, which runs it.
-AI answers come from outside, so their raw HTML is shown as text."""
+"""Links in rich-text views (the Help viewer) (sast.md step 4). A link must never
+start a program: QTextBrowser's own setOpenExternalLinks(True) would hand
+file:///…/x.exe to the desktop, which runs it."""
 
 import os
 
@@ -57,68 +56,3 @@ def test_an_anchor_scrolls_the_view(qapp, opened):
     assert O.open_link(QUrl("#part2"), b) and opened == []
     assert not b.openExternalLinks() and not b.openLinks()
 
-
-def test_ai_answers_show_raw_html_as_text():
-    from src.gui.widgets.notebooklm_window import NotebookLMWindow
-    html = NotebookLMWindow._render_markdown(
-        'Hi <script>alert(1)</script> <img src="x" onerror="y"> **bold**')
-    assert "<script>" not in html and "<img" not in html
-    assert "&lt;script&gt;" in html and "<strong>bold</strong>" in html
-
-
-def test_the_transcript_routes_links_through_open_link(qapp):
-    from src.gui.widgets import notebooklm_window as N
-    src = open(N.__file__, encoding="utf-8").read()
-    assert "make_links_safe(self.transcript" in src
-    assert "setOpenExternalLinks(True)" not in src
-
-
-def test_followup_intercept_takes_only_its_own_links(monkeypatch):
-    # the transcript's intercept answers only the in-app follow-up links
-    # (cwatmai:ask?q=...); every other link still goes to open_link
-    from PySide6.QtCore import QUrl
-    from src.gui.widgets.notebooklm_window import NotebookLMWindow as N
-    asked = []
-    fake = N.__new__(N)
-    fake._thinking = False
-    fake._submit_question = lambda q, echo=True: asked.append(q)
-    assert N._on_followup_link(fake, QUrl("https://example.org")) is False
-    assert N._on_followup_link(fake, QUrl("file:///C:/x.exe")) is False
-    assert N._on_followup_link(fake, QUrl("cwatmai:ask?q=Would%20you%3F")) is True
-    assert asked == ["Yes, please. Would you?"]
-
-
-class _Settings:
-    def __init__(self):
-        self.d = {}
-
-    def value(self, key, default=None, type=None):
-        return self.d.get(key, default)
-
-    def setValue(self, key, value):
-        self.d[key] = value
-
-
-def test_window_login_asks_once_and_explains(monkeypatch):
-    # security.md #5: storing a Google session needs a clear, informed yes first -
-    # asked once, "No" is the default and stops it (the login reads no browser
-    # cookies, it signs in on Google's page)
-    from types import SimpleNamespace
-    from PySide6.QtWidgets import QMessageBox
-    from src.gui.widgets.notebooklm_window import NotebookLMWindow as N
-    asked = []
-    answer = [QMessageBox.No]
-    monkeypatch.setattr(QMessageBox, "question", staticmethod(
-        lambda parent, title, text, buttons, default:
-        asked.append((text, default)) or answer[0]))
-    host = SimpleNamespace(_settings=_Settings(),
-                           _WINDOW_CONSENT_KEY=N._WINDOW_CONSENT_KEY,
-                           window_login_text=N.window_login_text)
-    assert N._window_login_agreed(host) is False             # declined: no login
-    text, default = asked[-1]
-    assert "cookies or data are read" in text and "storage_state" in text
-    assert default == QMessageBox.No
-    answer[0] = QMessageBox.Yes
-    assert N._window_login_agreed(host) is True
-    asked.clear()
-    assert N._window_login_agreed(host) is True and asked == []

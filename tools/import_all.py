@@ -25,6 +25,10 @@ def modules():
     for path in sorted(pathlib.Path("src/gui").rglob("*.py")):
         if "__pycache__" in path.parts:
             continue
+        # plugins are data, loaded by path inside the plugin runner (where
+        # `cwatm_plugin` exists) - never imported as src.gui.plugins.*
+        if path.parts[:3] == ("src", "gui", "plugins"):
+            continue
         yield ".".join(path.with_suffix("").parts)
 
 

@@ -1,7 +1,7 @@
 """``AccountWorker`` - a long-lived QThread that runs every CWatM account request.
 
 Login, registration, points etc. are network calls of up to a few seconds, so they
-never run on the GUI thread (same pattern as ``NotebookLMWorker``). The UI calls
+never run on the GUI thread (a QThread worker). The UI calls
 ``submit(op, *args)`` and gets the answer through queued signals:
 
     succeeded(op, result)       result = the client method's return value
@@ -12,11 +12,17 @@ never run on the GUI thread (same pattern as ``NotebookLMWorker``). The UI calls
 created lazily on the first request, on this thread, so creating the worker costs
 nothing at startup. Requests run one at a time in the
 order submitted. Arguments are never logged (they hold passwords).
+
+**Logout never waits in that line**: it needs no service (it only forgets the stored
+login), so ``submit("logout")`` ends a running wait for the service
+(``cancel_wake``), forgets the login at once and answers ``succeeded("logout")`` on the
+next turn of the event loop. Requests still queued then run without a login and fail
+fast (``not_logged_in``), the queued runs stay on this computer for the next login.
 """
 
 import queue
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import QThread, QTimer, Signal
 
 from src.gui.utils.gui_log import get_logger
 
@@ -51,7 +57,26 @@ class AccountWorker(QThread):
         """Queue one request (returns immediately)."""
         if op not in OPS:
             raise ValueError(f"unknown account operation: {op}")
+        if op == "logout":
+            self._logout_now()
+            return
         self._queue.put((op, args, kwargs))
+
+    def _logout_now(self):
+        """Forget the login here and now, not behind a request that waits for the
+        service; the answer comes like any other (queued, so never inside submit)."""
+        from src.gui.utils import accelerator_account_client as client
+        client.cancel_wake()
+        try:
+            client.auth.logout()
+        except Exception as e:  # noqa: BLE001 - surfaced to the UI, never crash
+            from src.gui.utils.account_errors import translate_error
+            err = translate_error(e)
+            log.warning("account logout failed: %s (%s)", err.code, err.detail)
+            QTimer.singleShot(0, lambda: self.failed.emit("logout", err.code, err.message))
+            return
+        log.info("account logout")
+        QTimer.singleShot(0, lambda: self.succeeded.emit("logout", None))
 
     def stop(self):
         """Finish the queued requests, then close the client and end the thread."""

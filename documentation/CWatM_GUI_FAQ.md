@@ -445,23 +445,6 @@ installed version too); the GUI never loads them, so its startup is not affected
 
 ---
 
-## CWatM AI (NotebookLM chat)
-
-**How do I log in?**
-Click **Login**, choose Microsoft Edge or Google Chrome, and sign in on Google's page that
-opens in that browser. No browser cookies are read and no administrator rights are
-needed.
-
-**"Login" even though I signed in.**
-The session expired; the GUI verifies the login in the background and prompts you to
-re-authenticate — click **Login** and sign in again.
-
-**Can I use my own notebook?**
-Yes: **Preferences ▸ Editor & Dates ▸ NotebookLM** (or the window's *Notebook…*
-button) takes a notebook link or id. Empty = the openly available CWatM notebook.
-
----
-
 ## CWatM Academy, account and Shop
 
 **What is CWatM Academy?**

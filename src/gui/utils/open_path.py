@@ -54,7 +54,7 @@ _SAFE_SCHEMES = ("http", "https", "mailto")
 
 
 def open_link(url, browser=None):
-    """A link clicked in a rich-text view (Help viewer, CWatM AI transcript).
+    """A link clicked in a rich-text view (the Help viewer).
 
     Never QTextBrowser.setOpenExternalLinks(True): that hands ANY URL to the desktop,
     and a ``file:///…/x.exe`` or ``\\\\server\\share\\x.bat`` link - e.g. in an AI

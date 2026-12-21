@@ -26,7 +26,7 @@ import time
 # data rather than re-guessed after every dependency added. Off by default, and the
 # gui_log import/logger it needs is deferred INSIDE _profile() (not a module-level
 # `log = get_logger(...)` here) so a plain, unprofiled start - GUI or the
-# --run-cwatm/--notebooklm-browser-login child process dispatched a few lines down, which
+# --run-cwatm/--forget-login child process dispatched a few lines down, which
 # must stay minimal - never touches gui_log at all, exactly as before this feature.
 # Always goes to gui.log at DEBUG, never the console or the CWatM output box:
 # profiling must never become one more thing a user sees.
@@ -100,10 +100,7 @@ def _splash(action, text=None):
 
 # --- Child-process dispatch (subprocess run, report §3.1) --------------------
 # "CWatM_GUI.exe --run-cwatm <settings.ini>" runs ONLY the model runner and exits;
-# "CWatM_GUI.exe --notebooklm-browser-login <browser>" runs ONLY the CWatM AI login
-# (src/gui/utils/notebooklm_browser_login.py: Google's sign-in page in the installed
-# Edge / Chrome / Firefox) - a fresh child process that opens the browser, writes
-# the session file and exits without touching the running GUI.
+# "CWatM_GUI.exe --forget-login" runs ONLY the uninstaller's helper.
 #
 # Both are dispatched BEFORE any Qt import so the child process stays light. Each
 # handler keeps its own imports inside itself for the same reason.
@@ -114,12 +111,6 @@ def _run_model_child(args):
     return _model_runner_main(args)
 
 
-def _run_notebooklm_login_child(args):
-    """--notebooklm-browser-login <browser>: the CWatM AI login."""
-    from src.gui.utils.notebooklm_browser_login import main as _login_main
-    return _login_main(args)
-
-
 def _run_forget_login_child(args):
     """--forget-login: the uninstaller asks the program to drop its stored logins."""
     from src.gui.utils.uninstall_helper import main as _forget_main
@@ -128,7 +119,6 @@ def _run_forget_login_child(args):
 
 _CHILD_DISPATCH = (
     ("--run-cwatm", _run_model_child),
-    ("--notebooklm-browser-login", _run_notebooklm_login_child),
     ("--forget-login", _run_forget_login_child),
 )
 
@@ -337,7 +327,27 @@ def _warm_up_heavy_modules():
             # today whenever the click beats the warm-up.
         except Exception:
             log.debug("background warm-up failed", exc_info=True)
+        finally:
+            _WARMUP_DONE.set()
     threading.Thread(target=_work, name="warmup-imports", daemon=True).start()
+
+
+_WARMUP_DONE = threading.Event()   # set by the warm-up thread (any outcome)
+_PLUGIN_POLL_MS = 500
+_PLUGIN_WAIT_MAX_MS = 120000       # start plugins anyway after this long
+
+
+def _start_plugins_when_warm(window, waited=0):
+    """Start the plugins LAST: after the window shows, after the QtWebEngine pre-warm
+    and after the background warm-up has finished (plan_plugins.md) - so a slow or heavy
+    plugin never delays the window, and a cold import never holds the GUI thread while a
+    plugin's first call waits. Polls the warm-up's flag on the GUI thread."""
+    if not _WARMUP_DONE.is_set() and waited < _PLUGIN_WAIT_MAX_MS:
+        QTimer.singleShot(_PLUGIN_POLL_MS,
+                          lambda: _start_plugins_when_warm(window, waited + _PLUGIN_POLL_MS))
+        return
+    _profile("plugins starting")
+    window.start_plugins(profile=_profile)
 
 
 def _prewarm_webengine(window):
@@ -609,6 +619,10 @@ def _schedule_startup_tasks(window):
     # loading Qt6WebEngineCore.dll + spawning QtWebEngineProcess.
     QTimer.singleShot(_WEBENGINE_PREWARM_DELAY_MS,
                       lambda: _prewarm_webengine(window))
+
+    # Plugins load last - after the pre-warm above and the background warm-up.
+    QTimer.singleShot(_WEBENGINE_PREWARM_DELAY_MS + _PLUGIN_POLL_MS,
+                      lambda: _start_plugins_when_warm(window))
 
 
 def _initial_settings_files(window):

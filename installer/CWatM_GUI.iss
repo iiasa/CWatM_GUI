@@ -135,7 +135,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
   removed only when the user says so (default: keep), because the Journal of Runs and
   the settings are the user's work. "Everything" means exactly what the privacy notice
   lists:
-    - the Accelerator login (Windows Credential Manager) and the CWatM AI Google session
+    - the Accelerator login (Windows Credential Manager)
       -> removed by the program itself ("CWatM_GUI.exe --forget-login", uninstall_helper.py),
          which still exists at this point because files are removed after usUninstall;
     - %LOCALAPPDATA%\CWatM_GUI (gui.log, run journal, settings snapshots, caches);
@@ -157,8 +157,8 @@ begin
     Result := SuppressibleMsgBox(
       'Also remove your CWatM GUI settings, run journal and stored logins from this computer?'#13#10#13#10 +
       'This deletes %LOCALAPPDATA%\CWatM_GUI, the CWatM GUI registry settings and the saved '#13#10 +
-      'CWatM account and CWatM AI (Google) logins. Your settings files, results and a Run '#13#10 +
-      'History folder you chose yourself are not touched.',
+      'CWatM account login. Your settings files, results and a Run History folder you '#13#10 +
+      'chose yourself are not touched.',
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
 end;
 

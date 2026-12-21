@@ -139,37 +139,6 @@ openpyxl_hiddenimports = collect_submodules('openpyxl') + ['et_xmlfile']
 # fetches OSM tiles / WMS imagery with Python requests (Show Basin + NetCDF maps).
 requests_hiddenimports = ['requests', 'certifi', 'urllib3', 'charset_normalizer', 'idna']
 
-# CWatM AI (Gemini NotebookLM) + markdown answer rendering.
-# - notebooklm-py is a fully ASYNC httpx RPC client (no Playwright at runtime); it
-#   reads its own version from dist metadata and pulls anyio/httpcore/h11/rich lazily.
-# - markdown_it (markdown-it-py) renders the answers; rich also depends on it.
-# The **Login** opens Google's sign-in page in the installed Edge / Chrome / Firefox,
-# driven by Playwright in a child process: the exe re-invokes itself with
-# --notebooklm-browser-login <browser> (src/gui/utils/notebooklm_browser_login.py). playwright has no PyInstaller hook, so
-# collect_all brings its driver (node.exe + package, ~105 MB) as data; greenlet and
-# pyee are its runtime deps. No browser cookies are read, so rookiepy is not bundled.
-ai_datas, ai_binaries, ai_hiddenimports = [], [], []
-for _pkg in ('notebooklm', 'httpx', 'httpcore', 'h11', 'anyio', 'sniffio',
-             'rich', 'markdown_it', 'mdurl', 'pygments', 'filelock',
-             'playwright', 'greenlet', 'pyee'):
-    try:
-        _d, _b, _h = collect_all(_pkg)
-        ai_datas += _d
-        ai_binaries += _b
-        ai_hiddenimports += _h
-    except Exception as _e:
-        print(f"[spec] optional AI package not collected: {_pkg} ({_e})")
-# Packages that read their version from dist metadata at import time.
-for _meta in ('notebooklm-py', 'httpx', 'anyio', 'rich', 'markdown-it-py'):
-    try:
-        ai_datas += copy_metadata(_meta)
-    except Exception as _e:
-        print(f"[spec] metadata not copied: {_meta} ({_e})")
-# The login script and the notebooklm/Playwright parts it uses are imported lazily;
-# make sure they are in the graph even if static analysis misses them.
-ai_hiddenimports += ['click', 'src.gui.utils.notebooklm_browser_login',
-                     'notebooklm.cli.services.playwright_login',
-                     'playwright.sync_api']
 
 # CWatM account (optional Accelerator login, points, badges - src/gui/utils/accelerator_*.py
 # and account_*.py, GUI exe only).
@@ -247,6 +216,10 @@ cwatm_hiddenimports = collect_submodules('cwatm')
 # so every module - including the lazily imported ones (§4.1: basin_viewer,
 # check_data_window, analysis_*) - must be in the PYZ.
 src_hiddenimports = collect_submodules('src')
+# ...except the plugins: they are DATA (src/gui/plugins -> _internal/plugins, see datas),
+# loaded by path at run time (plugin_api/runner.py), never from the PYZ.
+src_hiddenimports = [m for m in src_hiddenimports if not m.startswith('src.gui.plugins.')
+                     and m != 'src.gui.plugins']
 
 # Additional hidden imports for CWatM and GUI dependencies
 hiddenimports = rasterio_hiddenimports + xarray_hiddenimports + dask_hiddenimports + cwatm_hiddenimports + src_hiddenimports + [
@@ -284,7 +257,6 @@ hiddenimports = rasterio_hiddenimports + xarray_hiddenimports + dask_hiddenimpor
 ]
 hiddenimports += folium_hiddenimports + webengine_hiddenimports
 hiddenimports += openpyxl_hiddenimports + requests_hiddenimports
-hiddenimports += ai_hiddenimports  # CWatM AI (notebooklm) + markdown rendering
 hiddenimports += modflow_hiddenimports  # MODFLOW coupling (flopy + matplotlib stack)
 hiddenimports += account_hiddenimports  # CWatM account (keyring)
 
@@ -322,6 +294,7 @@ datas = [
     (os.path.join(spec_root, 'documentation', 'CWatM_GUI_Documentation.md'), 'documentation'),
     (os.path.join(spec_root, 'documentation', 'CWatM_GUI_Features.md'), 'documentation'),
     (os.path.join(spec_root, 'documentation', 'CWatM_GUI_FAQ.md'), 'documentation'),
+    (os.path.join(spec_root, 'documentation', 'CWatM_GUI_Plugins.md'), 'documentation'),
     # privacy policy (Help menu, login dialog, account window)
     (os.path.join(spec_root, 'documentation', 'CWatM_GUI_Privacy.md'), 'documentation'),
     # Screenshots referenced by the Help markdown (figures/*.png) - the Help viewer
@@ -330,6 +303,16 @@ datas = [
     # GUI language table (Preferences > Display > Language) - src/gui/utils/i18n.py
     (os.path.join(spec_root, 'translations', 'ui_strings_languages.csv'), 'translations'),
 ]
+# Built-in plugins (plan_plugins.md): copied as files to _internal/plugins/<id>/, where
+# plugin_api/manager.builtin_folder() finds them - one entry per file, so every
+# sub-folder (a plugin's vendor/) keeps its place
+_plugins_root = os.path.join(spec_root, 'src', 'gui', 'plugins')
+for _dir, _subdirs, _files in os.walk(_plugins_root):
+    _subdirs[:] = [d for d in _subdirs if d != '__pycache__']
+    for _f in _files:
+        if not _f.endswith(('.pyc', '.pyo')):
+            datas.append((os.path.join(_dir, _f),
+                          os.path.join('plugins', os.path.relpath(_dir, _plugins_root))))
 # Include rasterio's bundled GDAL/PROJ data files
 datas += rasterio_datas
 # Include xarray's data files and package metadata (for backend discovery)
@@ -338,8 +321,6 @@ datas += xarray_datas
 datas += dask_datas
 # Include folium/branca/xyzservices templates and data (OSM map)
 datas += folium_datas
-# Include CWatM AI package data + metadata (notebooklm, markdown_it, rich, ...)
-datas += ai_datas
 # Include MODFLOW coupling data (matplotlib mpl-data/fonts, flopy package data, ...)
 datas += modflow_datas
 # CWatM account: package data + the dist metadata keyring's backend discovery reads.
@@ -348,8 +329,6 @@ datas += account_datas
 # Binary files to include (DLLs and shared libraries)
 binaries = list(folium_binaries)
 binaries += dask_binaries
-# CWatM AI binaries (e.g. greenlet's compiled extension for playwright).
-binaries += ai_binaries
 # rasterio's bundled GDAL stack (rasterio.libs/*.dll -> _internal/rasterio.libs/).
 # Shared by both exes: the model child also imports rasterio (cwatm reads .map/.tif).
 binaries += rasterio_lib_binaries
@@ -411,12 +390,10 @@ a = Analysis(
         # black is only bmipy's code-render CLI formatter (not used at runtime); keep it
         # and its deps out of the bundle (bmipy imports it lazily, so this is safe).
         'black',
-        # playwright is NOT excluded: the CWatM AI Login… needs it (see the AI block).
-        # rookiepy (browser-cookie reading) is no longer used - keep a stray install out.
-        'rookiepy',
-        # The CWatM AI 🎤 Voice dictation feature was removed, so its libraries are no
-        # longer used or bundled - exclude them so a stray install can't re-add them.
-        'speech_recognition', 'pyaudio', '_portaudio',
+        # The CWatM AI (Google NotebookLM) chat was removed - exclude its libraries so a
+        # stray install in the build venv can never be bundled again.
+        'notebooklm', 'playwright', 'pyee',
+        'rookiepy', 'speech_recognition', 'pyaudio', '_portaudio',
         # rasterio ships its own private GDAL, so the separate `osgeo`/GDAL wheel is
         # not needed (see the GDAL note in requirements.txt). If it is installed,
         # rasterio's guarded `import osgeo` makes PyInstaller bundle a SECOND ~95 MB
@@ -478,7 +455,7 @@ model_a = Analysis(
         # T4: same as the GUI exe - keep the separate osgeo/GDAL wheel out (rasterio
         # brings its own GDAL). Do NOT exclude rasterio - cwatm needs it.
         'osgeo',
-        # notebooklm/playwright never run in the model child - exclude here too.
+        # the removed CWatM AI libraries - never in the model child either.
         'playwright', 'notebooklm',
         # The CWatM account (login/points) lives in the GUI only - the model child
         # never talks to the points service.

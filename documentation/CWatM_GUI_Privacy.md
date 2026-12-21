@@ -1,6 +1,6 @@
 # CWatM GUI - privacy policy
 
-**Version 2026-12-15 (DRAFT 9)** - covers the whole application (Part A) and the optional
+**Version 2026-12-20 (DRAFT 11)** - covers the whole application (Part A) and the optional
 CWatM account (Part B)
 
 > **Draft - not yet approved.** This policy describes what the CWatM GUI and the CWatM points
@@ -25,8 +25,7 @@ IIASA]*.
 - Your settings files, input data, model results and run logs **stay on your computer**. Nothing
   of them is sent anywhere by the application.
 - The application contacts the internet only for the things in *Connections the application
-  makes* below - map pictures, and, **only if you choose to use them**, the CWatM account and
-  CWatM AI.
+  makes* below - map pictures, and, **only if you choose to use it**, the CWatM account.
 - It does not read your contacts, location, camera, microphone, files outside the folders you
   open, or other programs' data.
 - It is a tool for scientists and water professionals and is **not directed at children**.
@@ -41,12 +40,12 @@ IIASA]*.
 | A list of the model setups your CWatM account has counted (`account_points_log.json`): per setup the one-way settings fingerprint, the number of timesteps, the first gauge's coordinate and the time - what was sent to the points service anyway; **no paths, titles or settings** | the Run History folder, kept until you delete the file | so that points lost on the server (for example after a restart) can be sent again automatically |
 | The output-box log of a run (`cwatm_out.txt`) | your PathOut folder, **only if** *Write output box* is ticked | your own record of the run |
 | The Accelerator login token, if you log in to the CWatM account and *Stay logged in* is on | the Windows Credential Manager (on Linux the desktop keyring) | to keep you logged in |
-| The CWatM AI Google session, if you use CWatM AI | `%USERPROFILE%\.notebooklm\` (a file that **acts like a password for your Google account** - delete it to end the session) | to ask NotebookLM with your own account |
 | Temporary map and plot pages, tile cache | per-user temporary folders, removed when the window closes | to show maps and plots |
+| **Only if you tick Preferences ▸ Claude ▸ *Allow Claude to control the CWatM GUI*** (off by default): `control.json` - the name of the local connection and a random password for it, readable by your user account only, deleted when the GUI closes - and `control_settings.json` (whether Claude may start the GUI, and the path of the GUI program) | `%LOCALAPPDATA%\CWatM_GUI\` | so that the CWatM MCP server started by Claude can reach the running GUI (see *Claude control* below) |
 
 When you uninstall the application, the uninstaller **asks** whether to remove these as well
 (the default answer keeps them): the settings in the registry, `%LOCALAPPDATA%\CWatM_GUI\`, and
-the stored logins (the CWatM account token and the CWatM AI Google session). Answer *Yes* to
+the stored login (the CWatM account token). Answer *Yes* to
 remove everything the application keeps on your computer; a Run History folder you chose
 yourself, your settings files and your results are never touched. A silent uninstall keeps
 everything unless `/REMOVEUSERDATA` is given. Your CWatM account data on the server is removed
@@ -55,19 +54,36 @@ separately, with *Reset my CWatM history* in the account window.
 ## Connections the application makes
 
 All connections use **HTTPS** (encrypted). The application contains no other web servers or
-listeners.
+listeners - with one exception you switch on yourself: the local Claude connection (see
+*Claude control* below), which is not a network connection.
 
 | To | When | What is sent | Why |
 |----|------|--------------|-----|
 | Map servers: `tile.openstreetmap.org`, `tile.openstreetmap.fr`, `tile.opentopomap.org`, `basemaps.cartocdn.com`, `ows.terrestris.de` (the one you choose in Preferences ▸ Display ▸ Default openstreet map) | while a map window is open (Show Basin, NetCDF, World Map, CWatM Academy maps) - and, **only if you tick Preferences ▸ Display ▸ Map background of the small map** (off by default), also whenever the main window shows the small map of your basin | the picture area and zoom of the map tiles needed, your **IP address**, and what every web request carries (such as the program name). For the small map picture the request is **one background map image (the map you chose as default) of the rectangle (longitude / latitude) around your basin**, so that server learns roughly where the basin is. **Not** your settings, gauge positions or model data - those are drawn on your computer | the background map. Each provider's own privacy policy applies to its server |
 | The Accelerator login `accelerator.iiasa.ac.at` and the CWatM points service `*.wkube.iiasa.ac.at` | **only if you log in** to the optional CWatM account | see Part B | points, badges, Shop |
-| Google NotebookLM (`notebooklm.google.com`), through your own Google account | **only if you open CWatM AI and ask a question** | your question and the id of the notebook you ask; the answer comes back. You sign in to Google in your own browser; CWatM GUI and IIASA never see your Google password. Google's privacy policy applies | CWatM AI answers questions about CWatM |
-| Your web browser, for links you click: `cwatm.iiasa.ac.at`, `github.com` | when you click Help ▸ CWatM Homepage or a link | nothing from the application - your browser opens the page | information |
+| Your web browser, for links you click: `cwatm.iiasa.ac.at`, `github.com` | when you click Help ▸ CWatM Homepage, Help ▸ CWatM GUI Forum or a link | nothing from the application - your browser opens the page | information |
 
 The map libraries (Leaflet) and the plotting library are **shipped with the application**;
 nothing is downloaded and run from the internet. The map page generator names the public
 address of Leaflet (`cdn.jsdelivr.net`), but the application replaces it with its own copy
 and **never contacts that address**; a script or style sheet it does not know is removed.
+
+## Claude control (optional, off by default)
+
+With Preferences ▸ Claude ▸ *Allow Claude to control the CWatM GUI* ticked, the AI assistant
+Claude (the Claude Desktop or Claude Code application, if you use one and add the CWatM MCP
+server to it) can work with the GUI: read and change the settings, save them, run CWatM, read
+the output box, the Journal of Runs and result files, and take pictures of the GUI windows.
+
+- The GUI opens a **local connection** for this (a named pipe; on Linux a local socket) - **no
+  network port**. Only programs of **your own user account** on **this computer** can connect,
+  and only with the random password in `control.json`.
+- **The CWatM GUI itself sends nothing to the internet for this.** But what Claude reads through
+  this connection - settings text and file paths, run output, journal entries, the content of
+  result files and pictures of the GUI windows - becomes part of your conversation with Claude,
+  and the Claude application sends it to Anthropic, under the terms and privacy policy of
+  Anthropic that you accepted for Claude. Use it only with data you may share with that service.
+- Untick the setting to close the connection at once; `control.json` is deleted then.
 
 ## Security
 

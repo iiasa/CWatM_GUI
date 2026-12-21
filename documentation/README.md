@@ -15,7 +15,7 @@ the command line.
 ## Key benefits
 
 - **Menu-driven** interface (File · Settings · Tools · RUN CWATM · Configure · Analyse ·
-  CWatM AI · Help · Info).
+  CWatM Academy · Help · Info).
 - Live settings editing with syntax highlighting, collapsible sections and tabs for
   several settings files at once.
 - Integrated model execution with a progress clock, live discharge sparkline and
@@ -53,7 +53,7 @@ windows blank rather than failing loudly.
 
 ```
 [banner: CWatM GUI · "The Community Water Model User Interface" · IIASA]
-[menu bar: File Settings Tools RUN CWATM Configure │ Analyse │ CWatM AI  Help Info  ⋮]
+[menu bar: File Settings Tools RUN CWATM Configure │ Analyse │ CWatM Academy  Help Info  ⋮]
 ┌ left control panel ─────────────┬ right editor panel ───────────────┐
 │ Loaded: <file>          Title   │ Save  Save As  Fold All  Unfold    │
 │ Start / Spin / End Date         │ All  Top  Down  Font+ Font- Level  │
@@ -80,7 +80,7 @@ Top / Down** and **RUN CWatM** remain as buttons *and* menu items.
 | **RUN CWATM** | Run CWATM (Ctrl+R), Journal of Runs, Windowed Run CWatM, Batch Run… |
 | **Configure** | Preferences… (Ctrl+, — every GUI setting; also the ⋮ button in the menu bar's right corner) |
 | **Analyse** | Open PathOut Folder, Output Explorer, Timeseries, NetCDF, Watercycle, Flow Diagram |
-| **CWatM AI** | (a button, not a dropdown) chat about CWatM, answered by Google NotebookLM |
+| **CWatM Academy** | (a button, not a dropdown) the guided ten-level introduction |
 | **Help** | CWatM GUI Documentation, CWatM GUI Features, FAQ, CWatM Homepage |
 | **Info** | About CWatM |
 
@@ -160,7 +160,6 @@ src/gui/widgets/
     analysis_netcdf_base.py / _netcdf.py  NetCDF data layer + map viewer
     analysis_watercycle.py              water-balance sunburst
     analysis_flowdiagram.py             water-balance Sankey
-    notebooklm_window.py                CWatM AI chat
     discharge_sparkline.py              live discharge trace next to the clock
 src/gui/utils/                          theme, assets, geometry, logging, metrics,
                                         run ledger, worker processes, progress clock
@@ -168,7 +167,7 @@ src/gui/utils/                          theme, assets, geometry, logging, metric
 
 ## Requirements
 
-Python **3.12** (the reference venv; 3.10+ is required for the CWatM AI window),
+Python **3.12** (the reference venv),
 PySide6 + PySide6-Addons, NumPy, pandas, xarray, netCDF4, rasterio, folium,
 plotly, requests, openpyxl. Exact pins are in **`requirements.txt`** at the repo root.
 

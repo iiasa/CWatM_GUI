@@ -136,11 +136,16 @@ def test_a_stale_build_is_dropped(qapp, monkeypatch, host):
     monkeypatch.setattr("src.gui.widgets.basin_viewer.build_mask_context", slow)
     host._rebuild_mask_cache(force=True, background=True)
     host._rebuild_mask_cache(force=True, background=True)       # a newer state
-    assert _wait(qapp, lambda: host._mask_context == {"new": True})
-    gate.set()
+    # builds take turns (netcdf_lock: HDF5 is not thread-safe), so the newer one runs
+    # after the older one - whose result arrives first and must be dropped
     from PySide6.QtTest import QTest
     QTest.qWait(150)
+    assert host._mask_context is None                           # nothing applied yet
+    gate.set()
+    assert _wait(qapp, lambda: host._mask_context == {"new": True})
+    QTest.qWait(150)
     assert host._mask_context == {"new": True}                  # the old result did not win
+    assert calls == [1, 1]
 
 
 def test_a_waiter_gets_the_context_of_a_running_build(qapp, monkeypatch, host):
