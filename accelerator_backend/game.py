@@ -10,8 +10,8 @@ from decimal import Decimal
 # ---- the Shop (final prices: shop_animals_v2 + shop_salmon) ---------------------------
 SHOP_BADGE = "breg"                                   # needed before anything is sold
 ITEMS = (                                             # (code, kind, name, price, requires, reward)
-    ("advanced", "level", "Advanced", 20, None, None),
-    ("expert", "level", "Expert", 40, "advanced", None),
+    ("advanced", "level", "Advanced", 10, None, None),
+    ("expert", "level", "Expert", 20, "advanced", None),
     ("trout", "animal", "Trout", 10, None, None),
     ("catfish", "animal", "Catfish", 30, None, None),
     ("salmon", "animal", "Salmon", 20, None, None),

@@ -592,16 +592,16 @@ Thames, Morava, …).
   place on the **leaderboard** (Info ▸ Leaderboard - only if you switched it on in the account
   window, under the name and country you typed).
 - **Droplets** 💧 are what you spend in the **Shop** (the **Shop** button left of your name;
-  it appears once you have the **Breg** badge): the **Advanced** (20 droplets) and **Expert**
-  (40) skill levels - Advanced first, then Expert - and **animals** for the live discharge
+  it appears once you have the **Breg** badge): the **Advanced** (10 droplets) and **Expert**
+  (20) skill levels - Advanced first, then Expert - and **animals** for the live discharge
   plot: Bottle (2), Trout (10), Salmon (20), Otter (20), Octopus (20), Catfish (30),
   Clownfish (30), Beaver (30). The Mole cannot be bought: your first successful run with
   coupled MODFLOW earns it.
 - **Buying** asks first, takes the price from your droplets and is final (no refunds).
   Your points and badges stay. A bought animal appears on the discharge plot at once; a
   bought level can be switched to right away.
-- **Example:** you earned 20 points and hold Breg and Thames; you buy Advanced for 20 - you
-  now have 0 droplets, still 20 points, and both badges.
+- **Example:** you earned 20 points and hold Breg and Thames; you buy Advanced for 10 - you
+  now have 10 droplets, still 20 points, and both badges.
 - **Use it or lose it a little:** without a login for a week your droplets drop by 3 %, every
   further week by another 5 % of what is left - never below 5. Logging in (the automatic
   login at start counts) stops it. Points and badges never shrink.

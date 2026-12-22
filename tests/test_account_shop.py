@@ -106,5 +106,5 @@ def test_the_service_sells_these_animals():
     assert game.item("mole")["reward"] == S.MODFLOW_REWARD == "modflow_first_run"
     assert set(S.ANIMAL_CODES.values()) >= set(sold) | {"mole"}
     levels = {i["code"]: i["price"] for i in game.items_for_sale() if i["kind"] == "level"}
-    assert levels == {"advanced": 20, "expert": 40}
+    assert levels == {"advanced": 10, "expert": 20}
     assert set(S.LEVEL_CODES.values()) == set(levels)
