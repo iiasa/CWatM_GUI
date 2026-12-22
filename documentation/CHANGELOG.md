@@ -4,6 +4,16 @@ Release notes, newest first. The version itself lives in `src/gui/__init__.py`
 (`__version__`), which the About dialog reads and the installer scrapes at compile time.
 
 
+## v1.20 (2026-12-21) - changes since 1.15.a
+
+- Plugins (Configure ▸ Plugins): Explain that line, Explain the result, Map animator 3D, Mascot tips, Discharge at a station, Word report export
+- Claude can read, edit, save and run the GUI through the CWatM MCP server (Preferences ▸ Claude, off by default)
+- New design in Normal, Dark and Mikhail: dates, fields and a sliding small map in one card; icon buttons in the editor row
+- Accelerator: runs count for points, W: mount from the GUI with clearer errors; account: no countdown, leaderboard tick in Preferences
+- Show Basin: Clear Gauge button, reuses the built mask; Help documents laid out more readably
+- CWatM updated from develop 975c8fd (Gauges = all: the whole mask as one station); NotebookLM "CWatM AI" removed
+
+
 ## Next release - what is new (in development)
 
 The CWatM account now runs on your **IIASA Accelerator** login. Everything earned in the

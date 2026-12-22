@@ -395,6 +395,17 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
                 (accelerator_mount.unmount_command(), "Stopping the earlier mount…"),
                 (command, "Mounting… (this can take a minute)")]
             return                               # the worker's end (_mounter_gone) runs them
+        if accelerator_mount.needs_admin(text):
+            # accli's one-time Windows setup needs an administrator; the raw PowerShell error is
+            # in gui.log (above) - say what it means and what does not need the drive
+            project = self.project_edit.text().strip() or accelerator_run.DEFAULT_PROJECT
+            self._mount_note = i18n.tr(
+                f"Mounting W: needs a one-time Windows setup with administrator rights (NFS "
+                f"client and storage certificate), and the administrator prompt was cancelled "
+                f"or not allowed. Ask your IT to run once, as administrator: accli mount start "
+                f"{project} W: - Run CWatM on Accelerator works without W:.")
+            self._refresh_drive(self._mount_note)
+            return
         hint = ""
         if "1222" in text:                       # Windows: "no network / network not started"
             hint = " " + i18n.tr("Windows' NFS client is not active yet: restart Windows "

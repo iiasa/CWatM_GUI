@@ -71,6 +71,15 @@ def needs_login(text):
         or "please login" in low
 
 
+def needs_admin(text):
+    """Does ``accli``'s output say its one-time Windows setup (NFS client, storage
+    certificate) needs administrator rights that were not given (UAC prompt cancelled or
+    refused, or the user is no administrator)?"""
+    low = (text or "").lower()
+    return ("administrative configuration" in low or "uac" in low
+            or "canceled by the user" in low or "cancelled by the user" in low)
+
+
 def run(command, stdin_text=None, timeout=_TIMEOUT_S, runner=subprocess.run):
     """Run ``command``; returns ``(ok, text)`` - the last lines of its output on a
     failure, a short word on success. Never raises."""

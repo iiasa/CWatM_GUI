@@ -487,6 +487,21 @@ class TestMount:
         assert am.needs_login("ERROR: No token found. Please run 'accli login' first.")
         assert not am.needs_login("Mounted W:")
 
+    def test_a_refused_administrator_setup_is_explained(self, win, monkeypatch):
+        app, w = win
+        from src.gui.utils import accelerator_mount as am
+        text = ("could not mount: Administrative configuration failed or UAC prompt was "
+                "denied. Start-Process : This command cannot be run due to the error: The "
+                "operation was canceled by the user.")
+        assert am.needs_admin(text)
+        assert not am.needs_admin("Mounted W:") and not am.needs_admin("error 1222")
+        monkeypatch.setattr(am, "available", lambda: True)
+        monkeypatch.setattr(am, "is_mounted", lambda drive=am.DRIVE: False)
+        w._mount_done(False, text, am.mount_command("cwatm-gui-dev"))
+        note = w.drive_label.text()
+        assert "administrator" in note and "accli mount start cwatm-gui-dev W:" in note
+        assert "works without W:" in note and "Start-Process" not in note
+
     def test_the_button_mounts_then_shows_the_drive(self, win, monkeypatch):
         app, w = win
         from src.gui.utils import accelerator_mount as am

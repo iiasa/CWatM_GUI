@@ -85,7 +85,13 @@ def apply_app_font(app):
         _orig_font = QFont(app.font())
     if enabled() and load_fonts():
         font = QFont(FAMILY)
-        font.setPixelSize(ROLES["body"][0])
+        # Given in points (= the body px at the screen's logical dpi), never with
+        # setPixelSize: a pixel-sized app font has pointSize() == -1, and Qt's
+        # Windows style then calls setPointSize(-1) on it (QDateEdit's
+        # setCalendarPopup), which prints "QFont::setPointSize: Point size <= 0".
+        screen = app.primaryScreen() if hasattr(app, "primaryScreen") else None
+        dpi = screen.logicalDotsPerInchY() if screen is not None else 96.0
+        font.setPointSizeF(ROLES["body"][0] * 72.0 / (dpi or 96.0))
         font.setStyleHint(QFont.SansSerif)
         app.setFont(font)
     else:
