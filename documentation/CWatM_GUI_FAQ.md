@@ -580,3 +580,11 @@ discharge, map read-outs and point labels.
 Yes — `CWatM_GUI.exe <settings.ini>` loads that file at startup, so "Open with" and
 drag-and-drop onto the window both work. Tick **Preferences ▸ Startup & Model ▸ Load
 previous settings at start** to reopen your last files (all tabs) automatically.
+
+**Which file do I need to install a plugin?**
+One file ending in `.cwatm-plugin.zip`, from the author of the plugin. Do not unpack it:
+**Configure ▸ Plugins… ▸ Install from file…**, choose or drop the file, then tick **Turned
+on**. A `main.py` or an unpacked folder is not enough.
+
+**I uninstalled a plugin that came with the GUI. How do I get it back?**
+**Configure ▸ Plugins…**, select it under **Available**, click **Install**. No file is needed.

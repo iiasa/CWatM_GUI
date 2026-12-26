@@ -463,17 +463,8 @@ class BasinWindow2(BasinDataHelpers, GeometryMemoryMixin, QDialog):
         if new:
             # flat outlined buttons in the theme's own colours: the mask group in the accent,
             # the gauge group in the warning colour (the pins on the map are red)
-            def outlined(colour):
-                return (f"QPushButton {{ {typography.font_css('small', 12, 600)} "
-                        f"color: {theme.c('text')}; background: transparent; "
-                        f"border: 1px solid {colour}; border-radius: 12px; "
-                        "padding: 6px 14px; min-width: 70px; min-height: 26px; }"
-                        f"QPushButton:hover {{ color: {colour}; background: {theme.c('surface_bg')}; }}"
-                        f"QPushButton:checked {{ background: {colour}; color: {theme.c('window_bg')}; }}"
-                        f"QPushButton:disabled {{ color: {theme.c('text_gray')}; "
-                        f"border-color: {theme.c('border')}; }}")
-            blue = outlined(theme.c('accent'))
-            red = outlined(theme.c('warn_color'))
+            blue = typography.outlined_button_css(theme.c('accent'))
+            red = typography.outlined_button_css(theme.c('warn_color'))
 
         row = QHBoxLayout()
         row.setSpacing(10)

@@ -257,6 +257,11 @@ class AcceleratorRunWindow(GeometryMemoryMixin, QDialog):
         self.drive_label = QLabel("")
         self.drive_label.setObjectName("loginStep")
         self.drive_label.setWordWrap(True)       # a failure reason can be long
+        # the mount message can be selected and copied (mouse, Ctrl+C, right-click ▸ Copy),
+        # e.g. to pass the accli command or the error on to IT
+        self.drive_label.setTextInteractionFlags(
+            Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
+        self.drive_label.setCursor(Qt.IBeamCursor)
         drive.addWidget(self.drive_label, 1)
         self.mount_btn = QPushButton("Mount")
         self.mount_btn.clicked.connect(self._mount_clicked)

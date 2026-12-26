@@ -19,6 +19,13 @@ Release notes, newest first. The version itself lives in `src/gui/__init__.py`
 The CWatM account now runs on your **IIASA Accelerator** login. Everything earned in the
 earlier test accounts is gone: this is a clean start.
 
+- **Full Waterbalance**: a gear wheel (top right) chooses which sunbursts are shown; those the run
+  cannot have are greyed, *Reset* goes back to the default, *Apply* / *Done* put the choice into effect.
+  The sunbursts come first, in thematic chapters (Overview, Storage, Snow and glacier, ...); new
+  are the summer and winter half-year, the origin of the river water, the withdrawal by sector,
+  the wastewater, green and blue water (the precipitation on land, as IWMI defines it), where the water is stored, and (off by default) ET,
+  recharge and direct runoff by land cover; the balance table is at the bottom.
+- **Timelines**: the Left / Right arrow keys move the timeline of the Analyse windows by one step.
 - **Claude can control the GUI** (Preferences ▸ Claude, off by default): a built-in **CWatM MCP
   server** lets Claude Desktop and Claude Code read and edit the settings, check them, save, run
   CWatM, follow the run, read results and open the Analyse windows. *Add to Claude Desktop* /
@@ -28,6 +35,16 @@ earlier test accounts is gone: this is a clean start.
   that line* - the line and the lines around it go to Claude through **Claude Code** on your PC,
   with your own Claude login (a Pro subscription is enough), and the explanation appears in a
   window. Needs Claude Code installed and logged in; nothing is sent until you click.
+- **Plugins are easier to install and uninstall** (Configure ▸ Plugins…): a plugin is one file
+  ending in `.cwatm-plugin.zip`, chosen or dropped into the install window; *Save as plugin
+  file…* makes that file. Every plugin can be uninstalled, also those that come with the GUI -
+  they move to *Available* and are back with one click. The ⓘ shows version, author, date and
+  last update of a plugin.
+- **Low flow analysis** (a built-in plugin, Plugins ▸ Low flow analysis): the low flows of every
+  station in a daily `discharge*.csv` of PathOut, as a table or as a Word report
+  (`low_flow_report.docx`) with tables and figures - percentiles (Q70 - Q99), annual minima (MAM7),
+  return periods (7Q2, 7Q10, ... with their uncertainty), baseflow index, trend, season and the
+  drought events. Computed on your PC, nothing is sent anywhere.
 - **Report export** (a built-in plugin, Plugins ▸ Report export ▸ *Write a Word report of the
   run*): writes `cwatm_report.docx` into PathOut and opens it in Word - a summary of the settings
   (run period, mask, gauges, the options switched on and off, the main input maps), per station
@@ -62,6 +79,20 @@ earlier test accounts is gone: this is a clean start.
   discharge of the largest river below the map. The page is one file next to the NetCDF
   (`…_animation.html`) and can be passed on; `#date=2013-06-05&tilt=60&turn=20` at the end of its
   address opens a given day and view.
+- **Map animator2** (a built-in plugin, Plugins ▸ Map animator2): the Map animator with a second
+  layer. *Animate a discharge NetCDF…* asks for the discharge file (daily or monthly, from any folder)
+  and then for a precipitation file in metres per day (e.g. `precipitation_sn_daily.nc`; Cancel =
+  without precipitation), and shows the rain flat on the ground under the 3D rivers, from light
+  grey (0) to blue (100 mm a day and more) in nine classes, in step with the discharge; a slider fades it out. Cells
+  below 0.5 mm for more than 5 days turn yellow, stronger after 10, 20, 50 and 100 days.
+  Monthly average files work too (finer classes, dry months in a row instead of days). The
+  chart below the map shows the basin's mean precipitation as bars, the discharge as a line over them;
+  of a longer period it shows one year at a time and scrolls along with the animation, always
+  with every day, also when the map itself skips days of a long period.
+  *Create mp4* on the page saves the animation as a video (Chrome or Edge); the save window opens in the folder of the
+  discharge NetCDF while the GUI is running.
+  The page is `…_animation2.html` next to the discharge NetCDF. Plugins can now ask for a file
+  (`choose_file`).
 - **Run CWatM on Accelerator** (RUN CWATM menu): runs CWatM on IIASA's Accelerator, on the settings
   open in the GUI (or a settings file in an Accelerator project) - nothing is uploaded or copied. Log in with the
   account button, enter the project and the settings file's path in it, press *Run on

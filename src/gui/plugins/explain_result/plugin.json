@@ -3,6 +3,8 @@
   "name": "Explain the result",
   "version": "1.0",
   "author": "CWatM team, IIASA",
+  "created": "2026-12-21",
+  "updated": "2026-12-21",
   "description": "Plugins > Explain the result: summarises the results in PathOut (the discharge at the stations, the basin water balance from WaterCycle/WaterBalance tables, the run's options) into a few numbers and asks Claude, through Claude Code on this PC with your own Claude login (a Pro subscription is enough), to describe them in plain language - e.g. why discharge drops in August. Only that numeric summary and the [OPTIONS] switches are sent, nothing else and only when you click. The explanation is shown in a window and saved as result_explanation.md in PathOut.",
   "plugin_api": 1,
   "entry": "main.py",

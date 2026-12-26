@@ -1598,7 +1598,7 @@ result file as Watercycle and shows the overall water balance as a Plotly
 `OUT_TSS_AreaSum_Daily = WaterBalance`, inserted by **Tools ▸ Add output WaterBalance** —
 `main_window.add_output_waterbalance`, the same `_add_output_table` helper as Add output
 Watercycle) and shows, in **one scrolling QtWebEngine page** (plotly.js inlined once, no
-CDN), the summary table of cell no 07 and every sunburst below it of
+CDN), every sunburst by theme (`fwb.CHAPTERS`: chapter > row > sunbursts; a thin line between rows, a 3 px one below a chapter) and, at the bottom, the summary table of cell no 07 of
 `develop/Toolkit/check_waterbalance/watercycle.ipynb`.
 - **The computation is a port of the notebook** (cells no 02-22) in
   `src/gui/utils/full_waterbalance.py` — no Qt, so it can be checked against the
@@ -1606,7 +1606,7 @@ CDN), the summary table of cell no 07 and every sunburst below it of
   it in sync with the notebook when the WaterBalance variables change.
   `read_waterbalance_csv` reads the csv **once** (stations from rows 2/3, settings file
   from row 1); `compute(data, station)` returns the summary / 2nd-list DataFrames, the
-  notes the notebook prints, and the figures in the notebook's order (a part that is not
+  notes the notebook prints, and the figures in the order of `CHAPTERS` (the table rows too) (a part that is not
   in the csv or whose option is off is listed with its reason instead of a plot).
   Differences to the notebook: the overall GUI sunburst (cell no 06) is left out — that
   is Analyse ▸ Watercycle — and the figures follow the GUI theme (`plotly_template`,
@@ -1615,6 +1615,24 @@ CDN), the summary table of cell no 07 and every sunburst below it of
   reading it is I/O-bound (≈ 30 s for 226 MB from P:), so `open_full_waterbalance` reads
   it in a `QThread` (`_ReadWorker`) behind a busy `QProgressDialog`; Backward / Forward
   then only re-run `compute` (≈ 1 s).
+- **Not in the notebook**: *Summer / Winter half-year* (the Total over the days of Apr-Sep / Oct-Mar,
+  swapped for a station south of the equator; storage change = sum of the daily changes, so both
+  add up to the Total), *Origin of river water*, *Withdrawal by sector*, and the *Wastewater*
+  circle, which the notebook only has in its table.
+  *Green and blue water* (IWMI: the split of the precipitation on land): precipitation = green (land ET)
+  + blue (direct runoff + interflow + recharge net of capillary rise) + storage change of snow and soil,
+  a closed balance in the table. Irrigation is taken out of every term by its share of the entering water
+  per land cover (so an irrigated run needs the land-cover columns); where capillary rise exceeds the
+  recharge (MODFLOW), the excess is taken out of the green ET. Not percolation-gross: the capillary
+  cycle would count the same water twice.
+  *Where the water is stored*: mean of the
+  storages (a state: own hover text, not per year; in the 2nd table). *ET / Recharge / Direct runoff by
+  land cover*: the `forest_…` … `irrNonPaddy_…` columns, the rest of the basin sum = sealed areas and
+  open water; the recharge one is the water leaving the soil, part of which becomes interflow.
+- **Left / Right keys**: every `RangeSlider` (Watercycle family, Timeseries, Full Waterbalance)
+  moves the handle used last (ringed) by one step, the NetCDF window its time slider by one
+  timestep - `QShortcut`s parented to the slider, so they work with the focus anywhere in the
+  window and are off while the slider is hidden.
 - **Month slider** (the Watercycle `RangeSlider`, in Qt **above** the web view, so it
   stays on top while the page scrolls): the analysed period in whole months of the daily
   csv (`_init_months`). It maps to `compute(start_date=, end_date=)` = the first / last
@@ -1622,6 +1640,15 @@ CDN), the summary table of cell no 07 and every sunburst below it of
   storage baseline, at the csv's start its first day). A move is debounced (400 ms), the
   rebuilt page comes back at the old scroll position (`_rebuild_keep_scroll` →
   `loadFinished` → `_restore_scroll`). Hidden with fewer than 3 months.
+- **Gear button** (top right, `_choose_charts`; the button and its placement are shared with
+  Mean Weekly Fluxes: `PlotlyWindowBase._add_gear_button` / `_exec_below_gear`): one tick per
+  sunburst, by the chapters of the page (`fwb.CHAPTERS`). `compute(hidden=)` leaves the unticked ones
+  out and returns `charts` = every sunburst with whether this csv / station has it; an
+  impossible one (glacier, MODFLOW, …) is listed greyed. Stored is the difference from the
+  default (QSettings, `|`-joined keys): `fullwaterbalance/hidden` = unticked, `fullwaterbalance/shown` =
+  ticked although in `fwb.DEFAULT_OFF` (the three *by land cover*). Only the ticks scroll
+  (`_ChartsArea`), the buttons stay visible on a small screen. The ticks are a draft until **Apply** / **Done** (Done also closes); closing the window
+  drops them. **Reset** only sets the ticks to the default, Apply / Done then removes both entries. The summary table is always shown.
 - The open dialog filters `WaterBalance*.csv` first (all csv as the second filter).
   Sunbursts are 460 px high (side-by-side 440, single ones max 560 px wide), so a whole
   one fits on a laptop screen.

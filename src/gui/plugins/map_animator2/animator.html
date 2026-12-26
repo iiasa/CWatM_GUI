@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River pulse - __TITLE__</title>
+<!-- CWatM GUI plugin "Map animator2". Self-contained: no network access.
+     Colour ramp and table colour after mapped.earth's River Pulse. -->
+<style>
+  :root { --bg:#a0a9c5; --slab:#8b94b2; --edge:#7d86a4; --ink:#1c2131; --muted:#454c66;
+          --panel:rgba(236,239,247,.55); --accent:#1d4e5c; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); display:flex; flex-direction:column;
+         font:13px/1.4 "Inter","Segoe UI",system-ui,-apple-system,sans-serif; overflow:hidden; }
+  header { padding:16px 26px 6px; display:flex; align-items:flex-end; gap:24px; }
+  .titles { flex:1; min-width:0; }
+  .kicker { font:600 11px/1.3 "Inconsolata",ui-monospace,Consolas,monospace;
+            letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+  h1 { margin:4px 0 2px; font:600 26px/1.15 "Source Serif 4",Georgia,"Times New Roman",serif;
+       white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub { color:var(--muted); font-size:12px; }
+  #date { font:600 40px/1 "Inconsolata",ui-monospace,Consolas,monospace; letter-spacing:.02em;
+          font-variant-numeric:tabular-nums; }
+  #stage { flex:1; position:relative; min-height:0; }
+  #map { position:absolute; inset:0; width:100%; height:100%; cursor:grab; }
+  #map.dragging { cursor:grabbing; }
+  #legend { position:absolute; left:26px; bottom:14px; background:var(--panel);
+            backdrop-filter:blur(6px); padding:10px 14px 9px; border-radius:10px; }
+  #legend .lt { font-weight:600; margin-bottom:6px; }
+  #bar { width:300px; height:12px; border-radius:3px; }
+  .ticks { position:relative; width:300px; height:16px; font:11px "Inconsolata",ui-monospace,monospace; }
+  .ticks span { position:absolute; top:2px; transform:translateX(-50%); color:var(--muted); }
+  .ends { display:flex; justify-content:space-between; width:300px; font-size:11px; color:var(--muted); }
+  .hint { margin-top:6px; font-size:11px; color:var(--muted); }
+  #view { position:absolute; right:26px; bottom:14px; background:var(--panel); backdrop-filter:blur(6px);
+          padding:8px 12px; border-radius:10px; display:flex; flex-direction:column; gap:4px; }
+  #view label { justify-content:space-between; }
+  #view input { width:130px; }
+  #tip { position:absolute; pointer-events:none; display:none; white-space:nowrap;
+         background:rgba(22,26,40,.88); color:#fff; padding:6px 9px; border-radius:6px; font-size:12px; }
+  #msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+         font-size:15px; color:var(--muted); }
+  footer { padding:6px 26px 14px; }
+  .controls { display:flex; align-items:center; gap:12px; }
+  button { font:600 13px "Inter","Segoe UI",system-ui,sans-serif; color:#fff; background:var(--accent);
+           border:0; border-radius:7px; padding:7px 14px; cursor:pointer; min-width:78px; }
+  button:hover { filter:brightness(1.15); }
+  button.flat { background:transparent; color:var(--accent); border:1px solid var(--accent); min-width:0; padding:3px 8px; font-size:11px; }
+  input[type=range] { accent-color:var(--accent); }
+  #time { flex:1; }
+  label { color:var(--muted); font-size:12px; display:flex; align-items:center; gap:6px; }
+  select { font:12px "Inter","Segoe UI",system-ui,sans-serif; background:var(--panel);
+           border:1px solid rgba(0,0,0,.15); border-radius:6px; padding:3px 6px; }
+  #sparkwrap { margin-top:8px; position:relative; }
+  #spark { width:100%; height:58px; display:block; cursor:pointer; }
+  #sparklabel { position:absolute; left:4px; top:0; font-size:11px; color:var(--muted); pointer-events:none; }
+  .credit { margin-top:4px; font-size:10.5px; color:var(--muted); text-align:right; }
+  [hidden] { display:none !important; }
+  /* small panels: the map is what matters */
+  #legend { left:16px; bottom:8px; padding:7px 10px 5px; border-radius:8px; font-size:10.5px; }
+  #legend .lt { margin-bottom:3px; }
+  #legend .hint { max-width:190px; font-size:9.5px; line-height:1.25; }
+  #legend .ends { width:190px; font-size:9.5px; }
+  #bar, #rainbar, #drybar { width:190px; height:9px; display:block; }
+  #rainlegend { margin-top:6px; }
+  #drylegend { margin-top:4px; }
+  .ticks { width:190px; height:13px; font-size:9px; }
+  .ticks span { top:1px; }
+  #view { right:16px; bottom:8px; padding:7px 10px; border-radius:8px; gap:3px; }
+  #view label { font-size:10.5px; }
+  #view input { width:80px; height:12px; }
+  #view button.flat { font-size:10px; padding:2px 6px; }
+  #sparklabel b { font-weight:600; }
+  #sparkwrap.rain #sparklabel { white-space:pre; }
+  /* while an mp4 is made: the page without its controls, nothing else can be clicked */
+  body.video .controls, body.video #view, body.video #help, body.video #tip { display:none !important; }
+  #video { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; }
+  #videobox { background:#eceff7; color:var(--ink); border-radius:12px; padding:16px 20px; width:340px;
+              box-shadow:0 8px 30px rgba(20,26,48,.35); display:flex; flex-direction:column; gap:10px; }
+  #videobox button:disabled { opacity:.45; cursor:default; }
+  #videotext { overflow-wrap:anywhere; }
+  #videobox .lt { font-weight:600; font-size:15px; }
+  #videobox progress { width:100%; accent-color:var(--accent); }
+  #videobox .row { display:flex; gap:8px; justify-content:flex-end; }
+  #videobox button.flat { font-size:13px; padding:7px 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="titles">
+    <div class="kicker" id="kicker">CWatM · River pulse</div>
+    <h1 id="title">__TITLE__</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div id="date">—</div>
+</header>
+<div id="stage">
+  <canvas id="map"></canvas>
+  <div id="legend">
+    <div class="lt">Discharge percentile</div>
+    <canvas id="bar" width="300" height="12"></canvas>
+    <div class="ticks" id="ticks"></div>
+    <div class="ends"><span>◀ drier than usual</span><span>wetter than usual ▶</span></div>
+    <div class="hint">Width = long-term mean · height = the discharge of the step</div>
+    <div id="rainlegend" hidden>
+      <div class="lt" id="raintitle"></div>
+      <canvas id="rainbar" width="300" height="12"></canvas>
+      <div class="ticks" id="rainticks"></div>
+      <div id="drylegend" hidden>
+        <div class="lt" id="drytitle">Days in a row below 0.5 mm</div>
+        <canvas id="drybar" width="300" height="12"></canvas>
+        <div class="ticks" id="dryticks"></div>
+      </div>
+    </div>
+  </div>
+  <div id="view">
+    <label>Tilt <input type="range" id="tilt" min="0" max="75" value="52"></label>
+    <label>Height <input type="range" id="height" min="0" max="300" value="100"></label>
+    <label>Turn <input type="range" id="turn" min="-180" max="180" value="0"></label>
+    <label id="rainlabel" hidden>2nd layer <input type="range" id="rainalpha" min="0" max="100" value="100"></label>
+    <button class="flat" id="reset" title="Back to the first view (or double-click the map)">Reset view</button>
+    <button class="flat" id="mp4" title="Save the animation as a video file">Create mp4</button>
+  </div>
+  <div id="tip"></div>
+  <div id="msg">Loading …</div>
+</div>
+<footer>
+  <div class="controls">
+    <button id="play">▶ Play</button>
+    <input type="range" id="time" min="0" max="0" value="0" step="1">
+    <label>Speed <select id="speed"></select></label>
+    <label>Rivers <input type="range" id="density" min="0" max="100" value="45" style="width:110px"></label>
+  </div>
+  <div id="sparkwrap"><canvas id="spark"></canvas><div id="sparklabel"></div></div>
+  <div class="credit" id="credit"></div>
+</footer>
+<div id="video" hidden>
+  <div id="videobox">
+    <div class="lt">Create mp4</div>
+    <label id="videospeedrow">Speed <select id="videospeed"></select></label>
+    <div id="videotext"></div>
+    <progress id="videobar" max="1" value="0" hidden></progress>
+    <div class="row">
+      <button class="flat" id="videocancel">Cancel</button>
+      <button id="videosave">Save as…</button>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+const D = /*__DATA__*/null;
+const RAMP_HEX = [
+  "#1d4e5c","#1d4f5c","#1e505d","#1f515e","#1f525f","#205360","#215561","#215662",
+  "#225763","#235864","#235965","#245a66","#255c67","#255d68","#265e69","#275f6a",
+  "#27606b","#28626c","#29636c","#29646d","#2a656e","#2b666f","#2b6770","#2c6971",
+  "#2d6a72","#2d6b73","#2e6c74","#2f6d75","#2f6e76","#307077","#317178","#317279",
+  "#32737a","#33747b","#33757c","#34777c","#35787d","#35797e","#367a7f","#377b80",
+  "#377d81","#387e82","#397f83","#398084","#3a8185","#3a8286","#3b8487","#3c8588",
+  "#3c8689","#3d878a","#3e888b","#3e898b","#408a8c","#428b8d","#438c8e","#458d8e",
+  "#468e8f","#488f90","#499091","#4b9191","#4d9292","#4e9393","#509494","#519594",
+  "#539695","#549796","#569897","#589997","#599a98","#5b9b99","#5c9c9a","#5e9d9a",
+  "#5f9e9b","#619f9c","#63a09d","#64a19d","#66a29e","#67a39f","#69a4a0","#6aa5a0",
+  "#6ca6a1","#6ea7a2","#6fa8a3","#71a9a3","#72aaa4","#74aba5","#75aca6","#77ada6",
+  "#79aea7","#7aafa8","#7cb0a9","#7db1a9","#7fb2aa","#80b3ab","#82b4ac","#84b5ac",
+  "#85b6ad","#87b7ae","#88b8af","#8ab8af","#8bb9b0","#8dbab1","#8fbbb1","#90bbb0",
+  "#91baae","#93b9ad","#94b9ab","#95b8a9","#96b7a8","#98b7a6","#99b6a5","#9ab5a3",
+  "#9cb5a1","#9db4a0","#9eb39e","#a0b39d","#a1b29b","#a2b199","#a4b198","#a5b096",
+  "#a6af95","#a8af93","#a9ae91","#aaad90","#abad8e","#adac8c","#aeab8b","#afab89",
+  "#b1aa88","#b2a986","#b3a984","#b5a883","#b6a781","#b7a780","#b9a67e","#baa57c",
+  "#bba57b","#bda479","#bea378","#bfa376","#c1a274","#c2a273","#c3a171","#c4a06f",
+  "#c6a06e","#c79f6c","#c89e6b","#ca9e69","#cb9d67","#cc9c66","#ce9c64","#cf9b63",
+  "#d09a61","#d29a5f","#d1985e","#d1975d","#d0955c","#d0945b","#cf935a","#cf9159",
+  "#ce9059","#ce8f58","#cd8d57","#cd8c56","#cc8b55","#cb8954","#cb8853","#ca8752",
+  "#ca8551","#c98450","#c9824f","#c8814e","#c8804d","#c77e4c","#c77d4b","#c67c4a",
+  "#c67a49","#c57948","#c57847","#c47646","#c47545","#c37444","#c37243","#c27142",
+  "#c27041","#c16e40","#c16d3f","#c06b3e","#c06a3d","#bf693c","#bf673b","#be663a",
+  "#be6539","#bd6338","#bd6237","#bc6136","#bc5f35","#bb5e34","#bb5d33","#ba5b32",
+  "#ba5a31","#b95830","#b9572f","#b8562e","#b8542d","#b6532d","#b5522c","#b3512c",
+  "#b2502c","#b04f2b","#af4e2b","#ad4d2a","#ac4c2a","#ab4b29","#a94a29","#a84928",
+  "#a64828","#a54727","#a34627","#a24526","#a04426","#9f4325","#9d4225","#9c4124",
+  "#9b4024","#993f24","#983e23","#963d23","#953c22","#933b22","#923a21","#903921",
+  "#8f3820","#8d3720","#8c361f","#8b351f","#89341e","#88331e","#86321d","#85311d",
+  "#83301c","#822f1c","#802e1c","#7f2d1b","#7d2c1b","#7c2b1a","#7a2a1a","#792919",
+  "#782819","#762718","#752618","#732517","#722417","#702316","#6f2216","#6d2115"
+];
+const RAMP = RAMP_HEX.map(h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]);
+// percentile -> colour: low (dry) = the warm end, high (wet) = the deep teal end
+const rampIndex = p => Math.max(0, Math.min(255, Math.round(255 - p * 2.55)));
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+// wall colours: 64 ramp steps x 8 shades (side walls darker), the lit top a little lighter
+const SHADES = 8;
+const WALL = [], TOP = [];
+for (let k = 0; k < 64; k++) {
+  const c = RAMP[k * 4];
+  for (let s = 0; s < SHADES; s++) {
+    const f = 0.55 + 0.45 * s / (SHADES - 1);
+    WALL.push(rgb(c.map(v => Math.round(v * f))));
+  }
+  TOP.push(rgb(c.map(v => Math.round(v + (255 - v) * 0.28))));
+}
+
+const $ = id => document.getElementById(id);
+const map = $("map"), ctx = map.getContext("2d");
+const spark = $("spark"), sctx = spark.getContext("2d");
+const N = D.n_cells, F = D.n_frames;
+let videoScale = 0;                                      // > 0 while an mp4 is made
+const pixelRatio = () => videoScale || window.devicePixelRatio || 1;
+let PCT = null, REL = null, MASK = null;
+// the 2nd layer (precipitation): per grid cell its column + 1, per step its bytes
+const L = D.layer;
+let RAIN = null, RAINCELL = null;
+const RAIN_NONE = 255;
+const RAIN_MAX = L ? L.max : 100;                        // no 2nd file: only keeps the tables valid
+const rainMm = code => RAIN_MAX * (code / 254) ** 2;        // the byte is on a square-root scale
+// discrete classes: light grey (below 0.5 mm = dry) -> blue (100 mm a day and more)
+// monthly means are much lower than single days, so they get finer classes
+const MONTHLY = !!L && L.period === "month";
+const RAIN_BOUNDS = MONTHLY ? [0.5, 1, 2, 3, 4, 6, 8, 12]   // the lower bounds of classes 1..8
+                            : [0.5, 1, 2, 5, 10, 20, 50, 100];
+const RAIN_COLOURS = ["#dee0e3", "#c6daee", "#a5cbee", "#7fb5e8", "#589bdf", "#387fd2", "#2262c0", "#1546a8", "#0a2a86"]
+  .map(h => [1, 3, 5].map(q => parseInt(h.slice(q, q + 2), 16)));
+const rainClass = mm => RAIN_BOUNDS.filter(b => mm >= b).length;
+// a dry spell: below 0.5 mm for more than 5, then 10, 20, 50, 100 days in a row
+// - or, for monthly means, for 1, 2, 3, 4, 6 months in a row
+const DRY_DAYS = MONTHLY ? [1, 2, 3, 4, 6] : [6, 10, 20, 50, 100];
+const DRY_COLOURS = ["#faf7d6", "#faf0a4", "#f8e362", "#f0ca1c", "#d9a400"]
+  .map(h => [1, 3, 5].map(q => parseInt(h.slice(q, q + 2), 16)));
+let SPELL = null;                                        // dry days in a row, per value
+const DRY_RAMP = [...Array(256).keys()].map(d => DRY_COLOURS[DRY_DAYS.filter(b => d >= b).length - 1]);
+const isDry = code => rainMm(code) < RAIN_BOUNDS[0];
+const RAIN_RAMP = [...Array(255).keys()].map(c => RAIN_COLOURS[rainClass(rainMm(c))]);
+
+async function inflate(b64) {
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// ---------------------------------------------------------------- the ground
+// ground coordinates: x east, z north (lon scaled by cos(lat) for a lat/lon grid),
+// centred on the grid and divided by its larger side, so the map spans about -0.5 .. 0.5
+const X = D.x, Y = D.y;
+const dx = X.length > 1 ? X[1] - X[0] : 1, dy = Y.length > 1 ? Y[1] - Y[0] : -1;
+const lat0 = D.latlon ? (Y[0] + Y[Y.length - 1]) / 2 : 0;
+const kx = D.latlon ? Math.cos(lat0 * Math.PI / 180) : 1;
+const ex = [X[0] - dx / 2, X[0] + (D.nx - 0.5) * dx].map(v => v * kx);
+const ez = [Y[0] - dy / 2, Y[0] + (D.ny - 0.5) * dy];
+const span = Math.max(Math.abs(ex[1] - ex[0]), Math.abs(ez[1] - ez[0])) || 1;
+const cxw = (ex[0] + ex[1]) / 2, czw = (ez[0] + ez[1]) / 2;
+const wx = c => ((X[0] + c * dx) * kx - cxw) / span;   // fractional column -> ground x
+const wz = r => ((Y[0] + r * dy) - czw) / span;        // fractional row -> ground z (north +)
+const cellW = Math.abs(dx * kx) / span;
+
+const maxMean = Math.max(...D.mean);
+const share = D.mean.map(m => m / maxMean);
+const cellIndex = new Map();
+for (let i = 0; i < N; i++) cellIndex.set(D.row[i] * D.nx + D.col[i], i);
+const down = new Int32Array(N);                         // index of the downstream cell, -1
+for (let i = 0; i < N; i++) {
+  const j = cellIndex.get((D.row[i] + D.drow[i]) * D.nx + (D.col[i] + D.dcol[i]));
+  down[i] = (D.drow[i] === 0 && D.dcol[i] === 0) || j === undefined ? -1 : j;
+}
+
+// ---------------------------------------------------------------- the camera
+const CAM_DIST = 2.4;                                   // camera distance, in map sizes
+const START = { tilt: 52, turn: 0, height: 100, zoom: 1, panx: 0, pany: 0 };
+let cam = { ...START };
+let view = { s: 1, ox: 0, oy: 0 };                      // unit -> screen fit
+let cameraId = 0;
+let geo = null;                                         // per-camera cache
+
+function project(x, z, h) {
+  // ground (x, z) + height h -> unit screen coordinates (u right, v up) and depth
+  const a = cam.turn * Math.PI / 180, t = cam.tilt * Math.PI / 180;
+  const xr = x * Math.cos(a) - z * Math.sin(a), zr = x * Math.sin(a) + z * Math.cos(a);
+  const depth = CAM_DIST + zr * Math.sin(t) - h * Math.cos(t);
+  const up = zr * Math.cos(t) + h * Math.sin(t);
+  return [xr * CAM_DIST / depth, up * CAM_DIST / depth, depth];
+}
+const toScreen = (u, v) => [view.ox + u * view.s, view.oy - v * view.s];
+const hMax = () => 0.14 * cam.height / 100;             // the tallest wall, in map sizes
+const qRef = maxMean * 2.5;                              // discharge drawn at hMax
+const HEIGHT_POWER = 0.85;                               // ~linear: small rivers stay low
+
+function fit() {
+  // scale so the ground (and its tallest walls) fills the canvas, then zoom + pan
+  const w = map.clientWidth, h = map.clientHeight;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) for (const hh of [0, hMax() * 0.6]) {
+    const [u, v] = project(x * Math.abs(ex[1] - ex[0]) / span, z * Math.abs(ez[1] - ez[0]) / span, hh);
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const s = Math.min((w - 40) / (u1 - u0), (h - 30) / (v1 - v0)) * cam.zoom;
+  view = { s, ox: w / 2 - (u0 + u1) / 2 * s + cam.panx, oy: h / 2 + (v0 + v1) / 2 * s + cam.pany };
+}
+
+// the land as one small image (a pixel per grid cell), laid on the tilted ground in tiles:
+// each tile is two triangles, each drawn with the affine map of its three corners - close
+// enough to the perspective inside a tile, and a few hundred drawImage calls instead of
+// one polygon per cell
+let landImage = null;
+function makeLandImage() {
+  const c = document.createElement("canvas");
+  c.width = D.nx; c.height = D.ny;
+  const g = c.getContext("2d"), img = g.createImageData(D.nx, D.ny);
+  const hex = getComputedStyle(document.body).getPropertyValue("--slab").trim();
+  const col = [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16));
+  for (let k = 0; k < D.nx * D.ny; k++) {
+    if (!MASK[k]) continue;
+    img.data.set([col[0], col[1], col[2], 255], k * 4);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+// the 2nd layer of one step as such an image (transparent where it has no value)
+let rainCanvas = null, rainData = null;
+function rainImage(f) {
+  if (!rainCanvas) {
+    rainCanvas = document.createElement("canvas");
+    rainCanvas.width = D.nx; rainCanvas.height = D.ny;
+    rainData = rainCanvas.getContext("2d").createImageData(D.nx, D.ny);
+  }
+  const px = rainData.data, base = L.step[f] * L.n;
+  px.fill(0);
+  if (base >= 0) for (let k = 0; k < RAINCELL.length; k++) {
+    if (!RAINCELL[k]) continue;
+    const code = RAIN[base + RAINCELL[k] - 1];
+    if (code === RAIN_NONE) continue;
+    const c = SPELL && isDry(code) && DRY_RAMP[SPELL[base + RAINCELL[k] - 1]] || RAIN_RAMP[code], o = k * 4;
+    px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255;
+  }
+  rainCanvas.getContext("2d").putImageData(rainData, 0, 0);
+  return rainCanvas;
+}
+// drawn on its own canvas once per step and camera, then laid over the land
+const rainSlab = document.createElement("canvas");
+let rainDrawn = "";
+function drawRain() {
+  const alpha = $("rainalpha").value / 100;
+  if (!RAIN || !alpha) return;
+  const f = Math.min(F - 1, Math.round(t)), key = `${geo.id}/${f}`;
+  if (key !== rainDrawn) {
+    const g = rainSlab.getContext("2d"), dpr = pixelRatio();
+    if (rainSlab.width !== map.width || rainSlab.height !== map.height) {
+      rainSlab.width = map.width; rainSlab.height = map.height;
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, map.clientWidth, map.clientHeight);
+    drawGround(g, rainImage(f));
+    rainDrawn = key;
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha;
+  ctx.drawImage(rainSlab, 0, 0); ctx.restore();
+}
+function rainText(i) {
+  const f = Math.min(F - 1, Math.round(t)), k = RAINCELL[D.row[i] * D.nx + D.col[i]];
+  const code = L.step[f] < 0 || !k ? RAIN_NONE : RAIN[L.step[f] * L.n + k - 1];
+  if (code === RAIN_NONE) return `${L.var}: no data`;
+  const days = SPELL && isDry(code) ? SPELL[L.step[f] * L.n + k - 1] : 0;
+  if (days > 1) return `${L.var} < ${RAIN_BOUNDS[0]} mm/day for ${days === 255 ? "255 or more" : days} ${MONTHLY ? "months" : "days"}`;
+  return code === 254 ? `${L.var} ≥ ${L.max} mm/day` : `${L.var} ≈ ${rainMm(code).toFixed(1)} mm/day`;
+}
+function drawGround(g, image) {
+  g.imageSmoothingEnabled = false;
+  const T = Math.max(1, Math.ceil(Math.max(D.nx, D.ny) / 24));        // cells per tile side
+  const at = (px, py) => { const [u, v] = project(wx(px - 0.5), wz(py - 0.5), 0); return toScreen(u, v); };
+  for (let r0 = 0; r0 < D.ny; r0 += T) for (let c0 = 0; c0 < D.nx; c0 += T) {
+    const r1 = Math.min(D.ny, r0 + T), c1 = Math.min(D.nx, c0 + T);
+    const p = [[c0, r0], [c1, r0], [c1, r1], [c0, r1]], s = p.map(([x, y]) => at(x, y));
+    triangle(g, image, p[0], p[1], p[2], s[0], s[1], s[2]);
+    triangle(g, image, p[0], p[2], p[3], s[0], s[2], s[3]);
+  }
+}
+function triangle(g, image, p0, p1, p2, s0, s1, s2) {
+  // image triangle p -> screen triangle s: s = [a c e; b d f] * p
+  const det = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
+  if (!det) return;
+  const lin = (k) => [
+    ((s1[k] - s0[k]) * (p2[1] - p0[1]) - (s2[k] - s0[k]) * (p1[1] - p0[1])) / det,
+    ((s2[k] - s0[k]) * (p1[0] - p0[0]) - (s1[k] - s0[k]) * (p2[0] - p0[0])) / det];
+  const [a, c] = lin(0), [b, d] = lin(1);
+  const e = s0[0] - a * p0[0] - c * p0[1], f = s0[1] - b * p0[0] - d * p0[1];
+  const cx = (s0[0] + s1[0] + s2[0]) / 3, cy = (s0[1] + s1[1] + s2[1]) / 3;
+  const grow = q => { const L = Math.hypot(q[0] - cx, q[1] - cy) || 1; return [q[0] + (q[0] - cx) / L * 0.7, q[1] + (q[1] - cy) / L * 0.7]; };
+  g.save();
+  g.beginPath();                                          // clip, grown by 0.7 px: no seams
+  [s0, s1, s2].map(grow).forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]));
+  g.closePath(); g.clip();
+  g.transform(a, b, c, d, e, f);
+  g.drawImage(image, 0, 0);
+  g.restore();
+}
+
+function rebuild() {
+  // everything that depends only on the camera: the land slab, ground points, draw order
+  const dpr = pixelRatio();
+  if (map.width !== Math.round(map.clientWidth * dpr) || map.height !== Math.round(map.clientHeight * dpr)) {
+    map.width = Math.round(map.clientWidth * dpr); map.height = Math.round(map.clientHeight * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  fit();
+  const slab = document.createElement("canvas");
+  slab.width = map.width; slab.height = map.height;
+  const sc = slab.getContext("2d");
+  sc.setTransform(dpr, 0, 0, dpr, 0, 0);
+  landImage = landImage || makeLandImage();
+  drawGround(sc, landImage);
+  // ground points + perspective scale of every river cell, and the back-to-front order
+  const gx = new Float32Array(N), gy = new Float32Array(N), depth = new Float32Array(N);
+  const scale = new Float32Array(N), sx = new Float32Array(N), sy = new Float32Array(N);
+  const [, , d0] = project(0, 0, 0);
+  for (let i = 0; i < N; i++) {
+    const [u, v, d] = project(wx(D.col[i]), wz(D.row[i]), 0);
+    [gx[i], gy[i]] = toScreen(u, v); depth[i] = d; scale[i] = d0 / d;
+    // the screen direction "up" for this cell (for the wall tops) = project with height 1
+    const [u2, v2] = project(wx(D.col[i]), wz(D.row[i]), 1);
+    const [x2, y2] = toScreen(u2, v2);
+    sx[i] = x2 - gx[i]; sy[i] = y2 - gy[i];
+  }
+  const order = [...Array(N).keys()].sort((a, b) => depth[b] - depth[a]);   // far first
+  const a = cam.turn * Math.PI / 180;
+  // light from the north-west, turned with the map: shade a wall by its direction
+  const shade = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const j = down[i];
+    const ddx = j < 0 ? D.dcol[i] : D.col[j] - D.col[i], ddz = j < 0 ? -D.drow[i] : -(D.row[j] - D.row[i]);
+    const len = Math.hypot(ddx, ddz) || 1;
+    const nx = -ddz / len, nz = ddx / len;           // wall normal on the ground
+    const lx = Math.cos(a + 2.3), lz = Math.sin(a + 2.3);
+    shade[i] = Math.round((SHADES - 1) * (0.35 + 0.65 * Math.abs(nx * lx + nz * lz)));
+  }
+  geo = { id: ++cameraId, slab, gx, gy, sx, sy, scale, order, shade };
+}
+
+// ---------------------------------------------------------------- state
+let t = 0, playing = false, last = null;
+const speeds = D.monthly ? [0.5, 1, 2, 4, 8] : [2, 5, 10, 18, 30, 60];
+const defaultSpeed = 2;
+const stepWord = D.monthly ? "month" : "day";
+const perFrame = D.stride;
+for (const v of speeds) {
+  const o = document.createElement("option");
+  o.value = v; o.textContent = `${v} ${stepWord}${v === 1 ? "" : "s"}/s`;
+  if (v === defaultSpeed) o.selected = true;
+  $("speed").appendChild(o);
+}
+const densityShare = () => Math.pow(10, -4 + 3.3 * (1 - $("density").value / 100));
+
+function frameValues(i, f) {
+  // percentile + discharge / mean of cell i at fractional frame f (linear between frames)
+  const f0 = Math.floor(f), f1 = Math.min(F - 1, f0 + 1), a = f - f0;
+  const p = PCT[f0 * N + i] * (1 - a) + PCT[f1 * N + i] * a;
+  const c0 = REL[f0 * N + i], c1 = REL[f1 * N + i];
+  const r0 = c0 ? Math.pow(2, (c0 - 128) / 32) : 0, r1 = c1 ? Math.pow(2, (c1 - 128) / 32) : 0;
+  return [p, r0 * (1 - a) + r1 * a];
+}
+
+// ---------------------------------------------------------------- drawing
+const P = new Float32Array(N), Hpx = new Float32Array(N), Wd = new Float32Array(N);
+function draw() {
+  if (!PCT || !geo) return;
+  const w = map.clientWidth, h = map.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(geo.slab, 0, 0); ctx.restore();
+  drawRain();                                            // 2D, below the rivers
+  const cellPx = cellW * view.s;
+  const wmax = Math.max(4, Math.min(16, cellPx * 1.4)), wmin = Math.min(0.6, wmax / 4);
+  const thr = densityShare(), H = hMax();
+  // this step's values: percentile, wall height (screen px at the cell), ribbon width
+  for (let i = 0; i < N; i++) {
+    if (share[i] < thr) { Hpx[i] = -1; continue; }
+    const [p, rel] = frameValues(i, t);
+    P[i] = p;
+    const q = rel * D.mean[i];
+    Hpx[i] = H * Math.pow(Math.min(2, q / qRef), HEIGHT_POWER);   // in map sizes
+    Wd[i] = (wmin + (wmax - wmin) * Math.pow(share[i], 0.62)) * geo.scale[i];
+  }
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // 1) the ground ribbons (batched by colour + width)
+  const buckets = new Map();
+  for (let i = 0; i < N; i++) {
+    if (Hpx[i] < 0 || down[i] < 0 && D.drow[i] === 0 && D.dcol[i] === 0) continue;
+    const ci = rampIndex(P[i]) >> 2, wq = Math.round(Wd[i] * 4);
+    const key = ci * 1000 + wq;
+    let b = buckets.get(key);
+    if (!b) { b = { c: ci, w: wq / 4, path: new Path2D() }; buckets.set(key, b); }
+    const [x1, y1] = endPoint(i, 0);
+    b.path.moveTo(geo.gx[i], geo.gy[i]); b.path.lineTo(x1, y1);
+  }
+  for (const b of buckets.values()) {
+    ctx.strokeStyle = WALL[b.c * SHADES + 2]; ctx.lineWidth = Math.max(0.35, b.w);
+    ctx.stroke(b.path);
+  }
+  // 2) the walls, far to near: a quad from the ground line up to the water line, and a lit top
+  for (const i of geo.order) {
+    if (Hpx[i] < 0) continue;
+    const j = down[i];
+    const hA = Hpx[i], hB = j >= 0 && Hpx[j] >= 0 ? Hpx[j] : hA;
+    if (hA * view.s < 0.8 && hB * view.s < 0.8) continue;   // too low to be seen
+    if (j < 0 && D.drow[i] === 0 && D.dcol[i] === 0) continue;
+    const [bx, by] = endPoint(i, 0);
+    const ax = geo.gx[i], ay = geo.gy[i];
+    const [tax, tay] = [ax + geo.sx[i] * hA, ay + geo.sy[i] * hA];
+    const [tbx, tby] = endPoint(i, hB);
+    const ci = rampIndex(P[i]) >> 2;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(tbx, tby); ctx.lineTo(tax, tay); ctx.closePath();
+    ctx.fillStyle = WALL[ci * SHADES + geo.shade[i]]; ctx.fill();
+    ctx.strokeStyle = TOP[ci]; ctx.lineWidth = Math.max(0.6, Wd[i] * 0.7);
+    ctx.beginPath(); ctx.moveTo(tax, tay); ctx.lineTo(tbx, tby); ctx.stroke();
+  }
+  const fi = Math.round(t);
+  $("date").textContent = D.dates[Math.min(F - 1, fi)];
+  $("time").value = fi;
+  drawSpark();
+  if (tipCell !== null) showTip();
+}
+function endPoint(i, hh) {
+  // the screen point of the segment's downstream end at height hh (in map sizes)
+  const j = down[i];
+  if (j >= 0) return [geo.gx[j] + geo.sx[j] * hh, geo.gy[j] + geo.sy[j] * hh];
+  const [u, v] = project(wx(D.col[i] + D.dcol[i]), wz(D.row[i] + D.drow[i]), hh);
+  return toScreen(u, v);
+}
+
+// ---------------------------------------------------------------- outlet sparkline
+// every time step of the files, also when the map shows only every n-th (D.stride)
+const Q = D.outlet_q, STEPS = Q.length;
+const qmax = Math.max(...Q.filter(v => v !== null)) || 1;
+const R = L ? L.mean : null;                            // basin mean precipitation: the bars
+const rmax = R ? Math.max(...R.filter(v => v !== null)) || 1 : 1;
+const SPARK_LINE = "rgba(29,78,92,.85)", SPARK_BAR = "#2b6bd0";
+if (R) $("sparkwrap").classList.add("rain");
+// at most one year is shown: the marker runs to the middle, then stays there while the series
+// scrolls to the left, and runs on to the right edge in the last half year
+function sparkWindow(t, steps, chartSteps) {               // -> [first step, steps across the width]
+  const span = Math.max(1, Math.min(steps, chartSteps) - 1);
+  return [Math.max(0, Math.min(steps - 1 - span, t - span / 2)), span];
+}
+const CHART_STEPS = D.monthly ? 12 : 366;
+function sizeSpark() {
+  const dpr = pixelRatio();
+  spark.width = Math.round(spark.clientWidth * dpr); spark.height = Math.round(spark.clientHeight * dpr);
+  sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function drawSpark() {
+  const w = spark.clientWidth, h = spark.clientHeight, top = 14;
+  sctx.clearRect(0, 0, w, h);
+  const now = t * D.stride;                             // the map's frame -> the chart's step
+  const [first, span] = sparkWindow(now, STEPS, CHART_STEPS);
+  const i0 = Math.max(0, Math.floor(first) - 1), i1 = Math.min(STEPS - 1, Math.ceil(first + span) + 1);
+  const xa = i => (i - first) / span * w, ya = v => h - 2 - (v / qmax) * (h - top - 4);
+  const line = () => { sctx.beginPath(); for (let i = i0; i <= i1; i++) if (Q[i] !== null) sctx.lineTo(xa(i), ya(Q[i])); };
+  line(); sctx.lineTo(xa(i1), h); sctx.lineTo(xa(i0), h); sctx.closePath();
+  sctx.fillStyle = "rgba(29,78,92,.18)"; sctx.fill();
+  if (R) {                                              // bars, the discharge line over them
+    const bw = Math.max(1, w / (span + 1) * (D.monthly ? 0.4 : 0.8));
+    sctx.fillStyle = sctx.strokeStyle = SPARK_BAR; sctx.lineWidth = 1.2;
+    for (let i = i0; i <= i1; i++) {
+      const v = R[i];
+      if (!v) continue;
+      const bh = v / rmax * (h - top - 4), x = xa(i) - bw / 2;
+      if (D.monthly) sctx.strokeRect(x, h - bh, bw, bh);       // wide bars: only the outline
+      else sctx.fillRect(x, h - bh, bw, bh);
+    }
+  }
+  line(); sctx.strokeStyle = SPARK_LINE; sctx.lineWidth = 1.2; sctx.stroke();
+  const fi = Math.min(F - 1, Math.round(t)) * D.stride, v = Q[fi];      // the day shown above the map
+  const dot = Q[Math.min(STEPS - 1, Math.round(now))];
+  sctx.fillStyle = "#1c2131"; sctx.fillRect(xa(now) - 0.75, top - 2, 1.5, h - top + 2);
+  if (dot !== null) { sctx.beginPath(); sctx.arc(xa(now), ya(dot), 3.5, 0, 7); sctx.fill(); }
+  const label = $("sparklabel"), text = `Discharge at the largest river cell: ${v === null ? "–" : fmt(v)} ${D.unit}`;
+  if (!R) { label.textContent = text; return; }
+  label.textContent = "";
+  const part = (mark, colour, words) => {
+    const m = document.createElement("b"); m.style.color = colour; m.textContent = mark;
+    label.append(m, words);
+  };
+  part("▮ ", SPARK_BAR, `${L.var}, basin mean: ${R[fi] === null ? "–" : R[fi].toFixed(1)} mm/day (highest ${rmax.toFixed(1)})      `);
+  part("━ ", SPARK_LINE, `${text} (highest ${fmt(qmax)})`);
+}
+spark.addEventListener("click", e => {
+  const r = spark.getBoundingClientRect();
+  const [first, span] = sparkWindow(t * D.stride, STEPS, CHART_STEPS);
+  t = Math.max(0, Math.min(F - 1, (first + (e.clientX - r.left) / r.width * span) / D.stride));
+  draw();
+});
+
+// ---------------------------------------------------------------- tooltip
+let tipCell = null, tipXY = [0, 0];
+function fmt(v) { return v >= 100 ? Math.round(v).toLocaleString("en") : v.toPrecision(3); }
+function ordinal(n) { const s = ["th","st","nd","rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+function showTip() {
+  const i = tipCell, [p, rel] = frameValues(i, t), q = rel * D.mean[i];
+  const tip = $("tip");
+  tip.innerHTML = "";
+  const line = (text, bold) => { const d = document.createElement("div"); d.textContent = text; if (bold) d.style.fontWeight = 600; tip.appendChild(d); };
+  line(`≈ ${fmt(q)} ${D.unit}  ·  ${ordinal(Math.round(p))} percentile`, true);
+  line(`long-term mean ${fmt(D.mean[i])} ${D.unit}`);
+  if (RAIN) line(rainText(i));
+  const lon = X[D.col[i]], lat = Y[D.row[i]];
+  line(D.latlon ? `lon ${lon.toFixed(3)}  lat ${lat.toFixed(3)}` : `x ${lon.toFixed(0)}  y ${lat.toFixed(0)}`);
+  tip.style.display = "block";
+  tip.style.left = Math.min(tipXY[0] + 14, map.clientWidth - tip.offsetWidth - 6) + "px";
+  tip.style.top = Math.max(4, tipXY[1] - tip.offsetHeight - 10) + "px";
+}
+function pickCell(mx, my) {
+  // the shown river cell nearest to the mouse - its wall top or its ground point
+  let best = null, bestD = 12 * 12;
+  for (let i = 0; i < N; i++) {
+    if (Hpx[i] < 0) continue;
+    for (const hh of [0, Hpx[i]]) {
+      const x = geo.gx[i] + geo.sx[i] * hh - mx, y = geo.gy[i] + geo.sy[i] * hh - my;
+      const d = x * x + y * y;
+      if (d < bestD || (d === bestD && best !== null && D.mean[i] > D.mean[best])) { best = i; bestD = d; }
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- mouse: turn, tilt, zoom, pan
+let drag = null;
+map.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, y: e.clientY, turn: cam.turn, tilt: cam.tilt, panx: cam.panx, pany: cam.pany,
+           pan: e.button === 2 || e.shiftKey };
+  map.setPointerCapture(e.pointerId); map.classList.add("dragging");
+});
+map.addEventListener("pointermove", e => {
+  const r = map.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (drag) {
+    const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y;
+    if (drag.pan) { cam.panx = drag.panx + ddx; cam.pany = drag.pany + ddy; }
+    else {
+      cam.turn = ((drag.turn + ddx * 0.4 + 540) % 360) - 180;
+      cam.tilt = Math.max(0, Math.min(75, drag.tilt - ddy * 0.25));
+    }
+    syncSliders(); rebuild(); draw();
+    return;
+  }
+  if (!geo) return;
+  tipCell = pickCell(mx, my); tipXY = [mx, my];
+  if (tipCell === null) $("tip").style.display = "none"; else showTip();
+});
+map.addEventListener("pointerup", e => { drag = null; map.classList.remove("dragging"); });
+map.addEventListener("contextmenu", e => e.preventDefault());
+map.addEventListener("mouseleave", () => { tipCell = null; $("tip").style.display = "none"; });
+map.addEventListener("wheel", e => {
+  e.preventDefault();
+  const k = Math.exp(-e.deltaY * 0.0015);
+  const r = map.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  // zoom about the mouse
+  cam.panx = (cam.panx - (mx - map.clientWidth / 2)) * k + (mx - map.clientWidth / 2);
+  cam.pany = (cam.pany - (my - map.clientHeight / 2)) * k + (my - map.clientHeight / 2);
+  cam.zoom = Math.max(0.3, Math.min(30, cam.zoom * k));
+  rebuild(); draw();
+}, { passive: false });
+map.addEventListener("dblclick", () => resetView());
+function resetView() { cam = { ...START, height: cam.height }; syncSliders(); rebuild(); draw(); }
+function syncSliders() { $("tilt").value = Math.round(cam.tilt); $("turn").value = Math.round(cam.turn); $("height").value = cam.height; }
+$("tilt").addEventListener("input", e => { cam.tilt = Number(e.target.value); rebuild(); draw(); });
+$("turn").addEventListener("input", e => { cam.turn = Number(e.target.value); rebuild(); draw(); });
+$("height").addEventListener("input", e => { cam.height = Number(e.target.value); draw(); });
+$("reset").addEventListener("click", resetView);
+
+// ---------------------------------------------------------------- controls
+function setPlaying(on) {
+  playing = on; last = null;
+  $("play").textContent = on ? "❚❚ Pause" : "▶ Play";
+  if (on) requestAnimationFrame(tick);
+}
+function tick(now) {
+  if (!playing) return;
+  if (last !== null) {
+    t += Number($("speed").value) * (now - last) / 1000 / perFrame;
+    if (t > F - 1) t = 0;                            // loop
+  }
+  last = now;
+  draw();
+  requestAnimationFrame(tick);
+}
+$("play").addEventListener("click", () => setPlaying(!playing));
+$("time").addEventListener("input", e => { t = Number(e.target.value); draw(); });
+$("density").addEventListener("input", draw);
+$("rainalpha").addEventListener("input", e => {
+  $("rainlegend").hidden = Number(e.target.value) === 0;   // layer off: its legends go too
+  draw();
+});
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT" || !$("video").hidden) return;
+  if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
+  else if (e.code === "ArrowRight") { t = Math.min(F - 1, Math.floor(t) + 1); draw(); }
+  else if (e.code === "ArrowLeft") { t = Math.max(0, Math.ceil(t) - 1); draw(); }
+});
+window.addEventListener("resize", () => { if (PCT) { rebuild(); sizeSpark(); draw(); } });
+
+// ---------------------------------------------------------------- legend + texts
+(function legend() {
+  const bar = $("bar").getContext("2d");
+  for (let x = 0; x < 300; x++) { bar.fillStyle = rgb(RAMP[rampIndex(x / 299 * 100)]); bar.fillRect(x, 0, 1, 12); }
+  for (const p of [0, 10, 25, 50, 75, 90, 100]) {
+    const s = document.createElement("span"); s.style.left = p + "%"; s.textContent = p;
+    $("ticks").appendChild(s);
+  }
+})();
+if (L) {
+  $("rainlegend").hidden = $("rainlabel").hidden = false;
+  $("raintitle").textContent = `${L.var} (mm/day${MONTHLY ? ", monthly" : ""})`;
+  const bar = $("rainbar").getContext("2d"), n = RAIN_COLOURS.length, w = 300 / n;
+  RAIN_COLOURS.forEach((c, k) => { bar.fillStyle = rgb(c); bar.fillRect(k * w, 0, w + 1, 12); });
+  RAIN_BOUNDS.forEach((mm, k) => {                       // each bound under its class edge
+    const s = document.createElement("span");
+    s.style.left = (k + 1) / n * 100 + "%"; s.textContent = mm;
+    $("rainticks").appendChild(s);
+  });
+  if (L.spell) {
+    $("drylegend").hidden = false;
+    if (MONTHLY) $("drytitle").textContent = "Months in a row below 0.5 mm/day";
+    const dry = $("drybar").getContext("2d"), m = DRY_DAYS.length;
+    DRY_COLOURS.forEach((c, k) => {
+      dry.fillStyle = rgb(c); dry.fillRect(k * 300 / m, 0, 300 / m + 1, 12);
+      const s = document.createElement("span");          // under the middle of its class
+      s.style.left = (k + 0.5) / m * 100 + "%"; s.textContent = k || MONTHLY ? `≥${DRY_DAYS[k]}` : ">5";
+      $("dryticks").appendChild(s);
+    });
+  }
+}
+if (!D.title) $("title").textContent = D.file;
+const step = D.stride > 1 ? ` · every ${D.stride}. ${stepWord} shown` : "";
+$("sub").textContent = `${D.dates[0]} – ${D.dates[F - 1]} · ${D.n_steps} ${stepWord}s${step} · `
+  + `${N.toLocaleString("en")} river cells`;
+const help = document.createElement("span");
+help.id = "help"; help.textContent = " · drag to turn and tilt, wheel to zoom, right-drag to move";
+$("sub").append(help);
+$("credit").textContent = `River network from ${D.network.startsWith("Ldd") ? "the Ldd" : D.network}. Idea from mapped.earth's River Pulse. `
+  + `Made with the CWatM GUI plugin "Map animator2".`;
+$("time").max = F - 1;
+
+// ---------------------------------------------------------------- the mp4
+// Made by the browser alone: every video frame is the page drawn on a canvas, encoded as
+// H.264 by the browser's own encoder (WebCodecs) and written into an mp4 file here.
+const FPS = 25;
+let video = null;                                        // the running job: { cancel }
+
+const videoSteps = () => Number($("videospeed").value) / FPS / perFrame;     // page frames per video frame
+const videoFrames = () => Math.ceil((F - 1) / videoSteps()) + 1 + FPS;       // + the last step for 1 s
+const clock = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+
+function videoInfo() {
+  $("videotext").textContent = `Length ${clock(Math.floor(videoFrames() / FPS))} (min:s) - from ${D.dates[0]} to ${D.dates[F - 1]}, in the present view.`;
+}
+function openVideo() {
+  setPlaying(false);
+  $("video").hidden = false; $("videobar").hidden = true;
+  $("videospeedrow").hidden = $("videosave").hidden = false;
+  $("videocancel").textContent = "Cancel";
+  if (typeof VideoEncoder === "undefined") {
+    $("videospeedrow").hidden = $("videosave").hidden = true;
+    $("videotext").textContent = "This browser cannot make mp4 files. Please open this page in a current Chrome or Edge.";
+    return;
+  }
+  $("videospeed").innerHTML = $("speed").innerHTML;
+  $("videospeed").value = $("speed").value;
+  videoInfo();
+}
+$("mp4").addEventListener("click", openVideo);
+$("videospeed").addEventListener("change", videoInfo);
+$("videocancel").addEventListener("click", () => { if (video) video.cancel = true; else $("video").hidden = true; });
+$("videosave").addEventListener("click", async () => {
+  const name = D.file.replace(/\.nc4?$/i, "") + (L ? "_precipitation" : "") + ".mp4";
+  let file = await askGui(name);
+  if (file === "cancelled") return;
+  if (!file && window.showSaveFilePicker) {
+    try {
+      file = await showSaveFilePicker({ id: "cwatm-mp4", suggestedName: name,
+        types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }] });
+    } catch (e) {
+      if (e.name === "AbortError") return;               // the user cancelled the dialog
+    }                                                    // not allowed here: a normal download
+  }
+  await makeVideo(file, name);
+});
+
+// The CWatM GUI shows its save window in the folder of the discharge file - a browser lets no
+// page choose that folder. null = the GUI is closed (or was restarted): the browser's own way.
+async function askGui(name) {
+  if (!D.saver) return null;
+  $("videosave").disabled = $("videospeed").disabled = $("videocancel").disabled = true;
+  $("videotext").textContent = "Choose the folder and name in the save window of the CWatM GUI.";
+  try {
+    const answer = await fetch(D.saver + "/ask", { method: "POST", body: name });
+    if (!answer.ok) return null;
+    const to = await answer.json();
+    if (!to.id) return "cancelled";
+    return { name: to.name, folder: to.folder, put: async blob => {
+      const done = await fetch(D.saver + "/put/" + to.id, { method: "POST", body: blob });
+      if (!done.ok) throw new Error((await done.json()).error || "the CWatM GUI did not save it");
+    } };
+  } catch (e) {
+    return null;
+  } finally {
+    $("videosave").disabled = $("videospeed").disabled = $("videocancel").disabled = false;
+    videoInfo();
+  }
+}
+
+async function makeVideo(file, name) {
+  const before = { t, panx: cam.panx, pany: cam.pany };
+  const say = text => { $("videotext").textContent = text; };
+  video = { cancel: false };
+  $("videospeedrow").hidden = $("videosave").hidden = true;
+  $("videobar").hidden = false; $("videobar").value = 0;
+  say("Preparing …");
+  let encoder = null;
+  try {
+    // the page keeps its size while the video is made, also when the window is resized
+    const w = window.innerWidth, h = window.innerHeight;
+    document.body.style.width = w + "px"; document.body.style.height = h + "px";
+    document.body.classList.add("video");
+    videoScale = Math.min(1920 / w, 1200 / h);
+    const W = 2 * Math.round(w * videoScale / 2), H = 2 * Math.round(h * videoScale / 2);
+    rebuild(); sizeSpark();
+    const config = await videoConfig(W, H);
+    const samples = [];
+    let info = null, failure = null;
+    encoder = new VideoEncoder({
+      output: (chunk, meta) => {
+        const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+        samples.push({ data, key: chunk.type === "key" });
+        if (meta && meta.decoderConfig) info = meta.decoderConfig;
+      },
+      error: e => { failure = e; } });
+    encoder.configure(config);
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const g = canvas.getContext("2d", { alpha: false });
+    const scale = () => g.setTransform(W / w, 0, 0, H / h, 0, 0);
+    // what never changes is drawn once: titles, legends, credit
+    const fixed = document.createElement("canvas");
+    fixed.width = W; fixed.height = H;
+    const fg = fixed.getContext("2d");
+    fg.setTransform(W / w, 0, 0, H / h, 0, 0);
+    const moving = new Set([$("date"), $("spark"), $("sparklabel")]);
+    for (const el of [document.querySelector("header"), $("legend"), document.querySelector("footer")]) paintPage(fg, el, moving);
+    const ground = getComputedStyle(document.body).backgroundColor;
+    const count = videoFrames(), step = videoSteps(), begun = performance.now();
+    let shown = begun;
+    for (let k = 0; k < count; k++) {
+      if (video.cancel) { say("Cancelled."); return; }
+      if (failure) throw failure;
+      t = Math.min(F - 1, k * step);
+      draw();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = ground; g.fillRect(0, 0, W, H);
+      scale();
+      paintPage(g, map); paintPage(g, spark);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(fixed, 0, 0);
+      scale();
+      paintPage(g, $("date")); paintPage(g, $("sparklabel"));
+      const frame = new VideoFrame(canvas, { timestamp: Math.round(k * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+      encoder.encode(frame, { keyFrame: k % (2 * FPS) === 0 });
+      frame.close();
+      // let the encoder catch up and the page answer clicks
+      while (encoder.encodeQueueSize > 6 && !failure) await breathe(4);
+      const now = performance.now();
+      if (now - shown > 200) {
+        shown = now;
+        $("videobar").value = k / count;
+        say(`Making the video: ${Math.round(100 * k / count)} % - about ${clock((now - begun) / 1000 / (k + 1) * (count - k))} (min:s) left`);
+      }
+      if (k % 4 === 0) await breathe(0);
+    }
+    await encoder.flush();
+    if (failure) throw failure;
+    say("Saving …");
+    const blob = new Blob(mp4File(samples, W, H, info));
+    if (file && file.put) {
+      try { await file.put(blob); }
+      catch (e) {                                        // the GUI was closed meanwhile, disk full, ...
+        download(blob, name);
+        say(`It could not be saved in ${file.folder} (${e.message}) - it is in your download folder instead.`);
+        return;
+      }
+    } else if (file) {
+      const out = await file.createWritable();
+      await out.write(blob); await out.close();
+    } else {
+      download(blob, name);
+    }
+    say(`${file ? file.name : name} is saved${file ? (file.folder ? " in " + file.folder : "") : " in your download folder"} (${(blob.size / 1e6).toFixed(1)} MB, ${W} × ${H}).`);
+  } catch (e) {
+    say(`The video could not be made: ${e.message || e}`);
+  } finally {
+    if (encoder && encoder.state !== "closed") encoder.close();
+    video = null; videoScale = 0;
+    document.body.classList.remove("video");
+    document.body.style.width = document.body.style.height = "";
+    $("videobar").hidden = true; $("videocancel").textContent = "Close";
+    t = before.t; cam.panx = before.panx; cam.pany = before.pany;
+    rebuild(); sizeSpark(); draw();
+  }
+}
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([blob], { type: "video/mp4" })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+// a pause that a hidden tab does not slow down (its timers run once a second only)
+function breathe(ms) {
+  if (ms && !document.hidden) return new Promise(r => setTimeout(r, ms));
+  return new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+}
+async function videoConfig(width, height) {
+  // the software encoder first: a graphics card's one left black blocks in half the frames
+  for (const hardwareAcceleration of ["prefer-software", "no-preference"])
+    for (const codec of ["avc1.640033", "avc1.4d0033", "avc1.420033"]) {
+      const c = { codec, width, height, framerate: FPS, hardwareAcceleration, avc: { format: "avc" },
+                  bitrate: Math.round(width * height * FPS * 0.07), latencyMode: "quality" };
+      try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch (e) { /* the next one */ }
+    }
+  throw new Error("this browser has no H.264 encoder - please use a current Chrome or Edge");
+}
+
+function paintPage(g, el, skip) {
+  // an element as the page shows it: its box, its canvas, its words
+  if (skip && skip.has(el)) return;
+  const cs = getComputedStyle(el);
+  if (cs.display === "none" || cs.visibility === "hidden") return;
+  const r = el.getBoundingClientRect();
+  if (el.tagName === "CANVAS") { g.drawImage(el, r.left, r.top, r.width, r.height); return; }
+  if (!/^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor)) {
+    g.fillStyle = cs.backgroundColor;
+    g.beginPath(); g.roundRect(r.left, r.top, r.width, r.height, parseFloat(cs.borderRadius) || 0); g.fill();
+  }
+  for (const node of el.childNodes) {
+    if (node.nodeType === 1) paintPage(g, node, skip);
+    if (node.nodeType !== 3) continue;
+    g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    if ("letterSpacing" in g) g.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
+    g.fillStyle = cs.color; g.textBaseline = "alphabetic"; g.textAlign = "left";
+    for (const word of node.data.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
+      const b = range.getBoundingClientRect(), text = cs.textTransform === "uppercase" ? word[0].toUpperCase() : word[0];
+      const m = g.measureText(text), up = m.fontBoundingBoxAscent, dn = m.fontBoundingBoxDescent;
+      g.fillText(text, b.left, (b.top + b.bottom + up - dn) / 2);
+    }
+  }
+}
+
+function mp4File(samples, w, h, info) {
+  // the parts of an mp4 file with one H.264 track; the index (moov) comes first
+  const u16 = n => [n >>> 8 & 255, n & 255], u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255];
+  const zero = n => new Array(n).fill(0), chars = x => [...x].map(c => c.charCodeAt(0));
+  const list = numbers => { const v = new DataView(new ArrayBuffer(numbers.length * 4)); numbers.forEach((n, i) => v.setUint32(i * 4, n)); return new Uint8Array(v.buffer); };
+  const box = (type, ...parts) => {
+    const size = parts.reduce((n, p) => n + p.length, 8), out = new Uint8Array(size);
+    out.set(u32(size)); out.set(chars(type), 4);
+    let at = 8;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+  const SCALE = FPS * 100, TICK = 100, length = samples.length * TICK;
+  const matrix = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].flatMap(u32);
+  const bytes = x => ArrayBuffer.isView(x) ? new Uint8Array(x.buffer, x.byteOffset, x.byteLength) : new Uint8Array(x);
+  const c = info.colorSpace || {};
+  const colour = !c.primaries ? [] : box("colr", chars("nclx"),
+    u16({ bt709: 1, bt470bg: 5, smpte170m: 6 }[c.primaries] || 2),
+    u16({ bt709: 1, smpte170m: 6, "iec61966-2-1": 13 }[c.transfer] || 2),
+    u16({ rgb: 0, bt709: 1, bt470bg: 5, smpte170m: 6 }[c.matrix] ?? 2), [c.fullRange ? 128 : 0]);
+  const entry = box("avc1", zero(6), u16(1), zero(16), u16(w), u16(h), u32(0x480000), u32(0x480000), zero(4),
+    u16(1), zero(32), u16(24), [255, 255], box("avcC", bytes(info.description)), colour);
+  const GROUP = FPS, groups = Math.ceil(samples.length / GROUP), rest = samples.length - (groups - 1) * GROUP;
+  const runs = groups > 1 && rest !== GROUP ? [[1, GROUP, 1], [groups, rest, 1]] : [[1, groups > 1 ? GROUP : rest, 1]];
+  const keys = samples.flatMap((s, i) => s.key ? [i + 1] : []);
+  const type = box("ftyp", chars("isom"), u32(512), chars("isomiso2avc1mp41"));
+  const index = start => {
+    const offsets = [];
+    let at = start;
+    samples.forEach((s, i) => { if (i % GROUP === 0) offsets.push(at); at += s.data.length; });
+    const table = box("stbl",
+      box("stsd", zero(4), u32(1), entry),
+      box("stts", zero(4), u32(1), u32(samples.length), u32(TICK)),
+      box("stss", zero(4), u32(keys.length), list(keys)),
+      box("stsc", zero(4), u32(runs.length), list(runs.flat())),
+      box("stsz", zero(8), u32(samples.length), list(samples.map(s => s.data.length))),
+      box("stco", zero(4), u32(offsets.length), list(offsets)));
+    return box("moov",
+      box("mvhd", zero(12), u32(SCALE), u32(length), u32(0x10000), u16(0x100), zero(10), matrix, zero(24), u32(2)),
+      box("trak",
+        box("tkhd", [0, 0, 0, 3], zero(8), u32(1), zero(4), u32(length), zero(16), matrix, u32(w * 65536), u32(h * 65536)),
+        box("mdia",
+          box("mdhd", zero(12), u32(SCALE), u32(length), u16(0x55c4), zero(2)),
+          box("hdlr", zero(8), chars("vide"), zero(12), chars("Video"), [0]),
+          box("minf", box("vmhd", [0, 0, 0, 1], zero(8)),
+            box("dinf", box("dref", zero(4), u32(1), box("url ", [0, 0, 0, 1]))), table))));
+  };
+  const size = samples.reduce((n, s) => n + s.data.length, 8);
+  if (size > 0xfff00000) throw new Error("the video is over 4 GB - choose a higher speed");
+  const moov = index(type.length + index(0).length + 8);
+  return [type, moov, new Uint8Array([...u32(size), ...chars("mdat")]), ...samples.map(s => s.data)];
+}
+
+(async function init() {
+  if (typeof DecompressionStream === "undefined") {
+    $("msg").textContent = "This browser is too old for this page (no DecompressionStream). Please open it in a current Chrome, Edge or Firefox.";
+    return;
+  }
+  [PCT, REL, MASK] = await Promise.all([inflate(D.pct), inflate(D.rel), inflate(D.mask)]);
+  if (L) {
+    const [values, cells] = await Promise.all([inflate(L.values), inflate(L.cell)]);
+    if (L.spell) SPELL = await inflate(L.spell);
+    RAIN = values; RAINCELL = new Uint32Array(cells.buffer);
+  }
+  $("msg").remove();
+  // a link may name a step and a view: #date=2015-03-01&tilt=40&turn=20 (a step = start paused)
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const want = hash.has("date") ? D.dates.findIndex(d => d >= hash.get("date"))
+             : hash.has("frame") ? Number(hash.get("frame")) : NaN;
+  const start = Number.isFinite(want) && want >= 0 ? Math.min(F - 1, want) : null;
+  if (start !== null) t = start;
+  for (const k of ["tilt", "turn", "height"]) if (hash.has(k)) cam[k] = START[k] = Number(hash.get(k));
+  syncSliders();
+  rebuild(); sizeSpark(); draw();
+  setPlaying(start === null);
+})();
+</script>
+</body>
+</html>

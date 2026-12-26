@@ -46,7 +46,7 @@ from PySide6.QtWidgets import (
     QSlider, QFileDialog, QMessageBox, QProgressBar, QMenuBar,
 )
 from PySide6.QtCore import Qt, QUrl, QTimer, QThread, Signal
-from PySide6.QtGui import QIcon, QImage
+from PySide6.QtGui import QIcon, QImage, QKeySequence, QShortcut
 from PySide6.QtCore import QByteArray, QBuffer
 
 from src.gui.utils import i18n
@@ -454,6 +454,11 @@ class NetcdfWindow(NetcdfDataBase):
         self.time_slider.setRange(0, max(0, len(self.frames) - 1))
         self.time_slider.valueChanged.connect(self._on_time_changed)
         self.time_slider.setVisible(self._multi)
+        # Left / Right = one timestep back / on, wherever the focus is in the window
+        # (shortcuts of the slider, so off while it is hidden)
+        for key, step in ((Qt.Key_Left, -1), (Qt.Key_Right, 1)):
+            QShortcut(QKeySequence(key), self.time_slider,
+                      activated=lambda s=step: self._step_with_key(s))
         row1.addWidget(self.time_slider, 1)
 
         self.time_label = QLabel(self.time_labels[0] if self.time_labels else "")
@@ -993,6 +998,11 @@ class NetcdfWindow(NetcdfDataBase):
             log.debug("netcdf JS failed", exc_info=True)
 
     # -------------------------------------------------------------- handlers
+    def _step_with_key(self, delta):
+        # the transparency slider keeps its own arrow keys while it has the focus
+        slider = (self.opacity_slider if self.opacity_slider.hasFocus() else self.time_slider)
+        slider.setValue(slider.value() + delta)
+
     def _on_time_changed(self, ti):
         self._ti = int(ti)
         if self.time_labels:

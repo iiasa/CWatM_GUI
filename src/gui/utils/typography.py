@@ -96,3 +96,17 @@ def apply_app_font(app):
         app.setFont(font)
     else:
         app.setFont(_orig_font)
+
+
+def outlined_button_css(colour):
+    """The flat outlined, rounded button of the new design (Show Basin, the gear window of
+    Full Waterbalance), outlined in ``colour``."""
+    from src.gui.utils import theme
+    return (f"QPushButton {{ {font_css('small', 12, 600)} "
+            f"color: {theme.c('text')}; background: transparent; "
+            f"border: 1px solid {colour}; border-radius: 12px; "
+            "padding: 6px 14px; min-width: 70px; min-height: 26px; }"
+            f"QPushButton:hover {{ color: {colour}; background: {theme.c('surface_bg')}; }}"
+            f"QPushButton:checked {{ background: {colour}; color: {theme.c('window_bg')}; }}"
+            f"QPushButton:disabled {{ color: {theme.c('text_gray')}; "
+            f"border-color: {theme.c('border')}; }}")

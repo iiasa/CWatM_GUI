@@ -11,7 +11,7 @@ import threading
 from PySide6.QtWidgets import (
     QDateEdit, QLabel, QHBoxLayout, QCalendarWidget, QWidget, QFrame,
     QVBoxLayout, QToolButton, QGraphicsDropShadowEffect, QAbstractSpinBox,
-    QBoxLayout, QSpacerItem, QSizePolicy,
+    QBoxLayout, QSpacerItem, QSizePolicy, QPushButton,
 )
 from PySide6.QtCore import QDate, QEvent, QObject, QTimer, Qt, QPoint, QPointF, QRectF, QSize, Signal
 from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QIcon
@@ -101,7 +101,9 @@ class _CalendarPopup(QWidget):
     """Web-style date-picker popup (option 3): a frameless, translucent window
     holding a rounded, drop-shadowed frame with a CWatMCalendar inside. Opened
     by the 📅 button next to a date field; Qt.Popup closes it on an outside
-    click or Esc; clicking a day sets the field's date and closes."""
+    click or Esc (= cancel). A click on a day only **selects** it; **OK** (or a
+    double-click / Enter on a day) sets the field's date and closes. « / » in the
+    header step a whole year, ‹ / › a month; *Today* jumps to today."""
 
     def __init__(self, edit, key, manager):
         super().__init__(edit, Qt.Popup | Qt.FramelessWindowHint)
@@ -117,14 +119,61 @@ class _CalendarPopup(QWidget):
         self._cal = CWatMCalendar(key, manager)
         self._cal.setMinimumSize(300, 220)
         flay.addWidget(self._cal)
+        self._add_year_buttons()
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 6, 0, 0)
+        today = QPushButton("Today")
+        today.setToolTip("Show and select today's date")
+        today.clicked.connect(self._today)
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(self.close)
+        self._ok = QPushButton("OK")
+        self._ok.setToolTip("Use the selected date")
+        self._ok.setDefault(True)
+        self._ok.clicked.connect(lambda: self._pick(self._cal.selectedDate()))
+        buttons.addWidget(today)
+        buttons.addStretch(1)
+        buttons.addWidget(cancel)
+        buttons.addWidget(self._ok)
+        flay.addLayout(buttons)
         lay.addWidget(self._frame)
         shadow = QGraphicsDropShadowEffect(self)
         shadow.setBlurRadius(24)
         shadow.setOffset(0, 5)
         shadow.setColor(QColor(0, 0, 0, 110))
         self._frame.setGraphicsEffect(shadow)
-        self._cal.clicked.connect(self._pick)
+        # a click only selects the day; OK, a double-click or Enter takes it
         self._cal.activated.connect(self._pick)
+
+    def _add_year_buttons(self):
+        """« and » at the ends of the calendar's header (around ‹ month year ›), so the
+        year can be stepped with one click - the header's own year field is hard to use."""
+        nav = self._cal.findChild(QWidget, "qt_calendar_navigationbar")
+        layout = nav.layout() if nav is not None else None
+        if layout is None:
+            log.debug("calendar header not found: no year buttons")
+            return
+        self._prev_year = QToolButton(nav)
+        self._prev_year.setText("«")
+        self._prev_year.setToolTip("Previous year")
+        self._prev_year.clicked.connect(self._cal.showPreviousYear)
+        self._next_year = QToolButton(nav)
+        self._next_year.setText("»")
+        self._next_year.setToolTip("Next year")
+        self._next_year.clicked.connect(self._cal.showNextYear)
+        layout.insertWidget(0, self._prev_year)
+        layout.addWidget(self._next_year)
+        # the header's year field (shown by a click on the year) gets no arrows: under the
+        # date card's stylesheet they were not usable, and « / » step the year; typing,
+        # the mouse wheel and the arrow keys still work in it
+        year_edit = self._cal.findChild(QAbstractSpinBox, "qt_calendar_yearedit")
+        if year_edit is not None:
+            year_edit.setButtonSymbols(QAbstractSpinBox.NoButtons)
+
+    def _today(self):
+        d = QDate.currentDate()
+        self._cal.setSelectedDate(d)
+        self._cal.setCurrentPage(d.year(), d.month())
 
     def _pick(self, qdate):
         self._edit.setDate(qdate)
@@ -134,9 +183,19 @@ class _CalendarPopup(QWidget):
         """Style (current theme), sync to the field's date and show below the
         field (above when there is no room on the screen)."""
         from src.gui.utils import theme
+        # the buttons are styled here: the date card's reset (border none, transparent)
+        # reaches this popup through its parent and would leave them as plain text
         self._frame.setStyleSheet(
             f"QFrame#calPopupFrame {{ background-color: {theme.c('panel_bg')}; "
-            f"border: 1px solid {theme.c('border')}; border-radius: 10px; }}")
+            f"border: 1px solid {theme.c('border')}; border-radius: 10px; }}"
+            f"QFrame#calPopupFrame QPushButton {{ background-color: {theme.c('surface_bg')}; "
+            f"color: {theme.c('text')}; border: 1px solid {theme.c('border')}; "
+            f"border-radius: 6px; padding: 4px 14px; margin: 0px; }}"
+            f"QFrame#calPopupFrame QPushButton:hover {{ "
+            f"background-color: {theme.c('btn_hover_bottom')}; }}"
+            f"QFrame#calPopupFrame QPushButton:default {{ "
+            f"background-color: {theme.c('menu_sel_bg')}; color: {theme.c('menu_sel_text')}; "
+            f"border: 1px solid {theme.c('menu_sel_bg')}; font-weight: 600; }}")
         self._dm._style_calendar(self._cal)
         d = self._edit.date()
         self._cal.setSelectedDate(d)
@@ -176,10 +235,51 @@ class _DateChip(QFrame):
         return super().event(ev)
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.LeftButton and self._dm._web_picker:
+        if event.button() == Qt.LeftButton:            # both picker styles: the popup with OK
             self._dm._open_popup(self._key)
         else:
             super().mousePressEvent(event)
+
+
+class _ClassicDropDown(QObject):
+    """Classic picker (Web-style date picker off): the field keeps its drop-down arrow,
+    but a click on it - or F4 / Alt+Down - opens the same popup as the web-style picker
+    (« / » year buttons, OK / Cancel) instead of Qt's own calendar, which takes a date
+    on the first click and has no button to confirm it."""
+
+    def __init__(self, manager, key):
+        super().__init__()
+        self._dm, self._key = manager, key
+
+    @staticmethod
+    def arrow_rect(edit):
+        from PySide6.QtWidgets import QStyle, QStyleOptionComboBox
+        opt = QStyleOptionComboBox()
+        opt.initFrom(edit)
+        opt.editable = True
+        opt.frame = edit.hasFrame()
+        opt.subControls = QStyle.SC_All
+        rect = edit.style().subControlRect(QStyle.CC_ComboBox, opt,
+                                           QStyle.SC_ComboBoxArrow, edit)
+        if not rect.isValid() or rect.width() <= 0:          # a style that gives none
+            rect = edit.rect().adjusted(edit.width() - 22, 0, 0, 0)
+        return rect
+
+    def eventFilter(self, obj, ev):
+        if self._dm._web_picker:
+            return False
+        kind = ev.type()
+        if kind in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick) \
+                and ev.button() == Qt.LeftButton \
+                and self.arrow_rect(obj).contains(ev.position().toPoint()):
+            self._dm._open_popup(self._key)
+            return True
+        if kind == QEvent.KeyPress and (
+                ev.key() == Qt.Key_F4
+                or (ev.key() == Qt.Key_Down and ev.modifiers() & Qt.AltModifier)):
+            self._dm._open_popup(self._key)
+            return True
+        return False
 
 
 class DateTimeline(QWidget):
@@ -521,6 +621,7 @@ class DateManager:
         self._chip_spacers = {}
         self._chip_parts = {}
         self._chip_rows = {}
+        self._classic_filters = {}
         self._head = head
 
         def make(key, title, default_days):
@@ -545,6 +646,9 @@ class DateManager:
             edit.setFrame(False)                       # the chip is the frame
             edit.setMinimumHeight(24)
             edit.dateChanged.connect(self.validate_dates)
+            # classic picker: the drop-down arrow opens the popup with OK (kept referenced)
+            self._classic_filters[key] = _ClassicDropDown(self, key)
+            edit.installEventFilter(self._classic_filters[key])
             # takes the free width of a chip in the new design, none in the plain row
             spacer = QSpacerItem(0, 0, QSizePolicy.Fixed, QSizePolicy.Minimum)
             self._chip_spacers[key] = spacer

@@ -449,10 +449,8 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             icon_label.setVisible(not (is_mikhail or use_wordmark))
         if title_label is not None:
             title_label.setVisible(not (is_mikhail or use_wordmark))
-            # Normal (new design): just "CWatM"; Dark keeps "CWatM GUI"
-            title_label.setText(
-                "CWatM" if theme.current_theme() == "normal" and theme.new_design()
-                else "CWatM GUI")
+            # new design (Normal and Dark): just "CWatM"; the old look keeps "CWatM GUI"
+            title_label.setText("CWatM" if theme.new_design() else "CWatM GUI")
 
     @staticmethod
     def _svg_pixmap(path, box_w, box_h):

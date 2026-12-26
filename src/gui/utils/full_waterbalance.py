@@ -128,10 +128,52 @@ RING1 = {"In": "Inputs", "Out": "Outputs", "S+": "Storage (in)", "S-": "Storage 
 # why a circle is not in the 1st list of the summary (cell no 07)
 REASON = {"potential": "no balance: potential vs actual, the difference is the deficit (water stress), not an error",
           "storage": "no balance: storage change split into decrease (In) and increase (Out), dS = Out - In by definition",
+          "state": "no balance: the mean amount of water in each storage over the period, a state and not a flux",
           "implied storage": "no balance: CWatM has no glacier storage, the difference is the implied glacier change "
                              "(error 0 by definition)"}
 
 SUMMARY_COLUMNS = ["circle", "In mm/yr", "Out mm/yr", "dS mm/yr", "error mm/yr", "error / In", "terms"]
+# the page by theme, along the way of the water: [(chapter, [(row, [sunbursts])])]. A row is
+# one figure (its sunbursts side by side). The sunburst keys are what the gear window of
+# Analyse > Full Waterbalance stores as the user's choice; compute() names what is drawn under
+# another title (pySnowClim, MODFLOW) and adds the MODFLOW layers the csv has.
+MODFLOW_ROW = "MODFLOW layers"
+CHAPTERS = [
+    ("Overview", [
+        ("Total", ["Total"]),
+        ("Summer and winter half-year", ["Summer half-year", "Winter half-year"]),
+        ("Green and blue water", ["Green and blue water"])]),
+    ("Storage", [
+        ("Storage change", ["Storage change"]),
+        ("Where the water is stored", ["Where the water is stored"])]),
+    ("Snow and glacier", [("Snow and glacier", ["Snow", "Glacier"])]),
+    ("Interception and soil", [
+        ("Interception and soil", ["Interception", "Infiltration", "Soil and Interception"]),
+        ("Soil layers", ["Soil layer 1", "Soil layer 2", "Soil layer 3"]),
+        ("Soil per land cover", ["Soil forest", "Soil grassland", "Soil paddy", "Soil non-paddy"])]),
+    ("Evapotranspiration", [
+        ("Evapotranspiration", ["Evapotranspiration"]),
+        ("Potential vs actual evapotranspiration",
+         ["ET: potential vs actual", "Transpiration: potential vs actual"]),
+        ("ET by land cover", ["ET by land cover"])]),
+    ("Groundwater", [
+        ("Groundwater", ["Groundwater"]), (MODFLOW_ROW, ["Aquifer layer 1"]),
+        ("Recharge by land cover", ["Recharge by land cover"])]),
+    ("Runoff, rivers and lakes", [
+        ("Runoff and origin of river water", ["Runoff concentration", "Origin of river water"]),
+        ("Direct runoff by land cover", ["Direct runoff by land cover"]),
+        ("Lakes, channels and routing",
+         ["Channels (+small lakes)", "Lakes/reservoirs", "Routing (channels + lakes)"]),
+        ("Lakes and reservoirs", ["Lakes", "Reservoirs"])]),
+    ("Water demand and use", [
+        ("Demand and supply", ["Demand vs supply", "Water demand"]),
+        ("Water use by source and sector", ["Use by source -> sector", "Use by sector -> source"]),
+        ("Irrigation and non-irrigation use", ["Irrigation use", "Non-irrigation use"]),
+        ("Withdrawal by sector and wastewater", ["Withdrawal by sector", "Wastewater"])]),
+]
+# not ticked in the gear window until the user ticks them
+DEFAULT_OFF = frozenset({"ET by land cover", "Recharge by land cover", "Direct runoff by land cover"})
+CHAPTER_OF = {row: chapter for chapter, rows in CHAPTERS for row, _keys in rows}
 OTHERS_COLUMNS = ["circle", "kind", "why not in the 1st list", "info"]
 
 
@@ -175,12 +217,14 @@ def outlet_station(data):
 
 
 def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white",
-            start_date=None, end_date=None, template=None, layout_overrides=None):
+            start_date=None, end_date=None, template=None, layout_overrides=None, hidden=()):
     """Summary table + all part sunbursts for one station.
 
     Returns a dict: title, period, area_km2, nyears, lon, lat, station, settings_file,
     summary (DataFrame, cell no 07 1st list), others (DataFrame, 2nd list), notes
-    (lines printed by cell no 07), figures [(key, fig, notes)] in the notebook order."""
+    (lines printed by cell no 07), figures [(row, fig, notes)] in the order of CHAPTERS,
+    charts [(chapter, [(key, label, possible)])] = every sunburst of CHAPTERS and whether this
+    csv / station has it. The sunbursts whose key is in ``hidden`` are not drawn."""
     csv_file = data["csv_file"]
     short, block, full = data["short"], data["block"], data["full"]
     if station is None:
@@ -296,11 +340,15 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
 
     to_mm = 1000. / area
 
-    def flux(col):
-        return z(col).iloc[1:].sum() * to_mm
+    # mask: a boolean Series over df.index, only these days count (the half-years)
+    def flux(col, mask=None):
+        s = z(col).iloc[1:]
+        return (s if mask is None else s[mask.iloc[1:]]).sum() * to_mm
 
-    def change(col):
+    def change(col, mask=None):
         s = z(col)
+        if mask is not None:
+            return s.diff().iloc[1:][mask.iloc[1:]].sum() * to_mm
         return (s.iloc[-1] - s.iloc[0]) * to_mm
 
     # ---- cells no 04/05: components of the overall water cycle (1st row of the summary)
@@ -573,18 +621,18 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                 for side, lst in terms.items():
                     parts[name][side] = parts[name][side] + lst
 
-    def part_terms(p):
+    def part_terms(p, mask=None):
         # (side, label, value mm): side In / Out / S+ (into storage) / S- (out of storage)
         terms = []
         for side, other, lst in (("In", "Out", p["In"]), ("Out", "In", p["Out"])):
             for label, col in lst:
                 if col not in df.columns:
                     continue
-                v = flux(col)
+                v = flux(col, mask)
                 terms.append((side, label, v) if v >= 0 else (other, label + " (neg.)", -v))
         for label, col in p["S"]:
             if col in df.columns:
-                v = change(col)
+                v = change(col, mask)
                 terms.append(("S+", label, v) if v >= 0 else ("S-", label, -v))
         return terms
 
@@ -623,8 +671,143 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
            if on["sectorSourceAbstractionFractions"] and f"{c}_{sec}" in df.columns}
     withdrawal = flux("act_irrWithdrawal") + flux("act_nonIrrWithdrawal")
 
-    def part_row(name, p):
-        t = part_terms(p)
+    # Summer / winter half-year of the Total balance: the days of these months of all years,
+    # a storage change = the sum of its daily changes, so the two add up to the Total.
+    # South of the equator the summer is October to March.
+    halves = []
+    if (df.index[1] - df.index[0]).days <= 31:      # daily or monthly rows only
+        apr_sep = pd.Series(df.index.month.isin(range(4, 10)), index=df.index)
+        for key, north in (("Summer half-year", True), ("Winter half-year", False)):
+            in_apr_sep = north == (lat >= 0)
+            mask = apr_sep if in_apr_sep else ~apr_sep
+            if mask.iloc[1:].any():
+                halves.append((key, f"{key} ({'Apr - Sep' if in_apr_sep else 'Oct - Mar'})", mask))
+    # Origin of the river water: the runoff by its path, plus what else enters the rivers and
+    # lakes (the inputs of the Routing circle)
+    origin = {}
+    if "Runoff concentration" in parts:
+        origin = {
+            "Runoff": [(l, flux(c)) for l, c in [
+                ("Direct runoff", "sum_directRunoff"), ("Interflow", "sum_interflow"), ("Baseflow", "baseflow"),
+                ("Canal leakage", "leakageIntoRunoff")]],
+            "Other inflow": [(l, flux(c)) for l, c in [
+                ("Glacier", "glacier"), ("Return flow", "returnFlow"), ("Inflow", "inflowDay"),
+                ("Reservoir transfer in", "res_transferIn")]]}
+        if not any(v > 0 for lst in origin.values() for _, v in lst):
+            origin = {}
+    # Withdrawal by sector: consumed or not (water_demand.py; the csv has the return flow
+    # of domestic + industry only together, so there it is withdrawal - consumption)
+    sectors = {}
+    if "act_irrWithdrawal" in df.columns and flux("act_irrWithdrawal") > 0:
+        sectors["Irrigation"] = [
+            ("Consumption", flux("act_totalIrrConsumption")), ("Return flow", flux("returnflowIrr")),
+            ("Losses to ET", flux("addtoevapotrans")), ("Lost (fossil water)", flux("unmet_lostirr"))]
+    for sec, pre in (("Domestic", "act_dom"), ("Industry", "act_ind"), ("Livestock", "act_liv")):
+        if pre + "Withdrawal" in df.columns and flux(pre + "Withdrawal") > 0:
+            wd, cons = flux(pre + "Withdrawal"), flux(pre + "Consumption")
+            sectors[sec] = [("Consumption", cons), ("Not consumed", max(wd - cons, 0.))]
+
+    # ---- by land cover (WaterBalance csv): the four soil land covers; the rest of a basin sum
+    # is the sealed and the open water area
+    COVERS = [("Forest", "forest"), ("Grassland", "grassland"), ("Paddy", "irrPaddy"), ("Non-paddy", "irrNonPaddy")]
+    REST = "Sealed areas and open water"
+
+    def has(*cols):
+        return all(c in df.columns for c in cols)
+
+    def by_cover(terms, whole):
+        """{land cover: [(label, mm)]} of terms = [(label, column suffix)]; whole = the
+        columns of the basin sum -> what is left goes to REST. {} = not in this csv."""
+        if not has(*whole, *(f"{c}_{t}" for _, c in COVERS for _, t in terms)):
+            return {}
+        groups = {lab: [(l, flux(f"{c}_{t}")) for l, t in terms] for lab, c in COVERS}
+        rest = sum(flux(c) for c in whole) - sum(v for lst in groups.values() for _, v in lst)
+        if rest > 1e-6:
+            groups[REST] = [("Sealed and open water", rest)]
+        return groups if any(v > 0 for lst in groups.values() for _, v in lst) else {}
+
+    ETTERMS = [("Transpiration", "transp"), ("Bare soil", "bareSoilEvap"), ("Open water + pond", "openWaterEvap")]
+    et_cover = by_cover(ETTERMS, ["sum_actTransTotal", "sum_actBareSoilEvap", "sum_openWaterEvap"])
+    if et_cover:
+        et_cover["Not split by land cover"] = [
+            (l, flux(c)) for l, c in ET["Land"] if l in ("Interception", "Snow", "Irrigation losses")]
+    perc_cover = by_cover([("Percolation", "perc3toGW"), ("Preferential flow", "prefFlow")], [])
+    runoff_cover = by_cover([("Direct runoff", "directRunoff")], ["sum_directRunoff"])
+
+    # Green and blue water as IWMI defines them (iwmi.org/topics/blue-water, /green-water): the
+    # split of the PRECIPITATION on land. Green = stored in the soil and back to the air from
+    # soils, plants and other land surfaces; blue = on its way to rivers, lakes and aquifers.
+    # Precipitation = green + blue + storage change of the land, from the snow and the soil balance.
+    # Irrigation is blue water used again, not precipitation: in each land cover its share of the
+    # entering water is taken out of every term. Capillary rise is soil moisture again, so the
+    # recharge counts net of it. More capillary rise than recharge (shallow groundwater fed by
+    # rivers or from the side) = blue water evaporating: taken out of the green water.
+    precip = flux("Rain") + flux("Rain_on_snow") + flux("Snow")
+    irrigation = flux("act_totalIrrConsumption")
+    green, blue, gb_store, irr_et, gw_et = {}, {}, {}, 0., 0.
+    irr_terms = ["inWater", "irrigation", "transp", "bareSoilEvap", "openWaterEvap", "directRunoff",
+                 "perc3toGW", "prefFlow", "soilStor"]
+    if precip > 0 and has("sum_actTransTotal", "sum_soil", "runoff") and (
+            irrigation <= 1e-9 or has(*(f"{c}_{t}" for _, c in COVERS for t in irr_terms))):
+        irr = dict.fromkeys(irr_terms, 0.)
+        irr_down = 0.
+        for _, c in COVERS if irrigation > 1e-9 else ():
+            entering = flux(c + "_inWater") + flux(c + "_irrigation")
+            share = flux(c + "_irrigation") / entering if entering > 0 else 0.
+            for t in irr_terms:
+                irr[t] += share * (change if t == "soilStor" else flux)(f"{c}_{t}")
+            irr_down += share * (flux(c + "_perc3toGW") + flux(c + "_prefFlow")
+                                 - flux(c + "_capRise") - flux(c + "_seepage"))
+        irr_et = irr["transp"] + irr["bareSoilEvap"] + irr["openWaterEvap"]
+        green = {"Transpiration": flux("sum_actTransTotal") - irr["transp"],
+                 "Bare soil evaporation": flux("sum_actBareSoilEvap") - irr["bareSoilEvap"],
+                 "Interception evaporation": flux("sum_interceptEvap"),
+                 "Open water + pond evaporation": flux("sum_openWaterEvap") - irr["openWaterEvap"],
+                 "Snow evaporation": flux("snowEvap")}
+        # the irrigation part of the water leaving the soil: interflow and recharge as in the basin
+        recharge = flux("percolation") - flux("capGW") - flux("capAq")
+        if has("sum_directRunoff"):
+            interflow = flux("landRunoff") - flux("sum_directRunoff")
+            down = max(interflow, 0.) + max(flux("percolation"), 0.)
+            to_interflow = max(interflow, 0.) / down if down > 0 else 0.
+            blue = {"Direct runoff": flux("sum_directRunoff") - irr["directRunoff"],
+                    "Interflow": interflow - to_interflow * irr_down,
+                    "Groundwater recharge": recharge - (1. - to_interflow) * irr_down}
+        else:
+            blue = {"Runoff": flux("landRunoff"), "Groundwater recharge": recharge}
+        fed = ("Transpiration", "Bare soil evaporation", "Open water + pond evaporation")
+        from_soil = sum(green[k] for k in fed)
+        gw_et = min(max(-blue["Groundwater recharge"], 0.), max(from_soil, 0.))
+        if gw_et > 0:
+            for k in fed:
+                green[k] *= 1. - gw_et / from_soil
+            blue["Groundwater recharge"] += gw_et
+        blue["Urban runoff to the sewer"] = flux("wwtUrbanLeakage")
+        gb_store = {"Snow cover": change("SnowCover"),
+                    "Soil moisture": change("sum_soil") + change("pond") + change("sum_interceptStor")
+                    - irr["soilStor"]}
+
+    # Where the water is stored: the mean of the days of the period (the baseline day not counted)
+    LAYERS = [(f"Soil layer {n}", f"sum_w{n}") for n in (1, 2, 3)]
+    if has("topwater"):
+        LAYERS.append(("Paddy top water", "topwater"))
+    elif not has("sum_w1", "sum_w2", "sum_w3"):
+        LAYERS = [("Soil moisture", "sum_soil")]
+    stored = {grp: [(l, z(c).iloc[1:].mean() * to_mm) for l, c in lst if has(c)] for grp, lst in {
+        "Snow and interception": [("Snow cover", "SnowCover"), ("Interception", "sum_interceptStor")],
+        "Soil": LAYERS + [("Seepage pond", "pond")],
+        "Groundwater": [("Aquifer", "storGroundwater"), ("MODFLOW buffer", "modflow_buffer")],
+        "Rivers and lakes": (
+            [("Channels", "channelStorage")]
+            + ([("Lakes", "lake_storage"), ("Reservoirs", "res_storage")] if has("lake_storage", "res_storage")
+               else [("Lakes/reservoirs", "lakeResStorage")])
+            + [("Small lakes", "smalllakeStorage"), ("Lake inflow in transit", "lakeInflowTransit"),
+               ("Runoff concentration", "gridcell_storage")])}.items()}
+    if not any(v > 0 for lst in stored.values() for _, v in lst):
+        stored = {}
+
+    def part_row(name, p, mask=None):
+        t = part_terms(p, mask)
         s = {k: sum(v for side, _, v in t if side == k) for k in ("In", "Out", "S+", "S-")}
         return [name, "balance", s["In"], s["Out"], s["S+"] - s["S-"], s["In"] + s["S-"] - s["Out"] - s["S+"],
                 ", ".join(l for l, c in p["In"] + p["Out"] + p["S"] if c in df.columns)]
@@ -668,6 +851,49 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
         rows.append(["Water use: source x sector", "composition", withdrawal, sum(use.values()), 0.,
                      withdrawal - sum(use.values()),
                      ", ".join(sorted({src for src, _ in use})) + " x " + ", ".join(SECTORS)])
+    rows += [part_row(label, parts["Total"], mask) for _, label, mask in halves]
+    if origin:
+        tot = sum(v for lst in origin.values() for _, v in lst)
+        rows.append(["Origin of river water", "composition", tot,
+                     sum(v for lst in origin.values() for _, v in lst if v > 0), 0.,
+                     sum(v for lst in origin.values() for _, v in lst if v < 0),
+                     ", ".join(l for lst in origin.values() for l, v in lst if v)])
+    if sectors:
+        tot = sum(v for lst in sectors.values() for _, v in lst)
+        rows.append(["Withdrawal by sector", "composition", withdrawal, tot, 0., withdrawal - tot,
+                     ", ".join(sectors)])
+    def composition_row(name, whole, groups):
+        tot = sum(v for lst in groups.values() for _, v in lst)
+        rows.append([name, "composition", whole, tot, 0., whole - tot,
+                     ", ".join(g for g, lst in groups.items() if any(v > 0 for _, v in lst))])
+
+    if et_cover:
+        composition_row("ET by land cover", flux("totalET"), et_cover)
+    if perc_cover:
+        composition_row("Recharge by land cover", flux("sum_perc3toGW") + flux("prefFlowAll"), perc_cover)
+    if runoff_cover:
+        composition_row("Direct runoff by land cover", flux("sum_directRunoff"), runoff_cover)
+    if green:
+        g, b, s = (sum(x.values()) for x in (green, blue, gb_store))
+        rows.append(["Green and blue water", "balance", precip, g + b, s, precip - g - b - s,
+                     f"green {g / nyears:.1f} + blue {b / nyears:.1f} mm/yr of the precipitation, storage "
+                     "change of snow and soil"])
+    if stored:
+        rows.append(["Where the water is stored", "state", np.nan, np.nan, np.nan, np.nan,
+                     "mean in mm: " + ", ".join(f"{l} {v:.2f}" for lst in stored.values() for l, v in lst if v)])
+    # the rows in the order of the sunbursts (CHAPTERS)
+    order = (["Water cycle (overall, GUI)", "Total"] + [label for _, label, _ in halves]
+             + ["Green and blue water", "Storage change (increase vs decrease)", "Where the water is stored",
+                snowname, "Glacier",
+              "Interception", "Infiltration", "Soil and Interception", "Soil layer 1", "Soil layer 2",
+              "Soil layer 3"] + SOILLC
+             + ["Evapotranspiration", "ET: potential vs actual (land)", "Transpiration: potential vs actual",
+                "ET by land cover", gwname] + GWLAYERS
+             + ["Recharge by land cover", "Runoff concentration", "Origin of river water",
+                "Direct runoff by land cover", "Channels (+small lakes)", "Lakes/reservoirs",
+                "Routing (channels + lakes)", "Lakes", "Reservoirs", "Demand vs supply", "Water demand", "Water use: source x sector",
+                "Irrigation use", "Non-irrigation use", "Withdrawal by sector", "Wastewater"])
+    rows.sort(key=lambda r: order.index(r[0]))
     summary = pd.DataFrame(rows, columns=["circle", "kind", "In mm", "Out mm", "dS mm", "balance error mm",
                                           "terms"]).set_index("circle")
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -779,7 +1005,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
         fig = go.Figure(make_sunburst(ids, labels, parents, values, colors, hover))
         return finish(fig, f"{name}<br><sup>{subtitle}</sup>")
 
-    def composition(name, groups, colors_grp, unit_total=None):
+    def composition(name, groups, colors_grp, unit_total=None, wc_hover=wc_hover):
         total = sum(v for lst in groups.values() for _, v in lst)
         centre = f"<b>{name}</b>"
         ids, labels, parents, values = [centre], [centre], [""], [total]
@@ -818,7 +1044,7 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
         fig = go.Figure(make_sunburst(ids, labels, parents, values, colors, hover))
         return finish(fig, text)
 
-    figures = []        # (key, figure or None, notes), in the order of the notebook
+    figures = []        # (row, figure or None, notes); sorted into the order of CHAPTERS at the end
 
     def add(key, fig, fnotes=None):
         figures.append((key, fig, list(fnotes or [])))
@@ -826,36 +1052,75 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
     def sb(name):
         return sunburst(name, part_terms(parts[name]))
 
+    possible = {}       # key -> title of the sunburst, for every one this csv has
+
+    def add_group(key, items, fnotes=None):
+        """One row of sunbursts, items = [(key, title, function making it)]. Without the
+        hidden ones; nothing at all when the user hid them all."""
+        possible.update((k, label) for k, label, _ in items)
+        makers = [make for k, _, make in items if k not in hidden]
+        if makers or not items:
+            add(key, side_by_side([make() for make in makers], key) if makers else None, fnotes)
+
+    def part_items(names, keys=None):
+        return [((keys or {}).get(n, n), n, lambda n=n: sb(n)) for n in names]
+
+    def add_single(key, make, fnotes=None, label=None):
+        possible[key] = label or key
+        if key not in hidden:
+            add(key, make(), fnotes)
+
     # cell no 09: Total
-    add("Total", sb("Total"))
+    add_single("Total", lambda: sb("Total"))
+    # not in the notebook: the Total balance of the summer and the winter half-year
+    def half_year(key, label, mask):
+        fig = sunburst(key, part_terms(parts["Total"], mask))
+        fig.layout.title.text = fig.layout.title.text.replace(key, label, 1)
+        return fig
+
+    add_group("Summer and winter half-year",
+              [(key, label, lambda k=key, l=label, m=mask: half_year(k, l, m)) for key, label, mask in halves],
+              ["all summer / winter days of the period; mm/year = mm per calendar year, so the two half-years "
+               "add up to the Total"] if halves else ["half-years: need a daily or monthly csv"])
     # cell no 10: Interception and soil
     names = [n for n in ["Interception", "Infiltration", "Soil and Interception"] if n in parts]
     if names:
-        add("Interception and soil", side_by_side([sb(n) for n in names], "Interception and soil"))
+        add_group("Interception and soil", part_items(names))
     # cell no 11: soil layers
     names = [n for n in ["Soil layer 1", "Soil layer 2", "Soil layer 3"] if n in parts]
     if names:
-        add("Soil layers", side_by_side([sb(n) for n in names], "Soil layers"))
+        add_group("Soil layers", part_items(names))
     else:
         add("Soil layers", None, ["soil layers: not in this csv (WaterCycle csv: use WaterBalance)"])
     # cell no 12: soil per land cover
     if SOILLC:
-        add("Soil per land cover", side_by_side([sb(n) for n in SOILLC], "Soil per land cover"))
+        add_group("Soil per land cover", part_items(SOILLC))
     else:
         add("Soil per land cover", None, ["soil per land cover: not in this csv (WaterCycle csv: use WaterBalance)"])
     # cell no 13: groundwater and runoff concentration
-    names = [n for n in [gwname, "Runoff concentration"] if n in parts]
-    fn = [] if "Runoff concentration" in parts else [
-        "runoff concentration: not in this csv (WaterCycle csv: use WaterBalance)"]
-    if names:
-        add("Groundwater and runoff concentration",
-            side_by_side([sb(n) for n in names], "Groundwater and runoff concentration"), fn)
+    if gwname in parts:
+        add_single("Groundwater", lambda: sb(gwname), label=gwname)
+    if "Runoff concentration" in parts:
+        items, fn = part_items(["Runoff concentration"]), []
+        if origin:
+            items.append(("Origin of river water", "Origin of river water", lambda: composition(
+                "Origin of river water", origin,
+                {"Runoff": "#4a90c2", "Direct runoff": "#d2691e", "Interflow": "#e8a33d", "Baseflow": "#8b6f47",
+                 "Other inflow": "#b0c4de", "Glacier": "#ADD8E6", "Return flow": "#9b59b6", "Inflow": "#1f5fa8"})))
+            if "Origin of river water" not in hidden:
+                fn.append(f"origin of river water {sum(v for lst in origin.values() for _, v in lst):.2f} mm, "
+                          f"discharge {flux('Q_m3'):.2f} mm: in between are evaporation, abstraction, leakage "
+                          "and storage change of rivers and lakes")
+        add_group("Runoff and origin of river water", items, fn)
+    else:
+        add("Runoff and origin of river water", None,
+            ["runoff concentration: not in this csv (WaterCycle csv: use WaterBalance)"])
     # cell no 14: MODFLOW layers
     if GWLAYERS:
-        add("MODFLOW layers", side_by_side([sb(n) for n in GWLAYERS], "MODFLOW layers"),
-            [f"lateral groundwater flow into the catchment (all layers): {flux('gw_lateral'):+.4f} mm"])
+        add_group(MODFLOW_ROW, part_items(GWLAYERS),
+                  [f"lateral groundwater flow into the catchment (all layers): {flux('gw_lateral'):+.4f} mm"])
     else:
-        add("MODFLOW layers", None, ["MODFLOW layers: no MODFLOW or not in this csv (WaterCycle csv: use WaterBalance)"])
+        add(MODFLOW_ROW, None, ["MODFLOW layers: no MODFLOW or not in this csv (WaterCycle csv: use WaterBalance)"])
     # cell no 15: Evapotranspiration - composition
     ETCOL = {"Land": "#669C53", "Water bodies": "#60C4DE"}
     etsum = flux("ET_all")
@@ -874,10 +1139,10 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
             colors.append(ETCOL[grp])
             hover.append(wc_hover(v, etsum))
     values[0] = sum(v for v, p in zip(values, parents) if p == centre)
-    add("Evapotranspiration",
-        simple_sunburst("Evapotranspiration", ids, labels, parents, values, colors, hover,
-                        f"Evapotranspiration<br><sup>{title} | {period}</sup>"),
-        [f"ET total {etsum:.2f} mm ({etsum / nyears:.0f} mm/yr), sum of the parts {values[0]:.2f} mm"])
+    fig = simple_sunburst("Evapotranspiration", ids, labels, parents, values, colors, hover,
+                          f"Evapotranspiration<br><sup>{title} | {period}</sup>")
+    add_single("Evapotranspiration", lambda: fig, [
+        f"ET total {etsum:.2f} mm ({etsum / nyears:.0f} mm/yr), sum of the parts {values[0]:.2f} mm"])
     # cell no 16: potential vs actual
     if ETPOT:
         POTCOL = {"Actual ET": "#669C53", "Actual transpiration": "#669C53", "Deficit": "#e8a33d",
@@ -886,11 +1151,13 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                              flux("sum_potTranspiration"), flux("sum_actTransTotal")]], index=["mm"],
                            columns=["ETRef", "EWRef", "potential ET", "actual ET (land)", "potential transp.",
                                     "actual transp."]).round(2)
-        add("Potential vs actual evapotranspiration", side_by_side(
-            [composition("ET: potential vs actual", etpot, POTCOL,
-                         unit_total=f"potential ET; reference ET (crops) {flux('ETRef') / nyears:.0f} mm/year"),
-             composition("Transpiration: potential vs actual", trpot, POTCOL, unit_total="potential transpiration")],
-            "Potential vs actual evapotranspiration"), [pot.to_string()])
+        name_et, name_tr = "ET: potential vs actual", "Transpiration: potential vs actual"
+        add_group("Potential vs actual evapotranspiration", [
+            (name_et, name_et, lambda: composition(
+                name_et, etpot, POTCOL,
+                unit_total=f"potential ET; reference ET (crops) {flux('ETRef') / nyears:.0f} mm/year")),
+            (name_tr, name_tr, lambda: composition(
+                name_tr, trpot, POTCOL, unit_total="potential transpiration"))], [pot.to_string()])
     else:
         add("Potential vs actual evapotranspiration", None,
             ["potential ET: not in this csv (WaterCycle csv: use WaterBalance)"])
@@ -914,76 +1181,171 @@ def compute(data, station=None, min_share=0.0005, tol=1e-3, centre_color="white"
                 colors.append(col)
                 hover.append(wc_hover(sign * v, inc + dec))
     values[0] = sum(v for v, p in zip(values, parents) if p == centre)
-    add("Storage change",
-        simple_sunburst("Storage change", ids, labels, parents, values, colors, hover,
-                        f"Storage change: increase vs decrease<br><sup>{title} | {period}</sup>"),
-        [f"storage increase {inc:.2f} mm, decrease {dec:.2f} mm, net {inc - dec:+.2f} mm"])
+    fig_storage = simple_sunburst("Storage change", ids, labels, parents, values, colors, hover,
+                                  f"Storage change: increase vs decrease<br><sup>{title} | {period}</sup>")
+    add_single("Storage change", lambda: fig_storage, [
+        f"storage increase {inc:.2f} mm, decrease {dec:.2f} mm, net {inc - dec:+.2f} mm"])
     # cell no 18: snow and glacier
-    flist = [sb(snowname)] if snowname in parts else []
+    items = part_items([snowname] if snowname in parts else [], {snowname: "Snow"})
     fn = []
-    if snowname != "Snow":
+    if snowname != "Snow" and "Snow" not in hidden:
         fn.append(f"pySnowClim inside the pack: refrozen {flux('refrozen'):.2f} mm (pack water -> SWE), "
                   f"melt {flux('snowmelt1'):.2f} mm (SWE -> pack water)")
     if "Glacier" in parts:
-        flist.append(sb("Glacier"))
-        fn.append(f"glacier: implied change {change('glacierImplied'):+.2f} mm over the catchment "
-                  "(precipitation on the glacier area - melt - rain to the routing; CWatM has no glacier storage)")
+        items += part_items(["Glacier"])
+        if "Glacier" not in hidden:
+            fn.append(f"glacier: implied change {change('glacierImplied'):+.2f} mm over the catchment "
+                      "(precipitation on the glacier area - melt - rain to the routing; CWatM has no glacier storage)")
     elif on["includeGlaciers"]:
-        flist.append(composition("Glacier", {"Into the routing": [(l, flux(c)) for l, c in GLACIER]},
-                                 {"Into the routing": "#ADD8E6", "Rain on glacier": "#60C4DE"},
-                                 unit_total=f"glacier area {z('areaGlacier').iloc[-1] / 1e6:.1f} km2"
-                                 if "areaGlacier" in df.columns else None))
+        items.append(("Glacier", "Glacier", lambda: composition(
+            "Glacier", {"Into the routing": [(l, flux(c)) for l, c in GLACIER]},
+            {"Into the routing": "#ADD8E6", "Rain on glacier": "#60C4DE"},
+            unit_total=f"glacier area {z('areaGlacier').iloc[-1] / 1e6:.1f} km2"
+            if "areaGlacier" in df.columns else None)))
     else:
         fn.append("Glacier: includeGlaciers off -> not drawn")
-    add("Snow and glacier", side_by_side(flist, "Snow and glacier") if flist else None, fn)
+    add_group("Snow and glacier", items, fn)
     # cell no 19: lakes, channels and routing
-    group = ["Lakes/reservoirs", "Channels (+small lakes)", "Routing (channels + lakes)"]
+    group = ["Channels (+small lakes)", "Lakes/reservoirs", "Routing (channels + lakes)"]
     names = [n for n in group if n in parts]
     missing = [n for n in group if n not in parts]
-    add("Lakes, channels and routing",
-        side_by_side([sb(n) for n in names], "Lakes, channels and routing") if names else None,
-        [f"not drawn (see the 2nd list of the table): {', '.join(missing)}"] if missing else [])
+    add_group("Lakes, channels and routing", part_items(names),
+              [f"not drawn (see the 2nd list of the table): {', '.join(missing)}"] if missing else [])
     # cell no 20: lakes and reservoirs separately
     names = [n for n in ["Lakes", "Reservoirs"] if n in parts]
     if names:
-        add("Lakes and reservoirs", side_by_side([sb(n) for n in names], "Lakes and reservoirs"))
+        add_group("Lakes and reservoirs", part_items(names))
     else:
         add("Lakes and reservoirs", None, ["lakes / reservoirs separately: includeWaterBodies off or not in this csv "
                                            "(WaterCycle csv: use WaterBalance)"])
-    # cell no 21: water demand and water use by source x sector
+    # cells no 21/22: demand, supply and water demand
+    names = [n for n in ["Demand vs supply", "Water demand"] if n in parts]
+    fn = []
     if "Water demand" not in parts:
-        add("Water demand and water use", None, ["Water demand: not drawn (see the 2nd list of the table)"])
+        fn.append("Water demand: not drawn (see the 2nd list of the table)")
+    if DEMANDPARTS:
+        fn.append("unmetDemand: " + ("not supplied (limitAbstraction = True)" if opts.get("limitAbstraction", False)
+                                     else "fossil groundwater, part of the withdrawal (limitAbstraction = False) "
+                                          "-> demand = withdrawal"))
     else:
-        flist = [sb("Water demand")]
-        fn = []
+        fn.append("demand vs supply: includeWaterDemand off or not in this csv (WaterCycle csv: use WaterBalance)")
+    add_group("Demand and supply", part_items(names), fn)
+    # cell no 21: water use by source x sector
+    if "Water demand" in parts:
+        items, fn = [], []
         if use:
             SRCCOL = {"Lake": "#60C4DE", "Reservoir": "#1f5fa8", "Channel": "#4a90c2", "Groundwater": "#8b6f47",
                       "Desalination": "#2ca02c", "Lift area": "#17becf", "Wastewater reuse": "#8c564b",
                       "Irrigation": "#9b59b6", "Domestic": "#d2691e", "Industry": "#7f7f7f", "Livestock": "#b5a642"}
             srcs = list(dict.fromkeys(src for src, _ in use))
-            flist.append(composition("Use by source -> sector",
-                                     {src: [(sec, use.get((src, sec), 0.)) for sec in SECTORS] for src in srcs},
-                                     SRCCOL, unit_total=f"withdrawal {withdrawal / nyears:.0f} mm/year"))
-            flist.append(composition("Use by sector -> source",
-                                     {sec: [(src, use.get((src, sec), 0.)) for src in srcs] for sec in SECTORS},
-                                     SRCCOL, unit_total=f"withdrawal {withdrawal / nyears:.0f} mm/year"))
+            by_src = {src: [(sec, use.get((src, sec), 0.)) for sec in SECTORS] for src in srcs}
+            by_sec = {sec: [(src, use.get((src, sec), 0.)) for src in srcs] for sec in SECTORS}
+            for name_, groups in (("Use by source -> sector", by_src), ("Use by sector -> source", by_sec)):
+                items.append((name_, name_, lambda n=name_, g=groups: composition(
+                    n, g, SRCCOL, unit_total=f"withdrawal {withdrawal / nyears:.0f} mm/year")))
             fn.append(f"withdrawal {withdrawal:.3f} mm, sum source x sector {sum(use.values()):.3f} mm, "
                       f"difference {withdrawal - sum(use.values()):+.4f} mm")
             fn.append(pd.DataFrame({sec: {src: use.get((src, sec), 0.) for src in srcs}
                                     for sec in SECTORS}).round(3).to_string())
         else:
             fn.append("source x sector: sectorSourceAbstractionFractions off -> not drawn")
-        add("Water demand and water use", side_by_side(flist, "Water demand and water use"), fn)
-    # cell no 22: demand vs supply, irrigation use and non-irrigation use
-    if DEMANDPARTS:
-        add("Demand, supply and use", side_by_side([sb(n) for n in DEMANDPARTS], "Demand, supply and use"),
-            ["unmetDemand: " + ("not supplied (limitAbstraction = True)" if opts.get("limitAbstraction", False)
-                                else "fossil groundwater, part of the withdrawal (limitAbstraction = False) "
-                                     "-> demand = withdrawal")])
+        add_group("Water use by source and sector", items, fn)
     else:
-        add("Demand, supply and use", None, ["demand vs supply: includeWaterDemand off or not in this csv "
-                                             "(WaterCycle csv: use WaterBalance)"])
+        add("Water use by source and sector", None, ["water use: no water demand in this run or catchment"])
+    # cell no 22: irrigation use and non-irrigation use
+    names = [n for n in DEMANDPARTS if n != "Demand vs supply"]
+    add_group("Irrigation and non-irrigation use", part_items(names), [] if names else [
+        "irrigation / non-irrigation use: includeWaterDemand off or not in this csv "
+        "(WaterCycle csv: use WaterBalance)"])
+
+    # not in the notebook: the withdrawal of each sector, and the wastewater circle of the table
+    items, fn = [], []
+    if sectors:
+        items.append(("Withdrawal by sector", "Withdrawal by sector", lambda: composition(
+            "Withdrawal by sector", sectors,
+            {"Irrigation": "#9b59b6", "Domestic": "#d2691e", "Industry": "#7f7f7f", "Livestock": "#b5a642",
+             "Consumption": "#669C53", "Return flow": "#4a90c2", "Not consumed": "#4a90c2",
+             "Losses to ET": "#a9cf9a", "Lost (fossil water)": "#d3d3d3"})))
+        if "Withdrawal by sector" not in hidden:
+            fn.append("not consumed (domestic, industry, livestock) = withdrawal - consumption: return flow, "
+                      "sewer, or lost")
+    else:
+        fn.append("withdrawal by sector: no water demand in this run or not in this csv")
+    if "Wastewater" in parts:
+        items += part_items(["Wastewater"])
+    else:
+        fn.append("wastewater: includeWastewater off or not in this csv")
+    add_group("Withdrawal by sector and wastewater", items, fn)
+
+    # not in the notebook: green and blue water, the stored water, and three by land cover
+    def add_composition(key, groups, colors, fnotes, missing, **kwargs):
+        if groups:
+            add_single(key, lambda: composition(key, groups, colors, **kwargs), fnotes)
+        elif key not in hidden:
+            add(key, None, [missing])
+
+    fn = []
+    if green:
+        g, b = sum(green.values()), sum(blue.values())
+        fn = ["definition of IWMI (iwmi.org/topics/blue-water): the precipitation on land is split into green water "
+              "(stored in the soil,\nback to the air from soils, plants and other land surfaces) and blue water "
+              "(to rivers, lakes and aquifers)",
+              f"precipitation {precip / nyears:.1f} mm/yr: green {g / nyears:.1f}, blue {b / nyears:.1f}, storage "
+              f"change of snow and soil {sum(gb_store.values()) / nyears:+.1f} mm/yr",
+              f"green {100 * g / (g + b) if g + b else 0.:.0f} % : blue {100 * b / (g + b) if g + b else 0.:.0f} % "
+              "(IWMI, all land of the world: about 60 : 40)",
+              "groundwater recharge is net of the capillary rise, which is soil moisture again"]
+        if irrigation > 1e-9:
+            fn.append(f"not included: irrigation {irrigation / nyears:.1f} mm/yr - blue water used again, not "
+                      f"precipitation; {irr_et / nyears:.1f} mm/yr of it evaporated from the fields (estimated by its "
+                      "share of the water entering the soil of each land cover)")
+        if gw_et > 1e-9:
+            fn.append(f"not included: {gw_et / nyears:.1f} mm/yr of the evapotranspiration comes from groundwater "
+                      "(more capillary rise than recharge) - blue water, not precipitation")
+        neg = [f"{l} {v / nyears:.2f} mm/yr" for d in (green, blue, gb_store) for l, v in d.items() if v < -1e-6]
+        if neg:
+            fn.append("negative, not drawn: " + ", ".join(neg))
+    # more soil moisture is green water too; new snow is neither yet
+    add_composition("Green and blue water", {
+        "Green water": [*green.items(), ("Soil moisture increase", gb_store["Soil moisture"])],
+        "Blue water": list(blue.items()),
+        "Snow": [("Snow cover increase", gb_store["Snow cover"])]} if green else {},
+        {"Green water": "#669C53", "Blue water": "#4a90c2", "Snow": "#8fd1d1"}, fn,
+        "green and blue water: with irrigation it needs the land covers (WaterCycle csv: use WaterBalance)",
+        unit_total="precipitation on land, without what came from storage")
+
+    def stored_hover(v, ref=None):
+        s = "Mean volume: {} km<sup>3</sup><br>Mean storage: {:.1f} mm".format(sci3(v / 1000. * area / 1e9), v)
+        return s if ref is None else s + "<br>Percent: " + pct_text(v / ref if ref else 0.)
+
+    fn = [f"mean water in storage over the period: {sum(v for lst in stored.values() for _, v in lst):.1f} mm; "
+          "groundwater is counted from the model's zero level, so it is not all the water in the aquifer"]
+    neg = [f"{l} {v:.2f} mm" for lst in stored.values() for l, v in lst if v < 0]
+    if neg:
+        fn.append("negative, not drawn: " + ", ".join(neg))
+    add_composition("Where the water is stored", stored, {
+        "Snow and interception": "#8fd1d1", "Soil": "#b08d57", "Groundwater": "#8b6f47",
+        "Rivers and lakes": "#4a90c2"}, fn, "stored water: no storage in this csv", wc_hover=stored_hover)
+
+    COVCOL = {"Forest": "#2e7d32", "Grassland": "#9ccc65", "Paddy": "#26a69a", "Non-paddy": "#e8a33d",
+              REST: "#90a4ae", "Not split by land cover": "#d3d3d3"}
+    no_cover = "by land cover: not in this csv (WaterCycle csv: use WaterBalance)"
+    add_composition("ET by land cover", et_cover, COVCOL, [
+        "mm over the whole catchment, so a land cover with a large area has a large part; interception, snow and "
+        "irrigation losses are not separated by land cover in the csv"], "ET " + no_cover)
+    add_composition("Recharge by land cover", perc_cover, COVCOL, [
+        f"water leaving the soil downwards: {sum(v for lst in perc_cover.values() for _, v in lst) / nyears:.2f} mm/yr, "
+        f"of which {flux('percolation') / nyears:.2f} mm/yr reaches the groundwater; the rest becomes interflow"],
+        "recharge " + no_cover)
+    add_composition("Direct runoff by land cover", runoff_cover, COVCOL, [
+        "mm over the whole catchment, so a land cover with a large area has a large part"],
+        "direct runoff " + no_cover)
+
+    figures.sort(key=lambda f: list(CHAPTER_OF).index(f[0]))
+    charts = [(chapter, [(k, possible.get(k, k), k in possible) for row, keys in rows_
+                         for k in (GWLAYERS if row == MODFLOW_ROW and GWLAYERS else keys)])
+              for chapter, rows_ in CHAPTERS]
 
     return dict(title=title, period=period, area_km2=area / 1e6, nyears=nyears, lon=lon, lat=lat,
                 station=station, settings_file=settings_file, summary=summary, others=others,
-                notes=notes, figures=figures, tol=tol)
+                notes=notes, figures=figures, charts=charts, tol=tol)

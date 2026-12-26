@@ -174,6 +174,22 @@ class PluginAPI:
     def open_viewer(self, viewer, path=None):
         return self.call("open_viewer", viewer=viewer, path=path)
 
+    def choose_file(self, title=None, file_filter=None, folder=None, timeout=900):
+        """Ask the user for one existing file (a file dialog that opens in `folder`,
+        default PathOut) and
+        return its path, or ``""`` when cancelled. `file_filter`: e.g.
+        ``"NetCDF files (*.nc *.nc4)"``. Waits up to `timeout` s."""
+        return self.call("choose_file", timeout=timeout, title=title,
+                         file_filter=file_filter, folder=folder)["path"]
+
+    def save_address(self, folder):
+        """The address a page opened with ``open_viewer("browser", ...)`` can save a file at,
+        while the GUI runs. In the page: ``fetch(address + "/ask", {method: "POST", body:
+        "name.mp4"})`` shows a normal save window in `folder` and answers ``{id, name,
+        folder}`` (``id`` "" = cancelled); then ``fetch(address + "/put/" + id, {method:
+        "POST", body: blob})`` writes the file (a blob without a type)."""
+        return self.call("save_address", folder=folder)["address"]
+
     def log(self, text):
         return self.call("log", text=str(text))
 

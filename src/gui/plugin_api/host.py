@@ -35,7 +35,7 @@ DOCUMENT_EXT = (".docx", ".pdf", ".odt", ".rtf", ".xlsx", ".csv")
 
 
 class _Later:
-    """What an op returns when its answer comes later (``render_figure``):
+    """What an op returns when its answer comes later (``render_figure``, ``choose_file``):
     ``begin(done)`` starts the work; ``done(value=…)`` or ``done(error=…)`` answers."""
 
     def __init__(self, begin):
@@ -59,6 +59,7 @@ class PluginSession:
         self.status = "starting"        # starting | running | stopping | stopped | error
         self.errors = 0                 # in a row
         self.last_error = ""
+        self.chosen = set()             # folders of the files the user picked (choose_file)
 
     @property
     def caller(self):
@@ -69,6 +70,7 @@ class PluginHost(QObject):
     """Starts plugins and answers their messages, for one main window."""
 
     _wake = Signal(str)                 # plugin_id - emitted from the plugin thread
+    _ask_save = Signal(str, str, object)  # folder, name, answer(path) - from the page saver
     items_changed = Signal(str)         # plugin_id - its menu / right-click items changed
     status_changed = Signal(str)        # plugin_id - started, stopped, disabled
 
@@ -77,6 +79,8 @@ class PluginHost(QObject):
         self.mw = mw
         self.sessions = {}
         self._renderer = None                    # PlotlyRenderer, made on first use
+        self._page_saver = None                  # PageSaver, made on first use
+        self._ask_save.connect(self._show_save_window)
         self._wake.connect(self._drain)          # queued: emitted from another thread
         from src.gui.utils import run_ledger
         run_ledger.add_listener(self._on_run_recorded)
@@ -122,6 +126,8 @@ class PluginHost(QObject):
         if self._renderer is not None:
             self._renderer.close()
             self._renderer = None
+        if self._page_saver is not None:
+            self._page_saver.close()
         from src.gui.utils import run_ledger
         run_ledger.remove_listener(self._on_run_recorded)
 
@@ -196,6 +202,8 @@ class PluginHost(QObject):
             self._drop_items(session)
             if session.status != "error":
                 session.status = "stopped"
+            if self._page_saver is not None:
+                self._page_saver.forget(session.plugin_id)
             if session.commands is not None:
                 session.commands.close()
                 session.commands = None
@@ -314,7 +322,9 @@ class PluginHost(QObject):
         return session.commands.cmd_set_value(key, value, section)
 
     def _op_open_viewer(self, session, viewer, path=None):
-        if path:                         # a plugin opens results only, never any file
+        # a plugin opens results only, never any file - or a page it wrote next to a file
+        # the user chose for it in this session (choose_file)
+        if path and not (viewer == "browser" and _folder_of(path) in session.chosen):
             path = session.commands._in_pathout(path)
         if viewer == "browser":
             return self._open_in_browser(path)
@@ -384,6 +394,61 @@ class PluginHost(QObject):
 
     def _op_run_status(self, session):
         return session.commands.cmd_run_status()
+
+    def _op_choose_file(self, session, title="", file_filter="", folder=""):
+        """The user picks a file; the answer follows when the dialog closes (``_Later``) -
+        ``open()``, not ``exec()``, so the GUI thread is never held in here."""
+        def begin(done):
+            from PySide6.QtWidgets import QDialog, QFileDialog
+            start = folder or self.mw._resolved_pathout_dir() or self.mw.working_dir() or ""
+            dlg = QFileDialog(self.mw, f"{session.name} - {title}" if title else session.name,
+                              start, file_filter or "")
+            dlg.setFileMode(QFileDialog.ExistingFile)
+            dlg.setAttribute(_delete_on_close())
+
+            def finished(result):
+                files = dlg.selectedFiles() if result == QDialog.Accepted else []
+                session.chosen.update(_folder_of(f) for f in files)
+                done(value={"path": files[0] if files else ""})
+            dlg.finished.connect(finished)
+            dlg.open()
+        return _Later(begin)
+
+    def _op_save_address(self, session, folder):
+        """Where a page of the plugin, open in the browser, can save a file (PageSaver)."""
+        if self._page_saver is None:
+            from .page_saver import PageSaver
+            self._page_saver = PageSaver(self._ask_save.emit)
+        return {"address": self._page_saver.address(session.plugin_id, folder)}
+
+    def _show_save_window(self, folder, name, answer):
+        """A normal save window in `folder` for a page in the web browser. The browser is in
+        front, and Windows lets no other program come forward - so the window hangs off an
+        invisible always-on-top one."""
+        import os
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QDialog, QFileDialog, QWidget
+        ext = os.path.splitext(name)[1].lower()
+        owner = QWidget(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
+        owner.setAttribute(Qt.WA_ShowWithoutActivating)
+        owner.setWindowOpacity(0)
+        owner.resize(1, 1)
+        owner.move(self.mw.screen().geometry().center())
+        owner.show()
+        dlg = QFileDialog(owner, "CWatM GUI - Save video", os.path.join(folder, name),
+                          f"{ext[1:].upper()} (*{ext})")
+        dlg.setAcceptMode(QFileDialog.AcceptSave)
+        dlg.setDefaultSuffix(ext[1:])
+
+        def finished(result):
+            files = dlg.selectedFiles() if result == QDialog.Accepted else []
+            path = os.path.normpath(files[0]) if files else ""
+            if path and not path.lower().endswith(ext):
+                path += ext
+            answer(path)
+            owner.deleteLater()                      # and the dialog, its child
+        dlg.finished.connect(finished)
+        dlg.open()
 
     def _op_log(self, session, text):
         self._note(f"[{session.name}] {text}")
@@ -498,6 +563,14 @@ class PluginHost(QObject):
         dlg.resize(*scaled_default_size(dlg, 680, 600))
         dlg.show()
         return dlg
+
+
+def _folder_of(path):
+    """The normalised folder of an absolute path; "" for a relative one."""
+    import os
+    if not os.path.isabs(path):
+        return ""
+    return os.path.normcase(os.path.dirname(os.path.abspath(path)))
 
 
 def _delete_on_close():

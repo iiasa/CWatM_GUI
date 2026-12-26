@@ -2,6 +2,7 @@
 step 5. The scan is pure; start/stop runs the real host on the main window."""
 
 import json
+import os
 import subprocess
 import sys
 import textwrap
@@ -68,8 +69,9 @@ def test_a_missing_folder_is_no_error(tmp_path):
 
 def test_the_shipped_plugins_are_valid():
     found = {p.plugin_id: p for p in M.scan([(M.BUILT_IN, M.builtin_folder())])}
-    assert set(found) == {"discharge_stations", "explain_line", "explain_result",
-                          "map_animator", "mascot_tips", "report_export"}
+    assert set(found) == {"discharge_stations", "explain_line", "explain_result", "low_flow",
+                          "map_animator", "map_animator2", "mascot_tips",
+                          "report_export"}
     for p in found.values():
         assert p.runnable, p.problem
 
@@ -213,3 +215,14 @@ def test_building_the_window_imports_no_plugin_code():
                          timeout=300, cwd=str(__import__('pathlib').Path(__file__).parents[1]))
     line = [ln for ln in out.stdout.splitlines() if ln.startswith("LOADED")]
     assert line == ["LOADED []"], (out.stdout[-2000:], out.stderr[-2000:])
+
+
+def test_every_shipped_plugin_names_its_author_and_dates():
+    folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          "src", "gui", "plugins")
+    infos = M.scan([(M.BUILT_IN, folder)])
+    assert infos
+    for info in infos:
+        m = info.manifest
+        assert m and m["author"] and m["description"], info.folder
+        assert m["created"] and m["created"] <= m["updated"], info.folder

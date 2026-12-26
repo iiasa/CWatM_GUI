@@ -16,9 +16,9 @@ import os
 import sys
 
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QFileDialog, QGridLayout, QLabel, QMessageBox, QToolButton, QVBoxLayout,
+    QCheckBox, QDialog, QFileDialog, QGridLayout, QLabel, QMessageBox, QVBoxLayout,
 )
-from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtCore import QSettings, Qt
 
 from src.gui.utils import theme
 from src.gui.utils.window_geometry import scaled_default_size
@@ -259,24 +259,7 @@ class MeanFluxesWindow(FlowDiagramWindow):
 
     def _build_ui(self):
         super()._build_ui()
-        self.panels_button = QToolButton(self)
-        self.panels_button.setText("\u2699")
-        self.panels_button.setToolTip("Choose the panels to show")
-        self.panels_button.setCursor(Qt.PointingHandCursor)
-        self.panels_button.setStyleSheet(
-            f"QToolButton {{ font-size: 26pt; color: {theme.c('text')}; border: none;"
-            " background: transparent; }"
-            f"QToolButton:hover {{ color: {theme.c('accent')}; }}")
-        self.panels_button.clicked.connect(self._choose_panels)
-        # same grid cell as the title, so the title stays centred on the window
-        layout = self.layout()
-        index = layout.indexOf(self.header_label)
-        layout.removeWidget(self.header_label)
-        header = QGridLayout()
-        header.setContentsMargins(0, 0, 0, 0)
-        header.addWidget(self.header_label, 0, 0)
-        header.addWidget(self.panels_button, 0, 0, Qt.AlignRight | Qt.AlignVCenter)
-        layout.insertLayout(index, header)
+        self.panels_button = self._add_gear_button("Choose the panels to show", self._choose_panels)
 
     def _choose_panels(self):
         """The gear window: every tick applies at once and is stored."""
@@ -311,11 +294,7 @@ class MeanFluxesWindow(FlowDiagramWindow):
                 cb.toggled.connect(lambda checked, n=name: toggled(n, checked))
             grid.addWidget(cb, i % DIALOG_ROWS, i // DIALOG_ROWS)
         keep_last_panel()
-        dlg.adjustSize()
-        pos = (self.panels_button.mapToGlobal(self.panels_button.rect().bottomRight())
-               - QPoint(dlg.width(), 0))
-        dlg.move(max(pos.x(), self.screen().availableGeometry().left()), pos.y())
-        dlg.exec()
+        self._exec_below_gear(dlg, self.panels_button)
 
     def _daily_mm(self, cols):
         """mm per day over the basin of the summed columns (None when one is not in the csv).

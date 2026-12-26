@@ -150,8 +150,9 @@ class PluginMenusMixin:
         return win
 
     def install_plugin_from_file(self, path=None, parent=None):
-        """Pick a .zip, check it, ask, install. Returns the installed PluginInfo or None."""
-        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        """Ask for the plugin file (``InstallPluginDialog``), check it, ask, install.
+        Returns the installed PluginInfo or None."""
+        from PySide6.QtWidgets import QMessageBox
         from src.gui.plugin_api.installer import InstallError
         from src.gui.utils.i18n import tr
         manager = getattr(self, "plugin_manager", None)
@@ -160,8 +161,8 @@ class PluginMenusMixin:
             self.status_bar.showMessage("Plugins start shortly after the GUI opens")
             return None
         if path is None:
-            path, _ = QFileDialog.getOpenFileName(parent, "Install plugin from file", "",
-                                                  "Plugin (*.zip)")
+            from src.gui.widgets.plugin_dialogs import InstallPluginDialog
+            path = InstallPluginDialog.ask(parent)
             if not path:
                 return None
         try:
@@ -228,23 +229,37 @@ class PluginMenusMixin:
         return box.clickedButton() is install
 
     def uninstall_plugin(self, info_or_id, parent=None):
-        """Ask, then stop and delete a plugin you installed. True when it is gone."""
+        """Ask, then uninstall: a plugin from a file is deleted, one that comes with the
+        GUI moves to *Available*. True when it is gone."""
         from PySide6.QtWidgets import QMessageBox
-        from src.gui.plugin_api.installer import InstallError
+        from src.gui.plugin_api.installer import InstallError, package_name
+        from src.gui.plugin_api.manager import BUILT_IN
         from src.gui.utils.i18n import tr
         manager = getattr(self, "plugin_manager", None)
         parent = parent or self
         if manager is None:
             return False
-        pid = getattr(info_or_id, "plugin_id", info_or_id)
-        name = getattr(info_or_id, "name", pid)
+        info = info_or_id
+        if isinstance(info, str):
+            info = manager.info(info) or next(
+                (p for p in manager.plugins if p.plugin_id == info_or_id), None)
+        if info is None:
+            return False
+        name = info.name
+        if info.source == BUILT_IN:
+            question = tr(f"Uninstall the plugin {name}? You can install it again at any "
+                          "time from the Available list - no file is needed.")
+        elif info.manifest:
+            question = tr(f"Uninstall the plugin {name}? Its folder is deleted. To install "
+                          f"it again you need its plugin file ({package_name(info.manifest)}).")
+        else:
+            question = tr(f"Uninstall the plugin {name}? Its folder is deleted.")
         if QMessageBox.question(
                 parent, "Uninstall plugin",
-                tr(f"Uninstall the plugin {name}? Its folder is deleted."),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                question, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return False
         try:
-            manager.uninstall(pid)
+            manager.uninstall(info)
         except InstallError as exc:
             QMessageBox.warning(parent, "Uninstall plugin", str(exc))
             return False
@@ -252,6 +267,41 @@ class PluginMenusMixin:
         self._rebuild_plugins_menu()
         return True
 
+    def restore_plugin(self, info):
+        """Install an uninstalled plugin that comes with the GUI again - no file needed."""
+        manager = getattr(self, "plugin_manager", None)
+        if manager is None:
+            return
+        try:
+            manager.restore(info.plugin_id)
+            self.status_bar.showMessage(f"Plugin {info.name} installed")
+        except Exception as exc:
+            log.warning("plugin %s not restored", info.plugin_id, exc_info=True)
+            self.status_bar.showMessage(f"Plugin {info.name}: {exc}")
+        self._rebuild_plugins_menu()
+
+    def save_plugin_file(self, info, parent=None, path=None):
+        """Write a plugin as the one file others install it from. Returns its path."""
+        import os
+        from PySide6.QtWidgets import QFileDialog, QMessageBox
+        from src.gui.plugin_api.installer import InstallError, package_name
+        manager = getattr(self, "plugin_manager", None)
+        parent = parent or self
+        if manager is None or not info.manifest:
+            return None
+        if path is None:
+            start = os.path.join(os.path.expanduser("~"), package_name(info.manifest))
+            path, _ = QFileDialog.getSaveFileName(parent, "Save as plugin file", start,
+                                                  "CWatM plugin (*.zip)")
+            if not path:
+                return None
+        try:
+            manager.pack(info, path)
+        except InstallError as exc:
+            QMessageBox.warning(parent, "Save as plugin file", str(exc))
+            return None
+        self.status_bar.showMessage(f"Plugin file saved: {path}")
+        return path
 
     # ------------------------------------------------------------ the Plugins menu
 

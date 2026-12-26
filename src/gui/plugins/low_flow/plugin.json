@@ -1,0 +1,12 @@
+{
+  "id": "low_flow",
+  "name": "Low flow analysis",
+  "version": "1.0",
+  "author": "CWatM team, IIASA",
+  "created": "2026-12-25",
+  "updated": "2026-12-25",
+  "description": "Plugins > Low flow analysis: the low flows of every station in a daily discharge*.csv of PathOut - as a table in the GUI, or as a Word report (low_flow_report.docx in PathOut) with tables and figures: low-flow percentiles (Q70 to Q99), the yearly lowest 1-, 7- and 30-day flows, the 7-day low flow of a 2, 5, 10 and 20 year return period (7Q2, 7Q10, ...) with its uncertainty, the baseflow index, the trend, the season of the low flows and the drought events (start, length, missing water). Everything is computed on this PC; nothing is sent anywhere. The report opens in Word (or the program set for .docx files).",
+  "plugin_api": 1,
+  "entry": "main.py",
+  "permissions": ["read_settings", "read_outputs"]
+}

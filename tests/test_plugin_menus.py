@@ -54,11 +54,15 @@ def open_window(qapp, window):
 
 
 def names(win):
-    return [win.plugin_list.item(r).text() for r in range(win.plugin_list.count())]
+    return [info.name for info in win._rows]
 
 
 def select(win, name):
-    win.plugin_list.setCurrentRow(names(win).index(name))
+    from PySide6.QtCore import Qt
+    row = names(win).index(name)
+    for r in range(win.plugin_list.count()):              # the group titles have no row
+        if win.plugin_list.item(r).data(Qt.UserRole) == row:
+            win.plugin_list.setCurrentRow(r)
 
 
 @pytest.mark.qt
@@ -107,7 +111,7 @@ def test_the_plugins_window_lists_shows_and_switches(qapp, started):
     select(win, "Demo")
     assert win.head.text() == "Demo" and win.description.text() == "A test plugin"
     assert win.on_box.isEnabled() and win.on_box.isChecked()
-    assert "built-in plugin" in win.sub.text() and not win.uninstall_button.isEnabled()
+    assert "built-in plugin" in win.sub.text() and win.uninstall_button.isEnabled()
     select(win, "Extra")
     assert not win.on_box.isChecked() and win.uninstall_button.isEnabled()
     select(win, "Newer")

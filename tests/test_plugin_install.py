@@ -212,7 +212,7 @@ def test_the_plugins_window(qapp, gui, tmp_path):
     window.install_plugin_from_file(make_zip(tmp_path / "p.zip"))
     win = window.open_plugins_window()
     assert window.open_plugins_window() is win                      # one at a time
-    assert win.plugin_list.count() == 1 and win.head.text() == "Station tools"
+    assert [p.name for p in win._rows] == ["Station tools"] and win.head.text() == "Station tools"
     assert "Version 1.0" in win.sub.text() and "A. Hydrologist" in win.sub.text()
     assert "installed plugin" in win.sub.text()
     assert "read the results in PathOut" in win.permissions.text()
@@ -227,3 +227,108 @@ def test_the_plugins_window(qapp, gui, tmp_path):
     win.close()
     pump(qapp, lambda: False, 0.2)
     assert window._plugins_window is None
+
+
+# --------------------------------------------------------------------------- the plugin file
+
+def test_a_packed_plugin_can_be_installed_again(tmp_path):
+    root = tmp_path / "plugins"
+    folder = I.install(I.inspect_zip(make_zip(tmp_path / "p.zip", manifest={
+        "created": "2026-01-02", "updated": "2026-03-04"})), str(root))
+    os.makedirs(os.path.join(folder, "__pycache__"))
+    (root / "station" / "__pycache__" / "main.pyc").write_text("x")
+    manifest = M.read_manifest(folder)
+    assert I.package_name(manifest) == "station_1.0.cwatm-plugin.zip"
+    path = I.pack(folder, manifest, str(tmp_path / I.package_name(manifest)))
+    pkg = I.inspect_zip(path)
+    assert sorted(rel for _i, rel in pkg.members) == ["main.py", "plugin.json"]
+    assert (pkg.manifest["created"], pkg.manifest["updated"]) == ("2026-01-02", "2026-03-04")
+    I.install(pkg, str(tmp_path / "other"))
+    assert (tmp_path / "other" / "station" / "main.py").read_text() == CODE
+    with pytest.raises(I.InstallError, match="outside"):
+        I.pack(folder, manifest, os.path.join(folder, "x.zip"))
+
+
+def test_wrong_files_say_what_is_needed(tmp_path):
+    (tmp_path / "main.py").write_text(CODE)
+    with pytest.raises(I.InstallError, match="only one part of a plugin"):
+        I.inspect_zip(str(tmp_path / "main.py"))
+    with pytest.raises(I.InstallError, match="do not unpack"):
+        I.inspect_zip(str(tmp_path))
+    with pytest.raises(I.InstallError, match="must be a date"):
+        I.inspect_zip(make_zip(tmp_path / "p.zip", manifest={"updated": "25.12.2026"}))
+
+
+def builtin_station(tmp_path):
+    folder = tmp_path / "builtin" / "station"
+    folder.mkdir(parents=True)
+    (folder / "plugin.json").write_text(json.dumps(MANIFEST))
+    (folder / "main.py").write_text(CODE)
+    return folder
+
+
+@pytest.mark.qt
+def test_a_plugin_that_comes_with_the_gui_is_uninstalled_and_back(qapp, gui, tmp_path):
+    window, m, installed, asked, warnings = gui
+    folder = builtin_station(tmp_path)
+    m.reload()
+    assert pump(qapp, lambda: m.status("station") == "running")
+    win = window.open_plugins_window()
+    win.refresh()
+    win.uninstall_button.click()
+    assert m.status("station") == "removed" and folder.is_dir()          # the files stay
+    assert pump(qapp, lambda: not window._plugins_menu.menuAction().isVisible())
+    assert win.plugin_list.item(0).text() == "Available"
+    assert win.restore_button.isVisible() and not win.uninstall_button.isVisible()
+    # a new start of the GUI: a second manager with the same settings starts nothing
+    again = M.PluginManager(window, window._settings, folders=m.folders)
+    assert again.status("station") == "removed" and again.start_enabled() == []
+    # its file is refused with the way back named
+    assert window.install_plugin_from_file(make_zip(tmp_path / "p.zip")) is None
+    assert "Available" in warnings[-1]
+    win.restore_button.click()
+    assert pump(qapp, lambda: m.status("station") == "running")
+    assert pump(qapp, lambda: window._plugins_menu.menuAction().isVisible())
+    assert win.plugin_list.item(0).text() == "Installed"
+    win.close()
+
+
+@pytest.mark.qt
+def test_the_information_window_and_the_info_sign(qapp, gui, tmp_path, monkeypatch):
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from src.gui.widgets import plugin_dialogs as D
+    window, m, installed, asked, warnings = gui
+    window.install_plugin_from_file(make_zip(tmp_path / "p.zip",
+                                             manifest={"updated": "2026-03-04"}))
+    win = window.open_plugins_window()
+    qapp.processEvents()
+    dialog = D.PluginInfoDialog(m.info("station"), m, win)
+    assert dialog.values["Version:"] == "1.0" and dialog.values["Author:"] == "A. Hydrologist"
+    assert dialog.values["Date:"] == "not given"
+    assert dialog.values["Last updated:"] == "2026-03-04"
+    assert "from a plugin file" in dialog.values["Installed:"]
+    shown = []
+    monkeypatch.setattr(D.PluginInfoDialog, "exec", lambda self: shown.append(1))
+    rect = win.plugin_list.visualItemRect(win.plugin_list.item(1))
+    view = win.plugin_list.viewport()
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, rect.center())
+    assert shown == []
+    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier,
+                     QPoint(rect.right() - 10, rect.center().y()))
+    assert shown == [1]
+    win.close()
+
+
+@pytest.mark.qt
+def test_the_install_window_takes_a_dropped_file(qapp, window, tmp_path):
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDropEvent
+    from src.gui.widgets.plugin_dialogs import InstallPluginDialog
+    path = make_zip(tmp_path / "p.cwatm-plugin.zip")
+    dialog = InstallPluginDialog(window)
+    data = QMimeData()
+    data.setUrls([QUrl.fromLocalFile(path)])
+    dialog.dropEvent(QDropEvent(QPointF(5, 5), Qt.CopyAction, data, Qt.LeftButton,
+                                Qt.NoModifier))
+    assert os.path.samefile(dialog.path, path) and dialog.result() == dialog.DialogCode.Accepted

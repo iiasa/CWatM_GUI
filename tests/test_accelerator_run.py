@@ -501,6 +501,8 @@ class TestMount:
         note = w.drive_label.text()
         assert "administrator" in note and "accli mount start cwatm-gui-dev W:" in note
         assert "works without W:" in note and "Start-Process" not in note
+        from PySide6.QtCore import Qt
+        assert w.drive_label.textInteractionFlags() & Qt.TextSelectableByMouse   # copyable
 
     def test_the_button_mounts_then_shows_the_drive(self, win, monkeypatch):
         app, w = win

@@ -18,17 +18,25 @@ Installs a plugin from a ``.zip`` into the per-user plugin folder and uninstalls
 checked again, and only then swaps it in: an update renames the old folder to ``<id>.old``
 first and puts it back if the swap fails, so a failed install never leaves half a plugin.
 ``uninstall`` deletes only a folder directly inside the user's plugin folder.
+
+A plugin file is **one zip**, named ``<id>_<version>.cwatm-plugin.zip`` by ``pack`` (any other
+``.zip`` with a plugin in it is installed too).
 """
 
 import json
+import logging
 import os
+import re
 import shutil
 import stat
 import zipfile
 
 from . import protocol
 
+_log = logging.getLogger("cwatm_gui.plugins")
+
 MANIFEST = "plugin.json"
+PACKAGE_EXT = ".cwatm-plugin.zip"
 MAX_FILES = 5000
 MAX_TOTAL = 200 * 1024 * 1024          # unpacked bytes
 MAX_RATIO = 200                        # unpacked / packed, for a member above 1 MB
@@ -81,10 +89,17 @@ def _is_link(info):
 
 def inspect_zip(path, gui_version=None, builtin_ids=()):
     """The checked ``Package`` in the zip at `path`, else InstallError."""
+    if os.path.isdir(path):
+        raise InstallError("this is a folder - choose the plugin file itself "
+                           f"(*{PACKAGE_EXT}), and do not unpack it")
+    if path.lower().endswith((".py", ".json")):
+        raise InstallError(f"{os.path.basename(path)} is only one part of a plugin - ask the "
+                           f"author for the plugin file (*{PACKAGE_EXT})")
     try:
         archive = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as exc:
-        raise InstallError(f"not a readable zip file ({exc})") from None
+        raise InstallError(f"not a readable zip file ({exc}) - a plugin file is a zip, "
+                           f"usually named *{PACKAGE_EXT}") from None
     with archive:
         infos = archive.infolist()
         if not infos:
@@ -118,7 +133,8 @@ def inspect_zip(path, gui_version=None, builtin_ids=()):
                                     for _i, parts in entries):
             prefix = [next(iter(tops))]
         else:
-            raise InstallError(f"no {MANIFEST} at the top of the zip or in its one folder")
+            raise InstallError(f"this zip is not a CWatM plugin: there is no {MANIFEST} at "
+                               "the top of the zip or in its one folder")
 
         manifest_info = next(info for info, parts in entries
                              if parts == prefix + [MANIFEST])
@@ -133,8 +149,9 @@ def inspect_zip(path, gui_version=None, builtin_ids=()):
         except protocol.ProtocolError as exc:
             raise InstallError(exc.message) from None
         if manifest["id"] in set(builtin_ids):
-            raise InstallError(f"a plugin that comes with the GUI already has the id "
-                               f"{manifest['id']!r}")
+            raise InstallError(f"{manifest['name']} comes with the GUI - no file is needed. "
+                               "If you uninstalled it, select it under Available in the "
+                               "Plugins window and click Install")
 
         members = []
         for info, parts in entries:
@@ -230,3 +247,49 @@ def uninstall(folder, dest_root):
     except OSError as exc:
         raise InstallError(f"the plugin folder could not be deleted ({exc}) - close the "
                            "GUI and delete it by hand") from None
+
+
+# --------------------------------------------------------------------------- the plugin file
+
+def package_name(manifest):
+    """The usual file name of a plugin's install file."""
+    version = re.sub(r"[^A-Za-z0-9._-]+", "-", manifest["version"]).strip(".-") or "0"
+    return f"{manifest['id']}_{version}{PACKAGE_EXT}"
+
+
+def pack(folder, manifest, path):
+    """Write the plugin in `folder` as an install file at `path` (one zip with the folder
+    ``<id>/`` in it) and check it like an install does. InstallError when it fails; an
+    older file at `path` is replaced only by a complete new one."""
+    root = os.path.realpath(folder)
+    target = os.path.normcase(os.path.realpath(path))
+    if target.startswith(os.path.normcase(root) + os.sep):
+        raise InstallError("save the plugin file outside the plugin's own folder")
+    part = path + ".part"
+    try:
+        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
+            for base, dirs, files in os.walk(root):
+                dirs[:] = sorted(d for d in dirs if d != "__pycache__"
+                                 and not os.path.islink(os.path.join(base, d)))
+                for name in sorted(files):
+                    full = os.path.join(base, name)
+                    if name.endswith((".pyc", ".pyo")) or os.path.islink(full):
+                        continue
+                    rel = os.path.relpath(full, root).replace(os.sep, "/")
+                    z.write(full, f"{manifest['id']}/{rel}")
+        inspect_zip(part)
+        os.replace(part, path)
+    except InstallError:
+        _remove(part)
+        raise
+    except (OSError, ValueError, zipfile.LargeZipFile) as exc:
+        _remove(part)
+        raise InstallError(f"the plugin file could not be written: {exc}") from None
+    return path
+
+
+def _remove(path):
+    try:
+        os.remove(path)
+    except OSError:
+        _log.debug("%s not removed", path, exc_info=True)

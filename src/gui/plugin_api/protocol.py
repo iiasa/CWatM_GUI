@@ -22,6 +22,7 @@ entry (tied together by a test once the host exists). ``EVENTS`` is what the GUI
 
 import json
 import re
+from datetime import date
 
 PLUGIN_API = 1                       # the API version this GUI speaks
 SUPPORTED_APIS = frozenset({1})      # plugin_api values a manifest may ask for
@@ -85,6 +86,11 @@ OPS = {
     "show_tip": _op({"text": "str"}),
     "open_viewer": _op({"viewer": "str", "path?": "str"}, "read_outputs"),
     "log": _op({"text": "text"}),
+    # ask - the user picks one existing file, anywhere ("" = cancelled)
+    "choose_file": _op({"title?": "text", "file_filter?": "text", "folder?": "text"},
+                       "read_outputs"),
+    # save - where a page of the plugin in the web browser can save a file through the GUI
+    "save_address": _op({"folder": "str"}, "read_outputs"),
     # other plugins - whether one is turned on and running
     "plugin_running": _op({"plugin_id": "str"}),
     # draw - a Plotly figure (its JSON) as a PNG, with the GUI's plotly.js
@@ -299,8 +305,15 @@ def make_internal(name, data=None):
 PLUGIN_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,39}$")     # also the plugin's folder name
 ENTRY_RE = re.compile(r"^[A-Za-z0-9_]+\.py$")             # a file in the plugin folder
 _MANIFEST_KEYS = {"id", "name", "version", "author", "description", "plugin_api",
-                  "min_gui", "entry", "permissions"}
+                  "min_gui", "entry", "permissions", "created", "updated"}
 _REQUIRED = ("id", "name", "version", "plugin_api", "entry")
+
+
+def _is_date(text):
+    try:
+        return isinstance(text, str) and len(text) == 10 and bool(date.fromisoformat(text))
+    except ValueError:
+        return False
 
 
 def version_tuple(text):
@@ -337,6 +350,9 @@ def check_manifest(data, gui_version=None):
     for key in ("author", "description"):
         if key in data and not isinstance(data[key], str):
             raise ProtocolError("bad_manifest", f"{key} must be a string")
+    for key in ("created", "updated"):
+        if data.get(key) and not _is_date(data[key]):
+            raise ProtocolError("bad_manifest", f"{key} must be a date like 2026-12-31")
     entry = data["entry"]
     if not isinstance(entry, str) or not ENTRY_RE.match(entry):
         raise ProtocolError("bad_manifest", "entry must be a .py file name in the plugin "
@@ -367,4 +383,5 @@ def check_manifest(data, gui_version=None):
             "author": data.get("author", "").strip(),
             "description": data.get("description", "").strip(),
             "plugin_api": api, "min_gui": min_gui, "entry": entry,
-            "permissions": sorted(set(perms))}
+            "permissions": sorted(set(perms)),
+            "created": data.get("created") or "", "updated": data.get("updated") or ""}

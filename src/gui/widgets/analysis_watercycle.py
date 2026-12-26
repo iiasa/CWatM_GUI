@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QFileDialog, QMessageBox, QWidget, QSizePolicy,
 )
 from PySide6.QtCore import Qt, QTimer, QPointF, Signal
-from PySide6.QtGui import QIcon, QPainter, QColor, QPen, QBrush
+from PySide6.QtGui import QIcon, QKeySequence, QPainter, QColor, QPen, QBrush, QShortcut
 
 from src.gui.utils import i18n, theme
 from src.gui.utils.display_format import sci3
@@ -128,7 +128,11 @@ class RangeSlider(QWidget):
     the same thing regardless of where the window starts. Flow Diagram shares this
     widget and does not need the extra month itself (no storage-change baseline), but
     gets the same slider behaviour for consistency. Emits ``rangeChanged(low, high)``
-    on every move."""
+    on every move.
+
+    The **Left / Right** keys move the handle used last (the ringed one; the right handle
+    at first) by one step, wherever the focus is in the window - a window shortcut of this
+    widget, so it is off while the slider is hidden."""
 
     rangeChanged = Signal(int, int)
 
@@ -144,6 +148,17 @@ class RangeSlider(QWidget):
         self.setMinimumHeight(34)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setMouseTracking(True)
+        self._key_handle = 'high'    # the handle the Left / Right keys move
+        self.setToolTip("Left / Right arrow key: move the ringed handle by one step")
+        for key, step in ((Qt.Key_Left, -1), (Qt.Key_Right, 1)):
+            QShortcut(QKeySequence(key), self, activated=lambda s=step: self.step(s))
+
+    def step(self, delta):
+        """Move the handle used last by ``delta`` steps."""
+        if self._key_handle == 'low':
+            self.setLow(self._low + delta)
+        else:
+            self.setHigh(self._high + delta)
 
     def low(self):
         return self._low
@@ -202,6 +217,10 @@ class RangeSlider(QWidget):
         p.setBrush(QBrush(QColor('#5dade2')))
         for xv in (xl, xh):
             p.drawEllipse(QPointF(xv, y), self._handle_r, self._handle_r)
+        # ring in the handle the arrow keys move
+        p.setPen(QPen(QColor('#ffffff'), 2))
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(QPointF(xl if self._key_handle == 'low' else xh, y), 4, 4)
         p.end()
 
     def mousePressEvent(self, event):
@@ -213,6 +232,8 @@ class RangeSlider(QWidget):
             self._active = 'high'
         else:
             self._active = 'low' if abs(x - xl) <= abs(x - xh) else 'high'
+        self._key_handle = self._active
+        self.update()
         self._move_to(x)
 
     def mouseMoveEvent(self, event):

@@ -3,6 +3,8 @@
   "name": "Explain that line",
   "version": "1.0",
   "author": "CWatM team, IIASA",
+  "created": "2026-12-21",
+  "updated": "2026-12-21",
   "description": "Right-click a line of the settings file and choose 'Explain that line': the line, its section and the lines around it are sent to Claude (Anthropic) through Claude Code on this PC, with your own Claude login (a Pro subscription is enough), and the explanation is shown in a window. Needs Claude Code installed and logged in. Nothing is sent until you click.",
   "plugin_api": 1,
   "entry": "main.py",

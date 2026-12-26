@@ -26,8 +26,10 @@ the app - a different shape that would only be obscured by forcing it in here.
 import os
 import re
 
-from PySide6.QtWidgets import QDialog, QFileDialog, QMessageBox
+from PySide6.QtCore import QPoint, QSize, Qt
+from PySide6.QtWidgets import QDialog, QFileDialog, QGridLayout, QMessageBox, QToolButton
 
+from src.gui.utils import theme
 from src.gui.utils.temp_page import TempPageMixin
 from src.gui.utils.window_geometry import GeometryMemoryMixin
 from src.gui.utils.gui_log import get_logger
@@ -86,6 +88,39 @@ class PlotlyWindowBase(TempPageMixin, GeometryMemoryMixin, QDialog):
     #: it rebuilds the figure, so Save CSV always matches the current station and
     #: month window.
     _csv_data = None
+
+    def _add_gear_button(self, tooltip, on_click):
+        """The gear wheel at the top right, in the row of ``self.header_label`` (already in
+        the window's layout)."""
+        gear = QToolButton(self)
+        gear.setText("\u2699")
+        gear.setToolTip(tooltip)
+        gear.setCursor(Qt.PointingHandCursor)
+        gear.setStyleSheet(
+            f"QToolButton {{ font-size: 26pt; color: {theme.c('text')}; border: none;"
+            " background: transparent; }"
+            f"QToolButton:hover {{ color: {theme.c('accent')}; }}")
+        gear.clicked.connect(on_click)
+        # same grid cell as the title, so the title stays centred on the window
+        layout = self.layout()
+        index = layout.indexOf(self.header_label)
+        layout.removeWidget(self.header_label)
+        header = QGridLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.addWidget(self.header_label, 0, 0)
+        header.addWidget(gear, 0, 0, Qt.AlignRight | Qt.AlignVCenter)
+        layout.insertLayout(index, header)
+        return gear
+
+    def _exec_below_gear(self, dlg, gear):
+        """Run the gear window right-aligned below its button, on the screen."""
+        screen = self.screen().availableGeometry()
+        dlg.resize(dlg.sizeHint().boundedTo(screen.size() - QSize(16, 48)))
+        pos = gear.mapToGlobal(gear.rect().bottomRight()) - QPoint(dlg.width(), 0)
+        # 40 px: the title bar, which is not part of the dialog's own height
+        y = max(min(pos.y(), screen.bottom() - dlg.height() - 40), screen.top())
+        dlg.move(max(pos.x(), screen.left()), y)
+        dlg.exec()
 
     def _make_save_csv_button(self, style):
         """The Save CSV button - same look as Save HTML; the caller places it."""

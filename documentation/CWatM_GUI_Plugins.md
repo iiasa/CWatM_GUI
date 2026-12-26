@@ -6,7 +6,7 @@ a small folder of Python files. It talks to the GUI only through **messages** (t
 object below), so the same plugin works in the source GUI and in the installed
 `CWatM_GUI.exe` on a PC without Python.
 
-Six plugins come with the GUI and are good starting points:
+Eight plugins come with the GUI and are good starting points:
 
 | Folder | What it shows |
 |--------|---------------|
@@ -15,6 +15,8 @@ Six plugins come with the GUI and are good starting points:
 | `src/gui/plugins/mascot_tips/` | listens to `settings_loaded` / `settings_saved` / `run_finished`, works out tips from the settings with fixed rules (pure Python, nothing sent anywhere) and shows one at a time with `show_tip`; two menu items; permission `read_settings` |
 | `src/gui/plugins/explain_result/` | reads big result tables page by page with `read_output`, boils them down to a small numeric summary in pure Python, sends only that to Claude Code and shows the answer with `show_text`; writes `result_explanation.md` into PathOut; permissions `read_settings`, `read_outputs` |
 | `src/gui/plugins/map_animator/` | a menu that follows PathOut (items re-made on `settings_loaded` / `settings_saved` / `run_finished`): reads a discharge NetCDF, writes a self-contained HTML animation into PathOut and opens it with `open_viewer("browser")`; the page template is a second file of the plugin (`animator.html`); permissions `read_settings`, `read_outputs` |
+| `src/gui/plugins/map_animator2/` | the Map animator with a second layer: one menu item asks for a discharge and then a precipitation NetCDF with `choose_file` (metres per day; Cancel = without) and paints the rain flat under the 3D rivers; matches the two files by date and by nearest cell; writes `<file>_animation2.html`; permissions `read_settings`, `read_outputs` |
+| `src/gui/plugins/low_flow/` | two menu items on one calculation: `show_table` for a quick look, and a Word report (`low_flow_report.docx`) with tables and `render_figure` pictures; the statistics (percentiles, 7Q10, droughts, trend) are pure Python; takes the `.docx` writer from the GUI (`from src.gui.plugin_api import report_tools`, also used by `report_export`); permissions `read_settings`, `read_outputs` |
 | `src/gui/plugins/report_export/` | writes a Word report (`cwatm_report.docx`) into PathOut: the settings summary, the statistics of the results and Plotly figures drawn to PNG with `render_figure` (the figures are plain dicts - the plugin needs neither plotly nor kaleido); the `.docx` is written with the standard library (a zip of XML parts) and opened with `open_viewer("document")`; when `plugin_running("explain_result")` says *Explain the result* is on, it first gets Claude's explanation from that plugin's code (loaded from its folder by path) and puts it at the top; permissions `read_settings`, `read_outputs` |
 
 ## 1. The folder
@@ -52,7 +54,8 @@ rely on being able to import a second file next to it any other way.
 | `name`, `version` | required; shown in the menus and the Plugins window |
 | `plugin_api` | required; `1` for this GUI. A plugin that asks for another API is shown as *Does not fit this GUI* and does not start |
 | `entry` | required; a `.py` file in the plugin folder |
-| `author`, `description` | shown before an install and in *Details* - please fill them in |
+| `author`, `description` | shown before an install and in the plugin's information (ⓘ) - please fill them in |
+| `created`, `updated` | optional dates, `"2026-12-31"`: when the plugin was made and last updated; shown in its information. Change `updated` with every new `version`. GUI 1.20 and older refuse a plugin that has these two keys, so set `min_gui` when you use them |
 | `min_gui` | optional; the oldest GUI version the plugin works with |
 | `permissions` | optional; what the plugin may do (below). Ask only for what you use |
 
@@ -119,6 +122,8 @@ the result or raises `PluginError`, which has `code` and `message`.
 | `show_table(title, columns, rows)` | - | a table window; `rows` = list of lists of strings, numbers, `True/False` or `None` |
 | `show_text(title, text, markdown=False)` | - | a non-modal, scrollable text window with **Copy** / **Close**; with `markdown=True` the text is rendered as Markdown (headings, bold, lists, `code`, links) - **raw HTML is not rendered**, it shows as text, and links open only safe targets |
 | `show_tip(text)` | - | a short tip in the **mascot's speech bubble**: a random animal of the GUI's animals floating above the live discharge trace, plain text, closes by itself after 15 s (later while the mouse is on it); a new tip replaces the one shown. For a sentence or two - longer text belongs in `show_text` |
+| `choose_file(title=None, file_filter=None, folder=None, timeout=900)` | read_outputs | asks the user for one existing file in a file dialog that opens in `folder` (default PathOut; they may go anywhere) and returns its path, or `""` when cancelled; `file_filter` e.g. `"NetCDF files (*.nc *.nc4)"`. An `.html` page your plugin writes next to a chosen file can be opened with `open_viewer("browser", <absolute path>)`. The plugin waits until the dialog closes, at most `timeout` s |
+| `save_address(folder)` | read_outputs | for a page opened in the web browser: an address on this PC (`127.0.0.1`, with a random key) at which the page can save a file through the GUI while it runs. `fetch(address + "/ask", {method: "POST", body: "name.mp4"})` shows a normal save window in `folder` and answers `{id, name, folder}` (`id` `""` = cancelled); `fetch(address + "/put/" + id, {method: "POST", body: blob})` writes the file (a blob without a type) |
 | `log(text)` | - | a line in the output box, prefixed with your plugin's name |
 | `plugin_running(plugin_id)` | - | `{"running": bool}` - whether another plugin is turned on and running |
 | `render_figure(figure, width=800, height=400, dpi=192, timeout=90)` | - | the **PNG bytes** of a Plotly figure, drawn by the GUI's own plotly.js (no kaleido needed): `figure` is a `plotly.graph_objects.Figure`, its dict or its JSON text (a plain `{"data": [...], "layout": {...}}` dict is enough - you need not import plotly); `width`/`height` in CSS pixels (96 per inch, 50-4000), `dpi` 48-600. The first figure waits for the drawing page to load (a few seconds); waits up to `timeout` s |
@@ -126,7 +131,7 @@ the result or raises `PluginError`, which has `code` and `message`.
 | `api.on(event, handler)` | - | `handler(data)` for an event (below) |
 
 Paths given to `read_output` and `open_viewer` are relative to PathOut. A path outside
-PathOut is refused.
+PathOut is refused (the one exception: a page next to a file the user chose with `choose_file`).
 
 ### Events
 
@@ -178,11 +183,13 @@ Configure ▸ Plugins…).
   plugin folder**, i.e. `%LOCALAPPDATA%\CWatM_GUI\plugins`), then **Reload plugins**, and
   tick it on. Errors and your `log` lines appear in the output box. More detail is in
   `%LOCALAPPDATA%\CWatM_GUI\gui.log`.
-- **To hand it on:** zip the folder, so `station_tools/plugin.json` sits in the zip, or
-  `plugin.json` sits at the top of the zip. Others install it with **Configure ▸ Plugins… ▸
-  Install from file…**. The zip is checked before anything is unpacked: no paths
+- **To hand it on:** a plugin is given on as **one file**, `station_tools_1.0.cwatm-plugin.zip`.
+  Select the plugin in the Plugins window and click **Save as plugin file…** - the GUI writes
+  and checks it. (It is a normal zip with `station_tools/plugin.json` in it, or `plugin.json`
+  at the top; one you zip yourself works too.) Others install it with **Configure ▸
+  Plugins… ▸ Install from file…**, without unpacking it. The file is checked first: no paths
   outside the folder, no links, at most 5000 files and 200 MB. A new plugin is installed
-  **turned off**. A zip with the id of an installed plugin replaces it (an update).
+  **turned off**. A file with the id of an installed plugin replaces it (an update).
 - The id of a plugin that comes with the GUI (`discharge_stations`, `explain_line`,
-  `explain_result`, `map_animator`, `mascot_tips`) cannot be
+  `explain_result`, `low_flow`, `map_animator`, `map_animator2`, `mascot_tips`, `report_export`) cannot be
   installed over.

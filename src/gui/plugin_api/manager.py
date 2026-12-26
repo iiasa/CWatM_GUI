@@ -18,7 +18,9 @@ Each sub-folder with a ``plugin.json`` is a candidate. The scan reads only those
 in both folders: the built-in one wins, the installed one is listed as ``conflict``.
 
 The on/off choice is stored as ``plugins/enabled/<id>`` (only a choice the user made; no
-entry = the folder's default). A plugin the host disabled after errors stays off for this
+entry = the folder's default). A **built-in plugin is uninstalled by remembering it**
+(``plugins/removed/<id>``): its files belong to the program and a GUI update would bring them
+back, so they stay, and ``restore`` installs it again without a file. A plugin the host disabled after errors stays off for this
 session only.
 """
 
@@ -178,9 +180,23 @@ class PluginManager:
     def _key(self, plugin_id):
         return f"plugins/enabled/{plugin_id}"
 
+    def _removed_key(self, plugin_id):
+        return f"plugins/removed/{plugin_id}"
+
+    def _forget(self, key):
+        try:
+            self.settings.remove(key)
+        except AttributeError:
+            self.settings.pop(key, None)
+
+    def is_removed(self, info):
+        """True for a plugin that comes with the GUI and that the user uninstalled."""
+        return info.source == BUILT_IN and str(self.settings.value(
+            self._removed_key(info.plugin_id), "")).lower() in ("true", "1", "yes")
+
     def is_enabled(self, plugin_id):
         p = self.info(plugin_id)
-        if p is None:
+        if p is None or self.is_removed(p):
             return False
         stored = self.settings.value(self._key(plugin_id), None)
         if stored is None:
@@ -190,7 +206,7 @@ class PluginManager:
     def set_enabled(self, plugin_id, on):
         """Remember the user's choice and start / stop the plugin at once."""
         p = self.info(plugin_id)
-        if p is None:
+        if p is None or self.is_removed(p):
             raise KeyError(plugin_id)
         self.settings.setValue(self._key(plugin_id), bool(on))
         if on:
@@ -200,12 +216,14 @@ class PluginManager:
 
     def status(self, plugin_id_or_info):
         """running | starting | stopping | stopped | error | disabled | bad_manifest |
-        incompatible | conflict - for the Plugins window."""
+        incompatible | conflict | removed - for the Plugins window."""
         p = plugin_id_or_info
         if isinstance(p, str):
             p = next((i for i in self.plugins if i.plugin_id == p), None)
             if p is None:
                 return "missing"
+        if self.is_removed(p):
+            return "removed"
         if not p.runnable:
             return p.problem_code or "bad_manifest"
         session = self.host.sessions.get(p.plugin_id)
@@ -218,11 +236,29 @@ class PluginManager:
 
     def _start(self, p):
         session = self.host.sessions.get(p.plugin_id)
-        if session is not None and session.status in ("starting", "running", "stopping"):
+        if session is not None and session.status == "stopping":
+            self._start_after_stop(p.plugin_id)      # switched off and on again quickly
+            return session
+        if session is not None and session.status in ("starting", "running"):
             return session
         session = self.host.start_plugin(p.manifest, p.folder, source=p.source)
         self.profile(f"plugin {p.plugin_id} started")
         return session
+
+    def _start_after_stop(self, plugin_id, attempts=50):
+        """Start a plugin once its old thread has ended - unless it was turned off or
+        uninstalled again meanwhile."""
+        from PySide6.QtCore import QTimer
+        info = self.info(plugin_id)
+        if info is None or not self.is_enabled(plugin_id):
+            return
+        session = self.host.sessions.get(plugin_id)
+        if session is not None and session.status == "stopping":
+            if attempts > 0:
+                QTimer.singleShot(100, lambda: self._start_after_stop(plugin_id,
+                                                                      attempts - 1))
+            return
+        self._start(info)
 
     def start_enabled(self):
         """Start every enabled plugin, one after another (each in its own thread)."""
@@ -308,22 +344,42 @@ class PluginManager:
             self._start(info)
         return info
 
-    def uninstall(self, plugin_id):
-        """Stop and delete an installed plugin, and forget its on/off choice."""
+    def uninstall(self, plugin):
+        """Stop a plugin and take it away (`plugin` = its PluginInfo or id): the folder of
+        an installed one is deleted, a built-in one is only remembered as uninstalled.
+        Its on/off choice is forgotten."""
         from . import installer
-        info = next((p for p in self.plugins if p.plugin_id == plugin_id
-                     and p.source == INSTALLED), None)
+        info = plugin
+        if isinstance(plugin, str):
+            info = self.info(plugin) or next(
+                (p for p in self.plugins if p.plugin_id == plugin), None)
         if info is None:
-            raise installer.InstallError("only a plugin you installed yourself can be "
-                                         "uninstalled")
-        if self.info(plugin_id) is info:
-            self.stop_and_wait(plugin_id)
-        installer.uninstall(info.folder, self.user_root())
-        try:
-            self.settings.remove(self._key(plugin_id))
-        except AttributeError:
-            self.settings.pop(self._key(plugin_id), None)
+            raise installer.InstallError(f"there is no plugin {plugin}")
+        active = self.info(info.plugin_id)
+        if active is info:
+            self.stop_and_wait(info.plugin_id)
+        if info.source == BUILT_IN:
+            self.settings.setValue(self._removed_key(info.plugin_id), True)
+        else:
+            installer.uninstall(info.folder, self.user_root())
+        if active is info or active is None:
+            self._forget(self._key(info.plugin_id))
         self.rescan()
+
+    def restore(self, plugin_id):
+        """Install an uninstalled built-in plugin again: its files never left. It is on
+        again, as in a new GUI. Returns its PluginInfo."""
+        self._forget(self._removed_key(plugin_id))
+        self._forget(self._key(plugin_id))
+        info = self.info(plugin_id)
+        if info is not None:
+            self._start(info)
+        return info
+
+    def pack(self, info, path):
+        """Write `info`'s plugin as an install file (``installer.pack``)."""
+        from . import installer
+        return installer.pack(info.folder, info.manifest, path)
 
     # ------------------------------------------------------------ GUI events
 

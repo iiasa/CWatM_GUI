@@ -558,14 +558,22 @@ how the runoff splits, year by year).
 ### Full Waterbalance (Analyse ▸ Full Waterbalance)
 The balance of **every part** of the water cycle, not just the overall one. It needs the
 `WaterBalance_areasum_daily.csv` - add its output with **Tools ▸ Add output
-WaterBalance** (`OUT_TSS_AreaSum_Daily = WaterBalance`) and run CWatM. The page shows a
-**table** of all circles (In, Out, storage change and balance error in mm/year; an error
-above 1e-3 of the inputs is red), the circles that are not a balance or not drawn, and
-then the **sunbursts** of the parts: Total, interception and soil, the three soil layers,
-soil per land cover, groundwater and runoff concentration, the MODFLOW layers,
-evapotranspiration, potential vs. actual ET, storage change, snow and glacier, lakes /
-channels / routing, water demand and use. Only the parts of the options that are on are
-drawn. A **month slider** above the page sets the analysed period, **Backward / Forward**
+WaterBalance** (`OUT_TSS_AreaSum_Daily = WaterBalance`) and run CWatM. The page shows
+the **sunbursts** of the parts in thematic chapters: Overview (Total, summer and winter half-year, green and
+blue water after the definition of IWMI), Storage (storage change, where the water is stored), Snow and
+glacier, Interception and soil (also the three soil layers and soil per land cover),
+Evapotranspiration (also potential vs. actual, by land cover), Groundwater (also the MODFLOW
+layers, recharge by land cover),
+Runoff, rivers and lakes (also the origin of the river water, direct runoff
+by land cover), Water demand and use
+(also the withdrawal by sector and the wastewater). At the bottom follow a **table** of all
+circles (In, Out, storage change and balance error in mm/year; an error above 1e-3 of the
+inputs is red) and the circles that are not a balance or not drawn. Only the parts of the options that are on are
+drawn. The **gear wheel** (top right) chooses which sunbursts are shown - the ones this run
+cannot have (e.g. glacier or MODFLOW) are listed greyed, the three *by land cover* are off by default, **Reset** goes back to the default,
+**Apply** / **Done** put the choice into effect. In all windows with a timeline the **Left / Right**
+arrow keys move it by one step (the handle used last, marked with a ring). A
+**month slider** above the page sets the analysed period, **Backward / Forward**
 switch the station, **Save HTML** keeps the whole page, **Save CSV** the table. A
 WaterBalance csv of a long run can be large, so reading it may take a while.
 
@@ -656,18 +664,25 @@ so they never slow down the start.
   every successful run into that PathOut, it writes one line per station (up to five) to
   the output box.
 - **Help ▸ Writing plugins** explains how to write your own plugin.
-- **Configure ▸ Plugins…** opens the Plugins window, laid out like Preferences. The plugins
-  are listed on the left (an off one in grey). Click one to see its page: version, author,
-  what it does, the **Turned on** tick, what it may do, its last error, and **Uninstall**
-  (only plugins you installed) and **Open folder**. Your on/off choice is remembered. The
-  plugins that come with the GUI are on; plugins you add yourself are off until you turn
-  them on. A plugin that does not work with this GUI says why on its page.
-- Below the list: **Install from file…** installs a plugin from a `.zip`. The GUI checks
-  the zip first and then shows who made the plugin and what it may do; a plugin has full
-  access to your PC and your Accelerator login, so install only plugins from people you
-  trust. A new plugin is installed turned off; installing a newer version of an installed
-  plugin replaces it. **Open plugin folder** opens the folder for plugins you install
-  yourself, and **Reload plugins** looks for plugins again.
+- **Configure ▸ Plugins…** opens the Plugins window, laid out like Preferences. On the left are
+  the **Installed** plugins (an off one in grey) and the **Available** ones. Click one to see
+  its page: version, author, dates, what it does, the **Turned on** tick, what it may do and
+  its last error. Turned off, a plugin stays installed but does not run. The **ⓘ** beside a
+  name (or **Info…**) shows its information: version, author, date, last updated, where it was
+  installed from, the name of its plugin file and its folder.
+- **Uninstall** works for every plugin. One that comes with the GUI moves to *Available*;
+  select it there and click **Install** to have it back - no file is needed, and it stays
+  uninstalled after a GUI update. One you installed from a file is deleted; you need its file
+  to install it again.
+- **Install from file…** installs a plugin somebody gave you. You need **one file**, ending in
+  `.cwatm-plugin.zip`: choose it or drop it into the window, and do not unpack it. (A plain
+  `.zip` with a `plugin.json` in it works too.) The GUI checks the file and then shows who made
+  the plugin and what it may do; a plugin has full access to your PC and your Accelerator
+  login, so install only plugins from people you trust. A new plugin is installed turned off;
+  a newer version replaces the installed one.
+- **Save as plugin file…** saves the selected plugin as that one file, to pass it on. **Open
+  plugin folder** opens the folder for plugins you install yourself, and **Reload plugins**
+  looks for plugins again. A plugin that does not work with this GUI says why on its page.
 - **Plugins** (right of Analyse) holds one sub-menu per plugin with its entries. It appears
   once a plugin has added an entry. A plugin can also add entries to the right-click menu
   of the settings editor.

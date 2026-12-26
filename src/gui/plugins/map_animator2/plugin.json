@@ -1,0 +1,12 @@
+{
+  "id": "map_animator2",
+  "name": "Map animator2",
+  "version": "1.0",
+  "author": "CWatM team, IIASA",
+  "created": "2026-12-24",
+  "updated": "2026-12-26",
+  "description": "The Map animator with a second layer: animates a discharge NetCDF from PathOut as a pulsing 3D river map, and shows a 2nd NetCDF you load (for example precipitation_sn_daily.nc) flat on the ground below the rivers, from light grey (no precipitation) to blue (100 mm a day and more). The animation is written as one HTML file next to the discharge NetCDF and opened in your web browser. Nothing is sent anywhere.",
+  "plugin_api": 1,
+  "entry": "main.py",
+  "permissions": ["read_settings", "read_outputs"]
+}

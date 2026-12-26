@@ -371,3 +371,35 @@ def test_document_viewer_opens_only_documents_in_pathout(qapp, host, window, tmp
                        permissions=("read_outputs",))
     out = click_and_wait(qapp, host, s2)
     assert out["code"] == "failed" and ".docx" in out["message"]
+
+
+# ---- choose_file (answered when the dialog closes) -------------------------------------
+
+@pytest.mark.qt
+@pytest.mark.parametrize("accept", [True, False])
+def test_choose_file_answers_when_the_dialog_closes(qapp, host, tmp_path, monkeypatch, accept):
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QFileDialog
+    wanted = tmp_path / "rain.nc"
+    wanted.write_bytes(b"x")
+    monkeypatch.setattr(QFileDialog, "selectedFiles", lambda self: [str(wanted)])
+    monkeypatch.setattr(QFileDialog, "open",
+                        lambda self: QTimer.singleShot(50, lambda: self.done(int(accept))))
+    s = start_capture(host, tmp_path, 'api.choose_file("Rain", "NetCDF files (*.nc)")',
+                      permissions=("read_outputs",))
+    assert click_and_wait(qapp, host, s)["result"] == (str(wanted) if accept else "")
+    # a page next to the chosen file may be opened, any other outside PathOut may not
+    from src.gui.components.gui_commands import CommandError
+    from src.gui.utils import open_path as op
+    opened = []
+    monkeypatch.setattr(op, "open_path", lambda p: opened.append(p) or True)
+    (tmp_path / "page.html").write_text("x")
+    page = str(tmp_path / "page.html")
+    if accept:
+        host._op_open_viewer(s, "browser", page)
+        assert pump(qapp, lambda: opened == [page])
+        with pytest.raises(CommandError):
+            host._op_open_viewer(s, "document", str(wanted))
+        page = str(tmp_path / "plugins" / "page.html")
+    with pytest.raises(CommandError):
+        host._op_open_viewer(s, "browser", page)

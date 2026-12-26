@@ -802,13 +802,37 @@ cycle, not just the overall one. It reads `WaterBalance_areasum_daily.csv` (add 
 output with **Tools ▸ Add output WaterBalance** and run CWatM) and shows in one
 scrolling page:
 
-- a **table** of all water-cycle parts — In, Out, storage change and balance error in
+- the **sunbursts** of the parts in thematic chapters: Overview (Total, summer and winter half-year, green and
+  blue water), Storage (storage change, where the water is stored), Snow and
+  glacier, Interception and soil (also the three soil layers and soil per land cover),
+  Evapotranspiration (also potential vs. actual, by land cover), Groundwater (also the MODFLOW
+  layers, recharge by land cover),
+  Runoff, rivers and lakes (also the origin of the river water, direct runoff
+  by land cover), Water demand and use
+  (also the withdrawal by sector and the wastewater) — only for the options that are on;
+- at the bottom a **table** of all water-cycle parts — In, Out, storage change and balance error in
   mm/year; an error above 1e-3 of the inputs is **red** — plus the parts that are not a
-  balance or are not drawn;
-- the **sunbursts** of the parts: total, interception and soil, the three soil layers,
-  soil per land cover, groundwater and runoff concentration, the MODFLOW layers,
-  evapotranspiration, potential vs. actual ET, storage change, snow and glacier,
-  lakes / channels / routing, water demand and use — only for the options that are on.
+  balance or are not drawn.
+
+The **gear wheel** at the top right chooses which sunbursts are shown; the choice is
+remembered. Sunbursts this run cannot have (e.g. glacier or MODFLOW) are listed but greyed,
+and **Reset** goes back to the default. The three sunbursts *by land cover* (ET, recharge,
+direct runoff) are off by default. On a small screen the list scrolls. **Apply** puts the choice into effect, **Done** does
+so and closes the window; closing it with the X changes nothing.
+
+In every Analyse window with a timeline the **Left / Right** arrow keys move it by one step:
+the handle used last (marked with a ring), or the timestep in the NetCDF window.
+
+**Green and blue water** follows the definition of
+[IWMI](https://www.iwmi.org/topics/blue-water/): it splits the **precipitation on land** into
+green water (stored in the soil and back to the air from soils, plants and other land surfaces)
+and blue water (to rivers, lakes and aquifers: direct runoff, interflow, groundwater recharge).
+Worldwide the split is about 60 : 40. Irrigation is blue water used again, not precipitation, so
+it is left out; how much of it evaporated is estimated from its share of the water entering the
+soil of each land cover, which needs the WaterBalance csv.
+
+**Where the water is stored** shows the mean
+storage in mm, not a change.
 
 A **month slider** fixed above the page sets the period, **Backward / Forward** switch
 the station, **Save HTML** keeps the whole page and **Save CSV** the table. A long run's
