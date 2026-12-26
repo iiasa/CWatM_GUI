@@ -196,7 +196,8 @@ That is expected: a projected grid is drawn on its own x/y coordinates, without 
 basemap. Everything else (clicks, gauges, timeseries) works the same.
 
 **How do I fade the data vs. the map?**
-The **OSM transparency slider**. Set the value a new map window opens with in
+With the **OSM transparency** slider in the NetCDF window, and the **Data ↔ Terrain** slider on
+the map in Show Basin. Set the value a new map window opens with in
 **Preferences ▸ Display ▸ Initial map transparency**.
 
 ---

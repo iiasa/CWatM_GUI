@@ -179,6 +179,7 @@ class ShopWindow(_AccountDialogBase):
                 f"You cannot afford anything yet - droplets still needed for the "
                 f"cheapest item: {need}."))
         self.body_lay.addStretch(1)
+        self._hand_cursors()
         self._grow_to_content()
 
     def _section(self, title):
@@ -205,6 +206,7 @@ class ShopWindow(_AccountDialogBase):
                 grid.addWidget(QLabel(text), row, 2)
                 continue
             btn = QPushButton("Buy")
+            btn.setObjectName("loginPrimary")
             btn.setAutoDefault(False)
             btn.setEnabled(enabled)
             btn.setToolTip(tip or text)
@@ -233,6 +235,7 @@ class ShopWindow(_AccountDialogBase):
                 self.cmb_animal.addItem(f"{_emoji(item['code'])}  {text}".strip(),
                                         item["code"])
         self.btn_animal = QPushButton("Buy")
+        self.btn_animal.setObjectName("loginPrimary")
         self.btn_animal.setAutoDefault(False)
         self.btn_animal.clicked.connect(self._buy_selected_animal)
         if not for_sale:

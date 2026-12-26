@@ -147,3 +147,40 @@ def test_academy_with_login_opens(qapp, monkeypatch):
     host = _Host(unlocked=True)
     mwm.CWatMMainWindow.open_academy(host)
     assert opened == [host]
+
+
+# ---- levels that are not open yet, and the colours ----------------------------------
+
+def _level_list(monkeypatch, done):
+    from PySide6.QtWidgets import QListWidget
+    from src.gui.widgets import academy_window
+    monkeypatch.setattr(academy_window.progress, "completed_levels", lambda: done)
+    w = _window(_MW(unlocked=True))
+    w.level_list = QListWidget()
+    w._populate_level_list()
+    return w
+
+
+def test_levels_from_3_on_are_greyed_out_and_never_shown(qapp, monkeypatch):
+    from PySide6.QtCore import Qt
+    w = _level_list(monkeypatch, {1, 2})
+    usable = [bool(w.level_list.item(r).flags() & Qt.ItemIsEnabled) for r in range(10)]
+    assert usable == [True, True] + [False] * 8
+    w.go_to_level(3)                                  # e.g. after Level 2 was finished
+    assert w.level_list.currentRow() == 1
+
+
+@pytest.mark.parametrize("name", ["normal", "dark", "mikhail"])
+def test_the_academy_uses_the_colours_of_the_guis_mode(monkeypatch, name):
+    from src.gui.utils import academy_theme, theme
+    from src.gui.widgets import academy_field_test, academy_guide, academy_outlet_map
+    from src.gui.widgets import academy_window
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(theme, "_current", name)
+            assert academy_theme.apply() == name
+            for module in (academy_field_test, academy_guide, academy_outlet_map,
+                           academy_window):
+                assert module._C["window_bg"] == theme.theme_colors(name)["window_bg"]
+    finally:
+        academy_theme.apply()

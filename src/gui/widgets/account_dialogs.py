@@ -95,6 +95,8 @@ def badge_tile(parent, code, name, size, faded=False, caption=None, on_click=Non
     if caption:
         cap = QLabel(caption)
         cap.setAlignment(Qt.AlignCenter)
+        cap.setWordWrap(True)                    # "next - 30 more points" is wider than a medal
+        cap.setMinimumHeight(cap.heightForWidth(max(size, 96)))
         cap.setObjectName("accNote")
         lay.addWidget(cap)
     tile.setFixedWidth(max(size, 96))
@@ -264,7 +266,12 @@ class _AccountDialogBase(QDialog):
             QLabel#accNote {{ color: {theme.c('text_gray')}; }}
             QLabel#accBadges {{ font-size: {typography.px('subheading', 14)}px; }}
             QFrame#accLine {{ color: {theme.c('border')}; }}
-        """)
+        """ + button_css())
+        self._hand_cursors()
+
+    def _hand_cursors(self):
+        for w in self.findChildren(QPushButton) + self.findChildren(QCheckBox):
+            w.setCursor(Qt.PointingHandCursor)
 
     def _fit(self, base_w, base_h):
         """The screen-scaled default size, but never smaller than the content - on a
@@ -314,11 +321,11 @@ class _AccountDialogBase(QDialog):
         lbl.setWordWrap(True)
         return lbl
 
-    def _privacy_link(self):
+    def _privacy_link(self, colour="link_color"):
         """'Read the full privacy notice' - opens it in the Help viewer."""
         # rich text (a link) is not reached by the language filter - translate here;
         # the window is built fresh on every open, so this follows a language switch
-        lbl = QLabel(f'<a href="privacy" style="color: {theme.c("link_color")};">'
+        lbl = QLabel(f'<a href="privacy" style="color: {theme.c(colour)};">'
                      f'{i18n.tr("Read the full privacy notice")}</a>')
         lbl.setTextInteractionFlags(Qt.LinksAccessibleByMouse
                                     | Qt.LinksAccessibleByKeyboard)
@@ -729,13 +736,110 @@ def card_style_sheet():
         """
 
 
+def _login_icon(kind, colour):
+    """A small line icon for a login-window button: ``open`` (an arrow leaving a box = opens
+    the browser) or ``paste`` (a clipboard)."""
+    from PySide6.QtCore import QPointF, QRectF
+    from PySide6.QtGui import QPainter, QPen, QPixmap
+    pix = QPixmap(48, 48)                       # drawn large, shown at 16 px: stays sharp
+    pix.fill(Qt.transparent)
+    painter = QPainter(pix)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.scale(3, 3)
+    pen = QPen(QColor(colour))
+    pen.setWidthF(1.6)
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    painter.setPen(pen)
+    if kind == "open":
+        painter.drawPolyline([QPointF(6.5, 3.5), QPointF(2.5, 3.5), QPointF(2.5, 13.5),
+                              QPointF(12.5, 13.5), QPointF(12.5, 9.5)])
+        painter.drawLine(QPointF(7.5, 8.5), QPointF(13.5, 2.5))
+        painter.drawPolyline([QPointF(9.5, 2.5), QPointF(13.5, 2.5), QPointF(13.5, 6.5)])
+    else:
+        painter.drawRoundedRect(QRectF(3, 3, 10, 11), 1.5, 1.5)
+        painter.setBrush(QColor(colour))
+        painter.drawRoundedRect(QRectF(5.8, 1.6, 4.4, 2.6), 0.8, 0.8)
+    painter.end()
+    return QIcon(pix)
+
+
+def button_css():
+    """The buttons of the login, account, badge, leaderboard and Shop windows: 30 px high,
+    fully rounded, always filled - tinted, the main one (``loginPrimary``) solid; a
+    ``loginLink`` button is an underlined link."""
+    c = theme.c
+    accent = QColor(c("accent"))
+
+    def tint(alpha):
+        return f"rgba({accent.red()}, {accent.green()}, {accent.blue()}, {alpha})"
+    strong = (accent.lighter(115) if theme.is_dark() else accent.darker(120)).name()
+    return f"""
+            QPushButton {{
+                background-color: {tint(28)}; color: {c('accent')};
+                border: 1px solid {tint(120)}; border-radius: 14px;
+                padding: 3px 18px; min-height: 22px;
+                font-weight: 600;
+            }}
+            QPushButton:hover, QPushButton:focus {{
+                background-color: {tint(60)}; border: 1px solid {c('accent')};
+            }}
+            QPushButton:pressed {{ background-color: {tint(95)}; }}
+            QPushButton:disabled {{
+                background-color: transparent; color: {c('text_gray')};
+                border: 1px solid {c('border')};
+            }}
+            QPushButton#loginPrimary {{
+                background-color: {c('menu_sel_bg')}; color: {c('menu_sel_text')};
+                border: 1px solid {c('menu_sel_bg')}; padding: 3px 34px;
+            }}
+            QPushButton#loginPrimary:hover, QPushButton#loginPrimary:focus {{
+                background-color: {strong}; border: 1px solid {strong};
+            }}
+            QPushButton#loginPrimary:disabled {{
+                background-color: {c('border')}; color: {c('text_gray')};
+                border: 1px solid {c('border')};
+            }}
+            QPushButton#loginLink {{
+                background-color: transparent; border: none; color: {c('accent')};
+                font-weight: 400; text-decoration: underline; padding: 3px 4px;
+            }}
+            QPushButton#loginLink:hover, QPushButton#loginLink:focus {{ color: {strong}; }}
+        """
+
+
+def _login_dialog_css():
+    """What the login window adds to ``card_style_sheet``, so that it is plain what can be
+    clicked: a button is always filled (tinted, the main one solid), a link always underlined,
+    both in the accent colour; text never has a frame, a fill or the accent colour."""
+    c = theme.c
+    return button_css() + f"""
+            QDialog {{ background-color: {c('panel_bg')}; }}
+            QFrame#loginCard {{ border: none; border-radius: 12px; }}
+            QLabel#loginNum {{
+                background-color: transparent; color: {c('text_muted')};
+                {typography.font_css('title', 22, 700)}
+            }}
+            QLabel#loginStep {{ {typography.font_css('subheading', 14, 600)} }}
+            QLineEdit {{
+                background-color: {c('editor_bg')};
+                border: 1px solid {c('text_gray')};
+            }}
+            QLineEdit:focus {{ border: 2px solid {c('accent')}; padding: 8px 11px; }}
+            QCheckBox::indicator {{
+                border: 1px solid {c('text_gray')}; background-color: {c('editor_bg')};
+            }}
+        """
+
+
 class AcceleratorLoginDialog(_AccountDialogBase):
     """Log in with the Accelerator account: open its login page in the browser, copy the
     short code it shows, type it here. Registration and password reset are Accelerator's
     own - this GUI never sees a password.
 
     Layout: a header (icon, title, one line of explanation), two rounded step cards, the
-    two consent/remember ticks, the status line and one primary button."""
+    two consent/remember ticks, the status line and one primary button. What can be clicked
+    looks like it (``_login_dialog_css``) and shows the hand cursor."""
 
     def __init__(self, mw):
         super().__init__(mw, "CWatM account")
@@ -748,11 +852,10 @@ class AcceleratorLoginDialog(_AccountDialogBase):
         header.setSpacing(14)
         icon = QLabel()
         try:
-            from PySide6.QtGui import QPixmap
             from src.gui.utils.assets import asset_path
-            pix = QPixmap(asset_path("cwatm_dark.png" if theme.is_dark() else "cwatm.png"))
+            pix = QIcon(asset_path(theme.window_icon_name())).pixmap(QSize(44, 44))
             if not pix.isNull():
-                icon.setPixmap(pix.scaled(44, 44, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                icon.setPixmap(pix)
         except Exception:
             log.debug("login dialog icon failed", exc_info=True)
         icon.setFixedSize(44, 44)
@@ -776,10 +879,10 @@ class AcceleratorLoginDialog(_AccountDialogBase):
         row = QHBoxLayout()
         row.setSpacing(10)
         open_btn = self._button("Open the Accelerator login page", self._open_login_page)
+        open_btn.setIcon(_login_icon("open", theme.c("accent")))
         row.addWidget(open_btn)
         reg = self._button("No account yet? Register", self._open_register_page)
         reg.setObjectName("loginLink")
-        reg.setCursor(Qt.PointingHandCursor)
         row.addWidget(reg)
         row.addStretch(1)
         step1.addLayout(row)
@@ -799,6 +902,7 @@ class AcceleratorLoginDialog(_AccountDialogBase):
         paste = QPushButton("Paste")
         paste.setObjectName("loginPaste")
         paste.setAutoDefault(False)
+        paste.setIcon(_login_icon("paste", theme.c("accent")))
         paste.setToolTip("Paste the code from the clipboard")
         paste.clicked.connect(self._paste_code)
         code_row.addWidget(paste)
@@ -819,8 +923,8 @@ class AcceleratorLoginDialog(_AccountDialogBase):
             "I agree that my CWatM points, badges and purchases are stored (my name and "
             "country only if I choose to show them)"))
         link_row = QHBoxLayout()
-        link_row.setContentsMargins(30, 0, 0, 0)
-        link_row.addWidget(self._privacy_link())
+        link_row.setContentsMargins(36, 0, 0, 0)
+        link_row.addWidget(self._privacy_link("accent"))
         link_row.addStretch(1)
         outer.addLayout(link_row)
 
@@ -841,7 +945,7 @@ class AcceleratorLoginDialog(_AccountDialogBase):
 
         self._apply_style()
         self._apply_login_style()
-        self._fit(520, 520)
+        self._fit(540, 520)
         self.ed_code.setFocus()
 
     # ---- building blocks of this dialog --------------------------------------------
@@ -889,7 +993,7 @@ class AcceleratorLoginDialog(_AccountDialogBase):
         # cleared first: in the Normal theme (no application style sheet) Qt otherwise keeps
         # the first sheet and ignores the longer one set a moment later
         self.setStyleSheet("")
-        self.setStyleSheet(base + card_style_sheet())
+        self.setStyleSheet(base + card_style_sheet() + _login_dialog_css())
 
     def _paste_code(self):
         """Fill the code box from the clipboard (the code is copied on the Accelerator
@@ -1018,7 +1122,9 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         body.addWidget(self.cb_locations)
         save_row = QHBoxLayout()
         save_row.addStretch(1)
-        save_row.addWidget(self._button("Save changes", self._do_save))
+        save = self._button("Save changes", self._do_save)
+        save.setObjectName("loginPrimary")
+        save_row.addWidget(save)
         body.addLayout(save_row)
         body.addStretch(1)
 
@@ -1039,10 +1145,43 @@ class AcceleratorAccountWindow(_AccountDialogBase):
         self._apply_style()
         w, h = scaled_default_size(self, 560, 470)
         self.resize(max(w, content.sizeHint().width() + 60), h)
+        self._scroll = scroll
 
         self._ladder = {}
         self._fill(mw.account_status() or {})
+        self._show_all()
         self._run("get_status")                       # refresh from the points service
+
+    def _show_all(self):
+        """As high as the content needs, so that every badge is seen without scrolling - at
+        most the screen's height (then the content scrolls)."""
+        try:
+            content, outer = self._scroll.widget(), self.layout()
+            outer.activate()
+            margins = outer.contentsMargins()
+            inner = self.width() - margins.left() - margins.right()
+            width = inner - self._scroll.verticalScrollBar().sizeHint().width()
+            lay = content.layout()
+            lay.activate()
+            need = max(lay.totalHeightForWidth(width), lay.totalSizeHint().height())
+            rest = margins.top() + margins.bottom()
+            for i in range(outer.count()):
+                item = outer.itemAt(i)
+                if item.widget() is not self._scroll:
+                    rest += outer.spacing() + (item.heightForWidth(inner)
+                                               if item.hasHeightForWidth()
+                                               else item.sizeHint().height())
+            area = self.screen().availableGeometry()
+            most = area.height() - 60                    # the title bar and a little air
+            height = min(need + rest + 4, most)
+            if height > self.height():
+                self.resize(self.width(), height)
+                if self.isVisible():                     # grown past the lower screen edge
+                    over = self.frameGeometry().bottom() - area.bottom()
+                    if over > 0:
+                        self.move(self.x(), max(area.top(), self.y() - over))
+        except RuntimeError:                             # closed in the meantime
+            log.debug("_show_all: window gone", exc_info=True)
 
     def _fill(self, status):
         self._status = status
@@ -1168,9 +1307,14 @@ class AcceleratorAccountWindow(_AccountDialogBase):
             self.mw.account_mark_leaderboard_decided()
         except Exception:
             log.debug("leaderboard choice not stored", exc_info=True)
-        self._run("update_profile", show_on_leaderboard=show, display_name=name,
-                  country=self.ed_country.text().strip(),
-                  share_locations=self.cb_locations.isChecked())
+        choice = {"show_on_leaderboard": show, "display_name": name,
+                  "country": self.ed_country.text().strip(),
+                  "share_locations": self.cb_locations.isChecked()}
+        try:
+            self.mw.account_remember_choice(**choice)
+        except Exception:
+            log.debug("profile choice not remembered", exc_info=True)
+        self._run("update_profile", **choice)
 
     def handle_result(self, op, result):
         if op == "logout":
@@ -1179,6 +1323,8 @@ class AcceleratorAccountWindow(_AccountDialogBase):
             self._save_export(result or {})
         elif op in ("get_status", "update_profile", "reset_history") and isinstance(result, dict):
             self._fill(result)
+            if op == "get_status":
+                QTimer.singleShot(0, self._show_all)     # once the new badges are laid out
             if op == "update_profile":
                 self._say("Saved.", "text_gray")
             elif op == "reset_history":

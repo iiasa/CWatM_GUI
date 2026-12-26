@@ -19,6 +19,7 @@ from src.gui.utils.gui_log import get_logger
 
 log = get_logger("plugins")
 MAX_BYTES = 4 * 1024 ** 3
+SKIP_BYTES = 1 << 20                                 # read and dropped of a refused request
 ASK_TIMEOUT = 900                                    # s the save window may stay open
 
 
@@ -113,7 +114,7 @@ class PageSaver:
                     size = -1
                 # a page opened from disk has the origin "null"; a web site never has
                 if self.headers.get("Origin") != "null" or not 0 <= size <= MAX_BYTES:
-                    return self._reply(403)
+                    return self._refuse(403, size)
                 try:
                     if len(parts) == 2 and parts[1] == "ask" and size < 2000:
                         name = self.rfile.read(size).decode("utf-8", "replace")
@@ -121,11 +122,24 @@ class PageSaver:
                         return self._reply(200 if found else 404, found)
                     if len(parts) == 3 and parts[1] == "put":
                         ok = saver._write(parts[0], parts[2], self.rfile, size)
-                        return self._reply(200 if ok else 404, {"saved": ok})
+                        return self._reply(200, {"saved": True}) if ok \
+                            else self._refuse(404, size)
                 except OSError as exc:
                     log.warning("a page's file could not be saved", exc_info=True)
                     return self._reply(500, {"error": str(exc)})
-                return self._reply(404)
+                return self._refuse(404, size)
+
+            def _refuse(self, code, size):
+                """Answer a request whose body was not read. A small rest is read first:
+                closing with unread data makes Windows cut the connection, and the page
+                gets an error instead of the answer."""
+                try:
+                    if 0 < size <= SKIP_BYTES:
+                        self.connection.settimeout(5)
+                        self.rfile.read(size)
+                except OSError:
+                    log.debug("the rest of a refused request did not arrive", exc_info=True)
+                return self._reply(code)
 
             def _reply(self, code, data=None):
                 body = json.dumps(data or {}).encode("utf-8")

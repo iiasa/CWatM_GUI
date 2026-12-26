@@ -23,7 +23,10 @@ account worker at startup for users who never logged in), ``account/count_runs``
 (Preferences: count my runs, used by the run hook).
 """
 
+import hashlib
+import hmac
 import json
+import time
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QToolButton, QMessageBox
@@ -111,6 +114,8 @@ def account_button_text(state, status, waiting=0):
         name = (status.get("profile") or {}).get("username") or "Account"
         # the points earned (ranks, badges) and the droplets to spend
         more = f" (+{waiting})" if waiting else ""
+        if status.get("identity_only") and "last_known" not in status:
+            return f"{name} · …"                 # the points service has not answered yet
         return (f"{name} · {account_shop.earned(status)} pt{more} · "
                 f"💧{account_shop.balance(status)}")
     if state == "restoring":
@@ -144,6 +149,14 @@ def account_button_tooltip(state, status):
         return "Logging in to your CWatM account…"
     return ("Log in to your CWatM account (optional) - full CWatM runs earn points "
             "and river badges")
+
+
+def _field_test_signature(key, score, initials):
+    """Signs a remembered Field Test score (``key`` names the user), so that a number typed
+    into the registry is not sent to the service. It stops a simple edit only: whoever reads
+    this code can sign a score too."""
+    return hmac.new(b"CWatM Academy Field Test", f"{key}|{score}|{initials}".encode("utf-8"),
+                    hashlib.sha256).hexdigest()
 
 
 class AccountMixin:
@@ -247,6 +260,8 @@ class AccountMixin:
         if state == "logged_in" and self._account_status is not None:
             if "purchases" not in self._account_status:
                 return None                # a server without the Shop: as before
+            if self._account_status.get("identity_only"):
+                return self._cached_owned()       # not answered yet: nobody is demoted
             return account_shop.owned(self._account_status)
         if state in ("offline", "restoring") or (state is None and self._stored_login()):
             return self._cached_owned()
@@ -271,9 +286,33 @@ class AccountMixin:
             cached = [cached] if cached else []
         return {str(c) for c in cached or []}
 
+    # What the points service said last, shown at the next login until it answers again
+    # (a second or two; 1-2 minutes when it sleeps). Only for display: it decides nothing.
+    _POINT_KEYS = ("earned_points", "balance", "badges", "next_badge", "ladder",
+                   "purchases", "last_decay")
+
+    def _last_points(self, status):
+        """Remember the points of a service answer; fill a login answer (which only names
+        the user) with the remembered ones."""
+        name = (status.get("profile") or {}).get("username")
+        if not name:
+            return
+        key = f"account/last_points/{account_runs.user_key(name)}"
+        if not status.get("identity_only"):
+            self._settings.setValue(key, json.dumps(
+                {k: status[k] for k in self._POINT_KEYS if k in status}))
+            return
+        try:
+            known = json.loads(self._settings.value(key, "") or "{}")
+        except (TypeError, ValueError):
+            known = {}
+        if isinstance(known, dict) and known:
+            status.update({k: known[k] for k in self._POINT_KEYS if k in known},
+                          last_known=True)
+
     def _cache_owned(self, status):
         name = (status.get("profile") or {}).get("username")
-        if name and "purchases" in status:
+        if name and "purchases" in status and not status.get("identity_only"):
             self._settings.setValue(self._owned_cache_key(name),
                                     sorted(account_shop.owned(status)))
 
@@ -391,6 +430,7 @@ class AccountMixin:
         self._settings.setValue("account/count_runs", bool(value))
 
     def _set_account_status(self, status):
+        self._last_points(status)
         self._account_status = status
         self._account_state = "logged_in"
         if self.account_remember():
@@ -758,7 +798,68 @@ class AccountMixin:
         server (the profile), so it needs a login."""
         if self._account_state == "logged_in" and \
                 bool(value) != self._shares_locations():
-            self.account_worker().submit("update_profile", share_locations=bool(value))
+            self._submit_profile(share_locations=bool(value))
+
+    # ---- the saved profile choices, remembered on this computer --------------------------
+    # The points service can lose a profile when it restarts, and a login shows the windows
+    # before the service has answered. Only what the user saved is kept, per user.
+    _CHOICE_KEYS = {"show_on_leaderboard": False, "share_locations": False,
+                    "display_name": "", "country": ""}
+
+    def _choice_key(self, user):
+        return f"account/profile_choice/{account_runs.user_key(user)}"
+
+    def _saved_choice(self, user):
+        """``(choices, pending)`` - pending: saved here, not yet confirmed by the service."""
+        try:
+            data = json.loads(self._settings.value(self._choice_key(user), "") or "{}")
+        except (TypeError, ValueError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        return ({k: data[k] for k in self._CHOICE_KEYS if k in data},
+                bool(data.get("pending")))
+
+    def _store_choice(self, user, profile, pending=False):
+        choice = {k: profile.get(k) or empty for k, empty in self._CHOICE_KEYS.items()}
+        self._settings.setValue(self._choice_key(user),
+                                json.dumps({**choice, "pending": pending}))
+
+    def account_remember_choice(self, **changes):
+        """The user saves profile settings: remember them before the request is sent, so
+        an older remembered choice can never win over this one."""
+        user = self._account_username()
+        if user:
+            self._store_choice(user, {**self._saved_choice(user)[0], **changes}, pending=True)
+
+    def _submit_profile(self, **changes):
+        self.account_remember_choice(**changes)
+        self.account_worker().submit("update_profile", **changes)
+
+    def _apply_saved_choice(self, op, status):
+        """Bring a status and the remembered choices together. The service's profile wins
+        (another computer may have changed it) unless it lost the profile or never got the
+        last change - then the remembered choices are sent again."""
+        profile = status["profile"]
+        user = profile.get("username")
+        if not user:
+            return
+        if op == "reset_history":                     # deleted on purpose: forget it here too
+            if self._field_test_key():
+                self._settings.remove(self._field_test_key())
+            self._settings.remove(self._choice_key(user))
+            return
+        saved, pending = self._saved_choice(user)
+        if op == "update_profile":
+            self._store_choice(user, profile)
+        elif status.get("identity_only"):             # the service has not answered yet
+            profile.update(saved)
+        elif any(saved.values()) and status.get("profile_forgotten") or pending:
+            profile.update(saved)
+            self._store_choice(user, saved, pending=True)
+            self.account_worker().submit("update_profile", **saved)
+        else:
+            self._store_choice(user, profile)
 
     # ---- the leaderboard opt-in: one setting, two faces ---------------------------------
     # Preferences ▸ Account and the account window (menu-bar account button) both show and
@@ -801,7 +902,7 @@ class AccountMixin:
         if value and not (profile.get("display_name") or "").strip():
             kwargs["display_name"] = (profile.get("full_name") or profile.get("username")
                                       or "CWatM user").strip()[:40]
-        self.account_worker().submit("update_profile", **kwargs)
+        self._submit_profile(**kwargs)
 
     def _refresh_account_window(self, status):
         """An open account window follows a profile change made in Preferences."""
@@ -819,10 +920,8 @@ class AccountMixin:
         if self._account_state != "logged_in" or not self._shares_locations():
             return
         loc = account_runs.location_of({"gauge": gauge}) if gauge else None
-        if loc is not None:
-            self.account_worker().submit("record_location", loc[0], loc[1])
-            if settings_hash:
-                self._mark_location_sent(settings_hash)
+        if loc is not None and not self._locations_full_today():
+            self._submit_location(loc, settings_hash)
 
     # the setups whose location this computer already sent, per user - so the catch-up
     # below sends each counted setup once (the server stores no user, it cannot tell)
@@ -833,20 +932,51 @@ class AccountMixin:
         value = self._settings.value(self._locations_sent_key(), []) or []
         return set([value] if isinstance(value, str) else value)
 
-    def _mark_location_sent(self, settings_hash):
-        sent = self._locations_sent()
-        if settings_hash not in sent:
-            sent.add(settings_hash)
-            self._settings.setValue(self._locations_sent_key(), sorted(sent))
+    def _location_requests(self):
+        """The ``(user's list, setup)`` of every location under way, oldest first - the
+        worker answers in the order of the requests."""
+        fifo = getattr(self, "_location_fifo", None)
+        if fifo is None:
+            fifo = self._location_fifo = []
+        return fifo
+
+    def _submit_location(self, loc, settings_hash):
+        self._location_requests().append((self._locations_sent_key(), settings_hash))
+        self.account_worker().submit("record_location", loc[0], loc[1])
+
+    def _on_location_answer(self, status):
+        """Only a location the service took (or can never take) is done; one it refused -
+        daily limit, no answer - is sent again at a later login."""
+        fifo = self._location_requests()
+        if not fifo:
+            return
+        key, settings_hash = fifo.pop(0)
+        if status == "daily_limit":             # no more today: each would only be refused
+            self._settings.setValue(self._LOCATIONS_FULL_KEY, self._utc_day())
+        if settings_hash and status in ("recorded", "invalid_location"):
+            value = self._settings.value(key, []) or []
+            sent = set([value] if isinstance(value, str) else value)
+            self._settings.setValue(key, sorted(sent | {settings_hash}))
+
+    _LOCATIONS_FULL_KEY = "account/locations_full_day"
+
+    @staticmethod
+    def _utc_day():
+        return time.strftime("%Y-%m-%d", time.gmtime())       # the service counts UTC days
+
+    def _locations_full_today(self):
+        return self._settings.value(self._LOCATIONS_FULL_KEY, "") == self._utc_day()
 
     def _send_earlier_locations(self):
         """With location sharing on: the locations of this user's runs that earned a point
         BEFORE (counted while sharing was off, or lost by a restart of the service), each
         setup once - so Info ▸ World Map shows where CWatM has been used. The service
         takes at most LOCATIONS_PER_DAY a day per user; the rest follows at a later login."""
-        if self._account_state != "logged_in" or not self._shares_locations():
+        if self._account_state != "logged_in" or not self._shares_locations() \
+                or self._locations_full_today():
             return
-        sent = self._locations_sent()
+        key = self._locations_sent_key()
+        sent = self._locations_sent() | {h for k, h in self._location_requests() if k == key}
         budget = _LOCATIONS_PER_LOGIN
         for item in reversed(account_runs.confirmed_for(self._account_username())):
             h = item.get("settings_hash")
@@ -856,8 +986,7 @@ class AccountMixin:
             if budget <= 0:
                 break
             budget -= 1
-            self.account_worker().submit("record_location", loc[0], loc[1])
-            self._mark_location_sent(h)
+            self._submit_location(loc, h)
             sent.add(h)
 
     def _ask_location_consent(self):
@@ -884,7 +1013,7 @@ class AccountMixin:
             # no preselected Yes: consent must be an active choice (security.md #4)
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
-            self.account_worker().submit("update_profile", share_locations=True)
+            self._submit_profile(share_locations=True)
 
     # ---- CWatM Academy progress in the profile ---------------------------------------
     # academy_progress calls these while "Link CWatM Academy to your login" is on.
@@ -953,10 +1082,21 @@ class AccountMixin:
         self._update_account_button()
 
     def _submit_award(self, uid, meta, user, gauge=None):
-        # the gauge is NOT sent - it waits here for the "awarded" answer
+        # the gauge is NOT sent - it waits here for the "awarded" answer. The run is on disk
+        # until it is answered, so closing the GUI meanwhile does not lose it.
+        if all(i["uid"] != uid for i in account_runs.pending_for(user)):
+            account_runs.add_pending(uid, meta, user, gauge)
+            self._kept_in_flight().add(uid)
         self._award_fifo.append((uid, meta, user, gauge))
         self.account_worker().submit("award_run", uid, meta)
         self._refresh_waiting()
+
+    def _kept_in_flight(self):
+        """Runs that are on disk only because their request is under way."""
+        kept = getattr(self, "_in_flight_set", None)
+        if kept is None:
+            kept = self._in_flight_set = set()
+        return kept
 
     def _send_pending_awards(self):
         """After a login: send the runs this user finished while offline."""
@@ -1023,7 +1163,7 @@ class AccountMixin:
         service really answered with its points. The Journal of Runs counts as memory too,
         so the older runs come back without pressing Preferences ▸ Account ▸ Re-send."""
         user = self._account_username()
-        if not user or not isinstance(status, dict) \
+        if not user or not isinstance(status, dict) or status.get("identity_only") \
                 or getattr(self, "_healed_for", None) == user:
             return
         if "counted_runs" in status:
@@ -1040,7 +1180,9 @@ class AccountMixin:
         # the Journal of Runs knows the older runs, from before the durable list existed
         journal = []
         for entry in run_ledger.load_entries():          # newest first
-            if account_runs.qualifies(entry):
+            # a run too short to ever count is not a missing one (it was sent again at
+            # every start, with all the others)
+            if account_runs.qualifies(entry) and account_runs.long_enough(entry):
                 journal.append(entry)
         hashes = {i["settings_hash"] for i in known}
         for entry in journal:
@@ -1049,6 +1191,9 @@ class AccountMixin:
         if len(hashes) <= server_runs:
             return
         queued_hashes = set()
+        if server_runs >= len(known):        # nothing lost: only the journal's extra runs
+            queued_hashes = {i["settings_hash"] for i in known}
+            known = []
         for item in known[-account_runs.MAX_PENDING:]:
             meta = {"settings_hash": item["settings_hash"]}
             if item.get("timesteps"):
@@ -1121,11 +1266,15 @@ class AccountMixin:
             return
         uid, meta, user, gauge = self._award_fifo.pop(0)
         quiet = uid in self._quiet_uids()
+        only_in_flight = uid in self._kept_in_flight()
+        self._kept_in_flight().discard(uid)
         if code is not None:                       # failed - keep it for later
             kept = code in ("offline", "server_error", "session_expired",
                             "not_logged_in", "rate_limited")
             if kept:
                 account_runs.add_pending(uid, meta, user, gauge)
+            elif only_in_flight:
+                account_runs.remove_pending(uid)
             log.info("run not counted: %s %s", code, message)
             self._award_problem = i18n.tr(message) if message else str(code)
             if quiet and not getattr(self, "_quiet_failure_said", False):
@@ -1172,9 +1321,11 @@ class AccountMixin:
         if status == "awarded":
             # only a run that earned a point goes on the run-location map
             self._report_location(gauge, (meta or {}).get("settings_hash"))
-            if self._account_state == "logged_in":
-                # points + badges changed: refresh the button (next badge included)
-                self.account_worker().submit("get_status")
+        if self._account_state == "logged_in" and (
+                status == "awarded" or status == "same_settings" and not quiet):
+            # points + badges changed: refresh the button (next badge included). Also for
+            # same_settings: the point may come from a first request whose answer got lost
+            self.account_worker().submit("get_status")
 
     def _account_note(self, text):
         try:
@@ -1229,13 +1380,68 @@ class AccountMixin:
             log.debug("account button already gone", exc_info=True)
 
     # ---- worker answers (GUI thread, queued) ---------------------------------------
+    # ---- Field Test: the own best, remembered in case the service forgets it ----------
+    def _field_test_key(self):
+        user = account_runs.user_key(self._account_username())
+        return f"account/field_test/{user}" if user else None
+
+    def field_test_remembered(self):
+        """``(score, initials)`` of the logged-in user's best Field Test on this computer."""
+        key = self._field_test_key()
+        try:
+            known = json.loads(self._settings.value(key, "") or "{}") if key else {}
+            score, initials = int(known.get("score") or 0), str(known.get("initials") or "")
+            if not hmac.compare_digest(str(known.get("sig") or ""),
+                                       _field_test_signature(key, score, initials)):
+                if score:
+                    log.info("the remembered Field Test score has no valid signature - ignored")
+                return 0, ""
+            return max(0, score), initials
+        except (TypeError, ValueError, AttributeError):
+            return 0, ""
+
+    def remember_field_test(self, score, initials=None):
+        """Keep the greater score (called before it is sent and with every answer)."""
+        key = self._field_test_key()
+        best, known = self.field_test_remembered()
+        if key and (int(score or 0) > best or (int(score or 0) == best and initials
+                                               and initials != known)):
+            initials = initials or known
+            self._settings.setValue(key, json.dumps(
+                {"score": int(score), "initials": initials,
+                 "sig": _field_test_signature(key, int(score), initials)}))
+
+    def _heal_field_test(self, result=None):
+        """The service lost its files at a restart: send the remembered best again. It keeps
+        the greater score, so this never lowers anything; it sets the record of all users
+        only when that is lower too. ``result``: an answer with the service's own best;
+        without one (after a login) it is asked first."""
+        best, initials = self.field_test_remembered()
+        if result is None:
+            if best:
+                self.account_worker().submit("get_field_test_highscore")
+            return
+        server = int(result.get("highscore") or 0)
+        if server >= best:
+            if server:
+                self.remember_field_test(server, result.get("initials"))
+        elif getattr(self, "_field_test_healed", None) != best:       # once per score
+            self._field_test_healed = best
+            log.info("the service shows a lower Field Test score - sending it again")
+            self.account_worker().submit("field_test_submit_score", best, initials or None)
+
     def _on_account_succeeded(self, op, result):
+        if op in ("get_field_test_highscore", "field_test_submit_score"):
+            if isinstance(result, dict) and "highscore" in result:
+                self._heal_field_test(result)
+            return
         if op == "award_run":
             self._on_award_answer(result)
         elif op in ("academy_complete_level", "academy_reset"):
             self._on_academy_answer(op, result)
         elif op == "record_location":
             log.debug("run location: %s", (result or {}).get("status"))
+            self._on_location_answer((result or {}).get("status"))
         elif op == "claim_reward":
             self._on_reward_answer(result)
         elif op == "reset_reward":
@@ -1243,6 +1449,7 @@ class AccountMixin:
         elif op == "record_feature_run":
             self._on_feature_run_answer(result)
         elif op in _STATUS_OPS and isinstance(result, dict) and "profile" in result:
+            self._apply_saved_choice(op, result)
             self._set_account_status(result)
             if op in _LOGIN_OPS:
                 agreed = self.privacy_agreed_version()
@@ -1255,7 +1462,8 @@ class AccountMixin:
                 self._heal_lost_points(result)
                 self._send_pending_awards()
                 self._claim_pending_reward()
-                self._send_earlier_locations()
+                if not result.get("identity_only"):
+                    self._send_earlier_locations()
                 # a login = CWatM GUI is used: record the point decay due, restart the
                 # clock (the answer is a status - handled just above) and send the
                 # privacy notice the user agreed to (the proof of consent)
@@ -1264,6 +1472,12 @@ class AccountMixin:
                 else:
                     self.account_worker().submit("touch_activity")
             if op == "touch_activity":
+                # the login itself only names the user: this is the service's first answer
+                self._heal_lost_points(result)
+                self._send_pending_awards()
+                self._send_earlier_locations()
+                self._heal_field_test()
+                self._refresh_account_window(result)
                 note = decay_message(result)
                 if note:
                     self._account_note(note)
@@ -1300,7 +1514,8 @@ class AccountMixin:
                 self._clear_account()
             return
         if op == "record_location":
-            log.info("run location not recorded: %s", code)   # best-effort, no retry
+            log.info("run location not recorded: %s", code)   # again at a later login
+            self._on_location_answer(None)
             return
         if op == "record_feature_run":
             self._on_feature_run_failed(code)

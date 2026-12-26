@@ -263,6 +263,19 @@ class _FakeMainWindow:
         return self.worker
 
 
+def test_a_game_closed_before_the_service_answers_keeps_its_score(qapp, field_settings,
+                                                                  initials):
+    mw = _FakeMainWindow()
+    kept = []
+    mw.field_test_remembered = lambda: (0, "")
+    mw.remember_field_test = lambda score, initials=None: kept.append(score)
+    win = ft.BasinFieldTestWindow(main_window=mw)
+    _hit(win)                                        # no answer from the service yet
+    assert kept[-1] == 1000                          # on this computer at once
+    _close(qapp, win)
+    assert mw.worker.submitted.count(("field_test_submit_score", 1000, None)) == 1
+
+
 def test_logged_in_record_and_own_best_from_the_account(qapp, field_settings, initials):
     mw = _FakeMainWindow()
     win = ft.BasinFieldTestWindow(main_window=mw)

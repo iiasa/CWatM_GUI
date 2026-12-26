@@ -116,6 +116,9 @@
   count), the field is computed as `StepStart + (N-1)` days, matching CWatM's
   `datetoInt` convention (StepStart = timestep 1). See `date_manager.py`.
 - **Auto-population**: dates are extracted from the configuration file on parse.
+- **Calendar**: a click on a date opens it. **‹ / ›** step a month, **« / »** a year,
+  **Today** jumps to today. A click on a day only selects it; **OK** (or a double-click) takes it
+  over, **Cancel** leaves the date as it was.
 
 ### Smart Run Functionality
 - **Change Detection**: only updates/saves when values actually changed.
@@ -372,7 +375,7 @@ and shows what is inside:
 The catchment on an OpenStreetMap map (EPSG:4326): the `ups.nc` river network and the
 green mask overlay, numbered red gauge pins, a blue mask-start pin. Click to read
 coordinates/area; create/copy the mask and gauges; overlay a GeoJSON (**Load JSON**);
-fade the OSM basemap with the transparency slider.
+fade between data and map with the **Data ↔ Terrain** slider on the map.
 
 ### Excel editor (Tools ▸ Excel Crops/Reservoirs)
 Edit the settings `Excel_settings_file` in a table that **reproduces the Excel cell
@@ -551,7 +554,7 @@ Precipitation, Rain, Snow, Snowmelt, Glacier melt, Runoff, Actual ET, Discharge)
 #### Annual bars (Analyse ▸ Watercycle ▸ Annual bars)
 The components of a **daily** WaterCycle or WaterBalance csv summed per **complete
 year** of the slider period: **one stacked column per year** in mm/year (a storage is
-stacked as its annual mean in mm). Same colours and the same **⚙ gear** as Mean Weekly
+stacked as its annual mean in mm), in colour-blind safe colours. The same **⚙ gear** as Mean Weekly
 Fluxes, with its own remembered choice (default: Surface Runoff, Interflow, Baseflow —
 how the runoff splits, year by year).
 
@@ -657,7 +660,12 @@ the Analyse windows for you, and take a picture of a window to see what you see.
 ### Plugins (Configure ▸ Plugins…, the Plugins menu)
 Plugins add their own entries to the GUI. They start a few seconds after the GUI opens,
 so they never slow down the start.
-- **Discharge at a station** comes with the GUI. In the Plugins menu, *Discharge table*
+- Eight plugins come with the GUI: *Low flow analysis* and *Report export* (Word reports),
+  *Map animator* and *Map animator2* (animated 3D river maps in the browser), *Discharge at a
+  station*, *Explain that line* and *Explain the result* (through Claude Code, with your own
+  Claude login) and *Mascot tips*. The manual (Help ▸ CWatM GUI Documentation, chapter 17)
+  describes them.
+- **Discharge at a station**: in the Plugins menu, *Discharge table*
   lists every station of every `discharge*.csv` in PathOut (for example from
   `OUT_TSS_Daily = discharge`): the period and the mean, lowest and highest discharge in
   m³/s. *Open newest discharge file* shows the newest one in the Timeseries window. After
@@ -720,18 +728,19 @@ so they never slow down the start.
 2. Optionally change where the result CSV is written (default `<PathOut>/check_cwatm1.csv`).
 3. Optionally select a discharge NetCDF file for comparison.
 4. Optionally **Restore settings from discharge map** — opens it in *Restore settingsfile*.
-5. Run the check (CWatM check mode); it runs in the background, with its output in the
+5. **Mind the results in PathOut**: the check overwrites the output files of an earlier run
+   there. Enter another PathOut and save first if you want to keep them. The GUI asks before
+   it starts when PathOut holds results.
+6. Run the check (CWatM check mode); it runs in the background, with its output in the
    log pane and an elapsed-time counter.
-6. Review the results: problem rows are tinted and counted, **Select trouble** isolates
+7. Review the results: problem rows are tinted and counted, **Select trouble** isolates
    them, and a double-click jumps to that key in the settings file.
 
 ## User Interface Layout
 
 ### Top
-- **Banner**: CWatM icon + "CWatM GUI" title, centered "The Community Water Model User
-  Interface", IIASA logo.
-- **Menu bar** (below the banner), in three groups — running CWatM │ analysing results
-  │ help:
+- **Banner**: the CWatM logo and title, and the IIASA emblem.
+- **Menu bar** (below the banner), in groups:
   - **File** — Load, Reload, Save, Save As, Change Working Dir, the 6 recent files, Exit.
   - **Settings** — View · Find & Replace · Edit · Bookmarks & Changes · Check & Compare.
   - **Tools** — *Basin & Gauges* (Show Basin, Set max Gauge) · *Outputs* (Create PathOut
@@ -739,12 +748,13 @@ so they never slow down the start.
     *Setup & Data* (Change Options, Excel Crops/Reservoirs, Check Data, Restore
     settingsfile).
   - **RUN CWATM** — Run CWATM, Run CWatM + error message, Journal of Runs, Windowed Run
-    CWatM, Batch Run…, Create batch.
-  - **Configure** — Preferences…
+    CWatM, Batch Run…, Run CWatM on Accelerator…, Create batch.
+  - **Configure** — Preferences…, Plugins…
   - **Analyse** — see *The Analyse menu* above.
+  - **Plugins** — one sub-menu per running plugin, see *Plugins* above.
   - **CWatM Academy** — a button, not a menu.
-  - **Help** — this documentation, the feature tour, FAQ, the account privacy notice, the
-    CWatM homepage.
+  - **Help** — the documentation, the feature tour, FAQ, Writing plugins, the privacy policy,
+    the CWatM homepage and the GUI forum.
   - **Info** — About CWatM (with the GitHub branch and commit of the CWatM inside the
     GUI), World Map, and — when logged in — the Leaderboard.
 
@@ -764,12 +774,13 @@ so they never slow down the start.
     date picker style, the date timeline, auto-bookmark on change, and **Use Tabs**
     (the settings-file tabs, Expert level only). Advanced and Expert are bought in
     the **Shop** - or tick *Cheat* on the Account page.
-  - **Account** — stay logged in, count my runs, count where my runs happen (anonymous,
-    optional), and the **Cheat** tick (all skill levels for this session, no purchase needed).
   - **Run History** — where the Journal of Runs is kept and for how long.
-  - **Account** — stay logged in, count my runs, reset the MODFLOW reward.
+  - **Account** — stay logged in, count my runs, show me on the leaderboard, count where my
+    runs happen (anonymous, optional), the **Cheat** tick (all skill levels, no purchase
+    needed) and the reset of the MODFLOW reward.
   - **CWatM Academy** — open the Academy at every start, and link its progress to your
     login (then it continues on any computer and each finished level earns points).
+  - **Claude** — let Claude read and control the GUI (off by default).
 
   Nothing changes while you are clicking around: **Apply** puts the current page's
   choices into effect and keeps the window open, **OK** applies them and closes, and
@@ -779,8 +790,7 @@ so they never slow down the start.
   Français, Español, Italiano, Magyar, Română, Srpski, Hrvatski, Slovenčina, Български,
   Čeština, Українська or 简体中文 (Simplified Chinese).
   Menus, menu items, buttons, labels and tooltips change at once, and the choice is
-  remembered for the next start. Messages, window titles and the settings file itself
-  stay in English.
+  remembered for the next start. The settings file itself stays in English.
 - **Colour modes** (Preferences ▸ Display ▸ Mode): switch the whole GUI between **Normal**
   (classic light), **Dark Mode**, and **Mikhail** (black background with amber
   font, CRT style). The choice applies immediately — including the settings
@@ -801,15 +811,16 @@ so they never slow down the start.
   other follows, and both are remembered for the next session.
 
 ### Control Panel (Left Side)
-- "Loaded: …" filename label (left-aligned, slightly larger font).
-- Date input fields with validation (Start / Spin / End Date).
-- PathOut and MaskMap input fields (changes auto-apply to content in memory).
-- **CWatM Output Area**: left-aligned scrollable display (taller box; max width capped
-  at the End Date field), text selectable/copyable.
-- **Progress Clock**: centred/left **below** the output box.
+- "Loaded: …" with the file name and the title, and the working directory below it.
+- One card with the Start / Spin / End dates (each with a calendar button) and the MaskMap,
+  Gauges, PathOut and Excel fields; changes auto-apply to the content in memory.
+- Beside them a **small map** of the basin with the gauges, its area and the days of the run. A
+  click opens Show Basin; the handle **‹ / ›** slides the map out and in.
+- **CWatM Output Area**: the log of the run; its text can be selected and copied.
+- **Progress Clock** and live discharge sparkline **below** the output box.
 
 ### Text Display Area (Right Side)
-- Button row above the editor: Save · Save As · Fold All · Unfold All · Top · Down ·
+- Row of icon buttons above the editor (hover one to read its name): Save · Save As · Fold All · Unfold All · Top · Down ·
   **Font+** / **Font-** (grow/shrink the settings-file font one step; the same setting
   as Preferences ▸ Display ▸ *Font size of settingsfile*) · the coloured skill-level
   button.

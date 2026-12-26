@@ -211,5 +211,19 @@ computer remembers - the durable list
 `account_points_log.json` plus the qualifying runs of the Journal of Runs - and, when the
 service shows fewer, sends the missing setups again (one point per distinct setup, daily limit
 applies, so a long backlog finishes over the following starts). **Preferences ▸ Account ▸
-Re-send my runs from the Journal** does the same on demand. Purchases, profile and Academy
+Re-send my runs from the Journal** does the same on demand. The own best **Field Test** score
+(`account/field_test/<user>`, `_heal_field_test`) is sent again the same way, and with it the
+record of all users when that is lower. The remembered score is **signed**
+(`_field_test_signature`, HMAC over user + score + initials): an entry without a valid signature
+counts as none, so a number typed into the registry is not sent. The key is in the code - this
+stops a simple edit, not someone who reads the source. Purchases and Academy
 progress are not healed this way.
+
+A login answer (`restore` / `login`) only names the user (`identity_only`) and is filled with the
+last known points (`account/last_points/<user>`, `_last_points` - display only); the service's first
+answer is `touch_activity`, so healing and earlier locations wait for it. The **profile choices**
+(leaderboard, name, country, run locations) are remembered per user in QSettings
+`account/profile_choice/<user>` (`AccountMixin._apply_saved_choice`): shown until the service has
+answered, and sent again when it lost the profile (`profile_forgotten`, read **before** `/touch`
+writes the privacy version) or never got the last change (`pending`). Otherwise the service's
+profile wins, so a consent withdrawn on another computer is never switched on again.

@@ -34,7 +34,11 @@ import threading
 import time
 
 _STATUS_TIMEOUT_S = 30
-_WAKE_TIMEOUT_S = 150          # a sleeping service takes 1-2 minutes to wake
+# No request waits longer for its answer: the waiting for a sleeping service (1-2 minutes)
+# is done by ``_wake_service``, and a request whose connection hangs is sent once more
+# instead of holding every later one (a finished run stayed at "+1" for minutes).
+_WAKE_TIMEOUT_S = 30
+_CLAIM_TIMEOUT_S = 20          # the service answers within ~10 s (its identity check)
 # An Accelerator app that slept (no visitor for IDLE_TIMEOUT_MINUTES of its job config) is
 # not started by a plain request: the wkube gateway answers every path with an HTML 503
 # "Starting your app" page, and only that page's script starts the app - it POSTs the
@@ -182,11 +186,22 @@ def _translate(exc):
     return AccountError(code, str(exc), detail=repr(exc))
 
 
+def _profile_forgotten(me):
+    """The service has no profile for this user: new to it, or lost when it restarted. A
+    profile somebody saved holds the agreed privacy version, also with every tick off."""
+    profile = me.get("profile")
+    return (isinstance(profile, dict) and "privacy_version" in profile
+            and not any(profile.get(k) for k in ("privacy_version", "display_name", "country",
+                                                 "show_on_leaderboard", "share_locations")))
+
+
 class AcceleratorAccountClient:
     def __init__(self, remember=True):
         self._remember = bool(remember)
 
     # ---- settings ------------------------------------------------------------------
+    _me = None                              # who is logged in (Accelerator's answer)
+
     def set_remember(self, remember):
         """Stay logged in across GUI restarts - or forget the stored token now."""
         self._remember = bool(remember)
@@ -195,11 +210,14 @@ class AcceleratorAccountClient:
 
     # ---- identity ------------------------------------------------------------------
     def _status(self):
-        """The logged-in user as the status dict the UI reads (no points yet)."""
-        try:
-            me = auth.who_am_i()
-        except auth.AcceleratorAuthError as exc:
-            raise _translate(exc) from exc
+        """The logged-in user as the status dict the UI reads (no points yet:
+        ``identity_only`` until the points service has answered)."""
+        me = self._me                       # asked once per login: saves a request each time
+        if me is None:
+            try:
+                me = self._me = auth.who_am_i()
+            except auth.AcceleratorAuthError as exc:
+                raise _translate(exc) from exc
         name = (me.get("full_name") or me.get("email") or "").strip() or "Account"
         return {
             "profile": {"username": name, "full_name": me.get("full_name") or "",
@@ -209,16 +227,19 @@ class AcceleratorAccountClient:
             "roles": me.get("roles") or [],
             "earned_points": 0, "balance": 0,
             "badges": [], "purchases": [], "next_badge": None,
+            "identity_only": True,
         }
 
     def restore(self):
         """Log in again from the stored login - ``None`` when none is stored."""
+        self._me = None
         if not auth.is_logged_in():
             return None
         return self._status()
 
     def login(self, code):
         """Redeem the code from the Accelerator login page and return the status."""
+        self._me = None
         try:
             auth.redeem_device_code((code or "").strip())
         except auth.AcceleratorAuthError as exc:
@@ -226,6 +247,7 @@ class AcceleratorAccountClient:
         return self._status()
 
     def logout(self):
+        self._me = None
         auth.logout()
 
     def get_status(self):
@@ -237,7 +259,12 @@ class AcceleratorAccountClient:
         privacy notice the user agreed to at the login (kept as the proof of consent).
         The status, plus ``decayed_points`` / ``inactive_weeks``."""
         body = {"privacy_version": privacy_version} if privacy_version else {}
-        return self._merged(self._call("POST", "/touch", body, _WAKE_TIMEOUT_S))
+        # /touch writes the agreed version into the profile, so whether the service lost
+        # the profile can only be seen before it
+        forgotten = _profile_forgotten(self._call("GET", "/me", timeout=_WAKE_TIMEOUT_S))
+        status = self._merged(self._call("POST", "/touch", body, _WAKE_TIMEOUT_S))
+        status["profile_forgotten"] = forgotten
+        return status
 
     # ---- the points service --------------------------------------------------------
     def _call(self, method, path, body=None, timeout=_STATUS_TIMEOUT_S, public=False):
@@ -294,6 +321,8 @@ class AcceleratorAccountClient:
     @staticmethod
     def _apply_points(status, me):
         """Merge the service's view (points, badges, purchases, profile settings)."""
+        status.pop("identity_only", None)
+        status["profile_forgotten"] = _profile_forgotten(me)
         for key in ("earned_points", "counted_runs", "balance", "badges", "next_badge",
                     "ladder", "purchases", "last_decay"):
             if key in me:
@@ -349,7 +378,7 @@ class AcceleratorAccountClient:
         meta = meta or {}
         return self._call("POST", "/claim",
                           {"settings_hash": meta.get("settings_hash"),
-                           "timesteps": meta.get("timesteps")}, _WAKE_TIMEOUT_S)
+                           "timesteps": meta.get("timesteps")}, _CLAIM_TIMEOUT_S)
 
     # ---- the user's data: export and deletion ---------------------------------------------
     def export_data(self):

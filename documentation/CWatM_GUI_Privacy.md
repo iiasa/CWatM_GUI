@@ -1,6 +1,6 @@
 # CWatM GUI - privacy policy
 
-**Version 2026-12-20 (DRAFT 11)** - covers the whole application (Part A) and the optional
+**Version 2026-12-26 (DRAFT 12)** - covers the whole application (Part A) and the optional
 CWatM account (Part B)
 
 > **Draft - not yet approved.** This policy describes what the CWatM GUI and the CWatM points
@@ -192,6 +192,14 @@ further reports. Your own location is **not** stored or shown anywhere.
   Credential Manager** (on Linux the desktop keyring) - never in a plain file.
 - The settings *Stay logged in* and *Count my full CWatM runs*, the version of this notice
   you agreed to, and the name of the last logged-in user (CWatM GUI settings).
+- A copy of the profile choices you saved - leaderboard yes / no, display name, country, run
+  locations yes / no (CWatM GUI settings) - so your ticks stay as you set them. If the points
+  service has lost your profile, the copy is sent to it again. *Reset my CWatM history*
+  deletes the copy on this computer.
+- A copy of your last points, droplets, badges and purchases (CWatM GUI settings), shown
+  after a login until the points service has answered.
+- Your best Field Test score and its initials (CWatM GUI settings), sent again when the
+  points service has lost them.
 - A copy of the list of Shop items you own (CWatM GUI settings), so a missing connection
   does not take a bought level away. It is only a copy - the points service decides what
   you own.

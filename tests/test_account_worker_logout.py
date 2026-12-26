@@ -55,3 +55,14 @@ def test_a_failing_logout_is_reported(qapp, monkeypatch):
     w.submit("logout")
     qapp.processEvents()
     assert got and got[0][:2] == ("failed", "logout")
+
+
+def test_an_open_window_does_not_wait_behind_the_background_requests(qapp):
+    from src.gui.utils.account_worker import AccountWorker
+    w = AccountWorker()
+    for op in ("award_run", "record_location", "award_run", "get_field_test_highscore"):
+        w.submit(op)
+    w.stop()
+    items = [w._queue.get()[2] for _ in range(5)]
+    assert [i and i[0] for i in items] == ["get_field_test_highscore", "award_run",
+                                           "record_location", "award_run", None]

@@ -260,17 +260,31 @@ class TestPointsService:
         f = service(FakeResponse(200, {**self.ME, "status": "active", "decayed_points": 3,
                                        "inactive_weeks": 2}))
         res = AAC.AcceleratorAccountClient().touch_activity()
-        assert f.calls[0][:2] == ("POST", "https://points.example/touch")
-        assert f.calls[0][3] == AAC._WAKE_TIMEOUT_S
+        assert f.calls[0][:2] == ("GET", "https://points.example/me")   # profile lost?
+        assert f.calls[1][:2] == ("POST", "https://points.example/touch")
+        assert f.calls[0][3] == f.calls[1][3] == AAC._WAKE_TIMEOUT_S
         assert res["decayed_points"] == 3 and res["inactive_weeks"] == 2
         assert res["profile"]["username"] == "SMILOVIC Mikhail"     # still a status
 
     def test_touch_sends_the_agreed_privacy_version(self, service):
         f = service(FakeResponse(200, self.ME))
         AAC.AcceleratorAccountClient().touch_activity("2026-11-30-draft6")
-        assert f.calls[0][2] == {"privacy_version": "2026-11-30-draft6"}
+        assert f.calls[1][2] == {"privacy_version": "2026-11-30-draft6"}
         AAC.AcceleratorAccountClient().touch_activity()
-        assert f.calls[1][2] == {}
+        assert f.calls[3][2] == {}
+
+    def test_a_lost_profile_is_told_from_one_with_every_tick_off(self):
+        blank = {"show_on_leaderboard": False, "display_name": "", "country": "",
+                 "share_locations": False, "privacy_version": "", "academy_completed": []}
+        assert AAC._profile_forgotten({"profile": blank})
+        assert not AAC._profile_forgotten({"profile": {**blank, "privacy_version": "x"}})
+        assert not AAC._profile_forgotten({"profile": {}}) and not AAC._profile_forgotten({})
+
+    def test_the_login_alone_is_marked_as_identity_only(self, service):
+        service(FakeResponse(200, self.ME))
+        client = AAC.AcceleratorAccountClient()
+        assert client.restore()["identity_only"]
+        assert "identity_only" not in client.get_status()
 
     def test_export_and_delete(self, service, fake):
         f = service(FakeResponse(200, {"account_id": 315, "status": "deleted"}))
@@ -296,7 +310,7 @@ class TestPointsService:
         method, url, body, timeout, _h = f.calls[0]
         assert (method, url.endswith("/claim")) == ("POST", True)
         assert body == {"settings_hash": "a" * 64, "timesteps": 365}
-        assert timeout == AAC._WAKE_TIMEOUT_S
+        assert timeout == AAC._CLAIM_TIMEOUT_S
 
     @pytest.mark.parametrize("response,code", [
         (FakeResponse(401, {}), "session_expired"),

@@ -62,3 +62,21 @@ def test_nobody_else_gets_in(saver):
     assert post(f"{other}/put/{to['id']}", b"x")[0] == 404
     saver.forget("p")                                   # the plugin was turned off
     assert post(url + "/ask", b"a.mp4")[0] == 404
+
+
+@pytest.mark.parametrize("path, origin, status", [
+    ("/ask", "https://example.com", b" 403 "), ("/put/wrong", "null", b" 404 ")])
+def test_a_refusal_arrives_when_the_body_comes_late(saver, path, origin, status):
+    """Closing with the body unread made Windows cut the connection before the answer."""
+    import socket
+    import time
+    from urllib.parse import urlsplit
+    to = urlsplit(saver.address("p", "D:/runs"))
+    with socket.create_connection((to.hostname, to.port), timeout=10) as s:
+        s.sendall(f"POST {to.path}{path} HTTP/1.1\r\nHost: x\r\nOrigin: {origin}\r\n"
+                  "Content-Length: 5\r\n\r\n".encode())
+        time.sleep(0.3)
+        s.sendall(b"a")
+        time.sleep(0.1)
+        s.sendall(b".mp4")
+        assert status in s.recv(100)

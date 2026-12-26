@@ -3848,3 +3848,75 @@ La elección se recuerda.","取消勾选即可从页面移除该旭日图。
 1481,Uninstall the plugin {name}? Its folder is deleted. To install it again you need its plugin file ({file}).,"Das Plugin {name} deinstallieren? Sein Ordner wird gelöscht. Um es wieder zu installieren, brauchen Sie seine Plugin-Datei ({file}).",Disinstallare il plugin {name}? La sua cartella viene eliminata. Per reinstallarlo serve il suo file di plugin ({file}).,Eltávolítja a(z) {name} bővítményt? A mappája törlődik. Az újratelepítéshez a bővítményfájlra van szükség ({file}).,Dezinstalați pluginul {name}? Dosarul său va fi șters. Pentru a-l reinstala aveți nevoie de fișierul pluginului ({file}).,Deinstalirati dodatak {name}? Njegova fascikla se briše. Za ponovnu instalaciju potreban je fajl dodatka ({file}).,Deinstalirati dodatak {name}? Njegova mapa se briše. Za ponovnu instalaciju potrebna je datoteka dodatka ({file}).,Odinštalovať doplnok {name}? Jeho priečinok sa odstráni. Na opätovnú inštaláciu potrebujete jeho súbor doplnku ({file}).,"Да се деинсталира ли плъгинът {name}? Папката му ще бъде изтрита. За да го инсталирате отново, ви трябва файлът на плъгина ({file}).",Odinstalovat doplněk {name}? Jeho složka bude smazána. K opětovné instalaci potřebujete jeho soubor doplňku ({file}).,"Видалити плагін {name}? Його теку буде видалено. Щоб встановити його знову, потрібен файл плагіна ({file}).","Désinstaller le plugin {name} ? Son dossier est supprimé. Pour le réinstaller, il vous faut son fichier de plugin ({file}).",¿Desinstalar el complemento {name}? Se elimina su carpeta. Para volver a instalarlo necesita su archivo de complemento ({file}).,卸载插件 {name}？其文件夹将被删除。重新安装需要其插件文件（{file}）。
 1482,Plugin {name} installed,Plugin {name} installiert,Plugin {name} installato,{name} bővítmény telepítve,Pluginul {name} a fost instalat,Dodatak {name} je instaliran,Dodatak {name} je instaliran,Doplnok {name} bol nainštalovaný,Плъгинът {name} е инсталиран,Doplněk {name} byl nainstalován,Плагін {name} встановлено,Plugin {name} installé,Complemento {name} instalado,插件 {name} 已安装
 1483,Plugin file saved: {path},Plugin-Datei gespeichert: {path},File del plugin salvato: {path},Bővítményfájl mentve: {path},Fișierul pluginului a fost salvat: {path},Fajl dodatka je sačuvan: {path},Datoteka dodatka je spremljena: {path},Súbor doplnku bol uložený: {path},Файлът на плъгина е записан: {path},Soubor doplňku byl uložen: {path},Файл плагіна збережено: {path},Fichier du plugin enregistré : {path},Archivo del complemento guardado: {path},插件文件已保存：{path}
+1484,"The check runs one day of the model and overwrites the results of an earlier run in PathOut:
+{path}
+
+To keep them, choose Cancel, enter another PathOut and save.
+
+Start the check anyway?","Die Prüfung rechnet einen Tag des Modells und überschreibt die Ergebnisse eines früheren Laufs in PathOut:
+{path}
+
+Um sie zu behalten, wählen Sie Abbrechen, geben einen anderen PathOut ein und speichern.
+
+Prüfung trotzdem starten?","Il controllo esegue un giorno del modello e sovrascrive i risultati di un'esecuzione precedente in PathOut:
+{path}
+
+Per conservarli, scegli Annulla, inserisci un altro PathOut e salva.
+
+Avviare comunque il controllo?","Az ellenőrzés a modell egy napját futtatja, és felülírja egy korábbi futás eredményeit a PathOut mappában:
+{path}
+
+A megtartásukhoz válassza a Mégse gombot, adjon meg másik PathOut értéket, és mentsen.
+
+Mégis elindítja az ellenőrzést?","Verificarea rulează o zi a modelului și suprascrie rezultatele unei rulări anterioare din PathOut:
+{path}
+
+Pentru a le păstra, alegeți Anulare, introduceți alt PathOut și salvați.
+
+Porniți totuși verificarea?","Provera izvršava jedan dan modela i prepisuje rezultate ranijeg pokretanja u PathOut:
+{path}
+
+Da biste ih zadržali, izaberite Otkaži, unesite drugi PathOut i sačuvajte.
+
+Ipak pokrenuti proveru?","Provjera izvršava jedan dan modela i prepisuje rezultate ranijeg pokretanja u PathOut:
+{path}
+
+Da biste ih zadržali, odaberite Odustani, unesite drugi PathOut i spremite.
+
+Ipak pokrenuti provjeru?","Kontrola spustí jeden deň modelu a prepíše výsledky skoršieho behu v PathOut:
+{path}
+
+Ak ich chcete ponechať, zvoľte Zrušiť, zadajte iný PathOut a uložte.
+
+Napriek tomu spustiť kontrolu?","Проверката изпълнява един ден от модела и презаписва резултатите от по-ранно изпълнение в PathOut:
+{path}
+
+За да ги запазите, изберете Отказ, въведете друг PathOut и запишете.
+
+Да се стартира ли проверката въпреки това?","Kontrola spustí jeden den modelu a přepíše výsledky dřívějšího běhu v PathOut:
+{path}
+
+Chcete-li je zachovat, zvolte Zrušit, zadejte jiný PathOut a uložte.
+
+Přesto spustit kontrolu?","Перевірка виконує один день моделі та перезаписує результати попереднього запуску в PathOut:
+{path}
+
+Щоб зберегти їх, виберіть Скасувати, введіть інший PathOut і збережіть.
+
+Усе одно запустити перевірку?","La vérification exécute un jour du modèle et écrase les résultats d'une exécution précédente dans PathOut :
+{path}
+
+Pour les conserver, choisissez Annuler, saisissez un autre PathOut et enregistrez.
+
+Lancer quand même la vérification ?","La comprobación ejecuta un día del modelo y sobrescribe los resultados de una ejecución anterior en PathOut:
+{path}
+
+Para conservarlos, elija Cancelar, introduzca otro PathOut y guarde.
+
+¿Iniciar la comprobación de todos modos?","检查会运行模型一天，并覆盖 PathOut 中先前运行的结果：
+{path}
+
+如要保留，请选择取消，输入另一个 PathOut 并保存。
+
+仍要开始检查吗？"
+1485,This level is not available yet,Dieses Level ist noch nicht verfügbar,Questo livello non è ancora disponibile,Ez a szint még nem érhető el,Acest nivel nu este încă disponibil,Ovaj nivo još nije dostupan,Ova razina još nije dostupna,Táto úroveň ešte nie je dostupná,Това ниво все още не е налично,Tato úroveň zatím není dostupná,Цей рівень ще недоступний,Ce niveau n'est pas encore disponible,Este nivel aún no está disponible,此级别尚未开放

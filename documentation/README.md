@@ -14,8 +14,8 @@ the command line.
 
 ## Key benefits
 
-- **Menu-driven** interface (File · Settings · Tools · RUN CWATM · Configure · Analyse ·
-  CWatM Academy · Help · Info).
+- **Menu-driven** interface (File · Settings · Tools · RUN CWATM · Analyse · Plugins ·
+  Configure · CWatM Academy · Help · Info).
 - Live settings editing with syntax highlighting, collapsible sections and tabs for
   several settings files at once.
 - Integrated model execution with a progress clock, live discharge sparkline and
@@ -24,7 +24,9 @@ the command line.
   dependencies, output-keyword grammar, forcing coverage), gauges-in-basin and PathOut
   checks, and **Check Data**.
 - Result analysis without leaving the GUI: basin map, NetCDF maps, timeseries,
-  water-balance sunburst and Sankey flow diagram.
+  water-balance sunburst, Sankey flow diagram and full water balance.
+- **Plugins** (low-flow analysis, Word reports, animated river maps, …), and Claude can work
+  with the running GUI if you allow it.
 
 **Target audience:** researchers, hydrologists, water-resource managers and students
 working with the CWatM hydrological model.
@@ -51,24 +53,11 @@ windows blank rather than failing loudly.
 
 ## Interface at a glance
 
-```
-[banner: CWatM GUI · "The Community Water Model User Interface" · IIASA]
-[menu bar: File Settings Tools RUN CWATM Configure │ Analyse │ CWatM Academy  Help Info  ⋮]
-┌ left control panel ─────────────┬ right editor panel ───────────────┐
-│ Loaded: <file>          Title   │ Save  Save As  Fold All  Unfold    │
-│ Start / Spin / End Date         │ All  Top  Down  Font+ Font- Level  │
-│ date timeline                   ├ tab bar (one per settings file) ───┤
-│ PathOut / MaskMap / Gauges      │ syntax-highlighted settings text   │
-│ RUN CWatM  + warning label      │ with foldable sections + gutter    │
-│ output box                      │                                    │
-│ progress clock · sparkline      │                                    │
-└─────────────────────────────────┴────────────────────────────────────┘
-```
+![The main window with a settings file loaded](figures/screenshot_loaded.png)
 
-The GUI is menu-driven: the former **Load Text, Actualize, Options, Show Basin, Check
-Data** buttons and the **Write output** checkbox were moved into menus (Actualize was
-removed — field changes now auto-apply). **Save / Save As / Fold All / Unfold All /
-Top / Down** and **RUN CWatM** remain as buttons *and* menu items.
+Left: the run (dates, MaskMap, Gauges, PathOut, Excel, a small map of the basin), the RUN
+button, the output box, the progress clock and the live discharge. Right: the settings file,
+one tab per file, with a row of icon buttons above it. Everything else is in the menus.
 
 ## Menus (summary)
 
@@ -76,13 +65,14 @@ Top / Down** and **RUN CWatM** remain as buttons *and* menu items.
 |------|-------------------|
 | **File** | Load .ini (Ctrl+O), Reload (Ctrl+L), Save .ini (Ctrl+S), Save As (Ctrl+Alt+S), Change Working Dir, recent files, Exit |
 | **Settings** | Fold All (Alt+0), Unfold All (Alt+Shift+0), Top (Alt+T), Down (Alt+D), Find (Ctrl+F), Find next/previous (F3 / Shift+F3), Replace (Ctrl+H), Undo (Ctrl+Z), Redo (Ctrl+Y), Bookmarks (Ctrl+F2, F2, Shift+F2, Ctrl+Shift+F2), Goto last change (F5), Check settingsfile (F4), Compare settings, Compare Tab (F8, Expert only) |
-| **Tools** | Show Basin, Set max Gauge · Create PathOut Folder, Add output Watercycle, Add output variables · Change Options, Excel Crops/Reservoirs, Check Data, Restore settingsfile |
-| **RUN CWATM** | Run CWATM (Ctrl+R), Journal of Runs, Windowed Run CWatM, Batch Run… |
-| **Configure** | Preferences… (Ctrl+, — every GUI setting; also the ⋮ button in the menu bar's right corner) |
-| **Analyse** | Open PathOut Folder, Output Explorer, Timeseries, NetCDF, Watercycle, Flow Diagram |
+| **Tools** | Show Basin, Set max Gauge · Create PathOut Folder, Add output Watercycle, Add output WaterBalance, Add output variables · Change Options, Excel Crops/Reservoirs, Check Data, Restore settingsfile |
+| **RUN CWATM** | Run CWATM (Ctrl+R), Run CWatM + error message, Journal of Runs, Windowed Run CWatM, Batch Run…, Run CWatM on Accelerator…, Create batch |
+| **Configure** | Preferences… (Ctrl+, — every GUI setting; also the ⋮ button in the menu bar's right corner), Plugins… |
+| **Analyse** | Open PathOut Folder, Output Explorer, Timeseries, NetCDF, Watercycle ▸ (Watercycle, Flow Diagram, Chord Analysis, Mean Weekly Fluxes, Annual bars), Full Waterbalance |
+| **Plugins** | one sub-menu per running plugin |
 | **CWatM Academy** | (a button, not a dropdown) the guided ten-level introduction |
-| **Help** | CWatM GUI Documentation, CWatM GUI Features, FAQ, CWatM Homepage |
-| **Info** | About CWatM |
+| **Help** | CWatM GUI Documentation, CWatM GUI Features, FAQ, Writing plugins, Privacy policy, CWatM Homepage, CWatM GUI Forum |
+| **Info** | About CWatM, World Map, Leaderboard (logged in) |
 
 Some entries are hidden at lower **skill levels** (Preferences ▸ Editor & Dates ▸ Skill
 of user): a Beginner does not see the advanced Tools/RUN/Analyse entries, and *Compare

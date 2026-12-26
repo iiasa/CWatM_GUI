@@ -782,10 +782,55 @@ class TestRunLocations:
         h._on_account_succeeded("restore", SHARING)          # consent: newest first, 2
         sent = [a for op, a, _k in h.fake.sent if op == "record_location"]
         assert sent == [(12.0, 45.0), (11.0, 45.0)]
+        for _ in sent:
+            h._on_account_succeeded("record_location", {"status": "recorded"})
         h.fake.sent.clear()
         h._on_account_succeeded("restore", SHARING)          # next login: the rest, once
         h._on_account_succeeded("restore", SHARING)
         assert [a for op, a, _k in h.fake.sent if op == "record_location"] == [(10.0, 45.0)]
+
+    @pytest.mark.parametrize("refused", ["daily_limit", "no_consent", None])
+    def test_a_refused_location_is_sent_again_at_a_later_login(self, host, monkeypatch, refused):
+        from src.gui.utils import account_runs
+        for n in range(2):
+            account_runs.record_confirmed("Blabla", {"settings_hash": f"h{n}"}, [10 + n, 45])
+        h = self._logged_in(host, SHARING)                   # both are sent: h1, then h0
+        h._on_account_succeeded("record_location", {"status": "recorded"})
+        if refused:
+            h._on_account_succeeded("record_location", {"status": refused})
+        else:
+            h._on_account_failed("record_location", "offline", "waking")
+        monkeypatch.setattr(h, "_utc_day", lambda: "2099-01-01")   # a full day: the next one
+        h._on_account_succeeded("restore", SHARING)
+        assert [a for op, a, _k in h.fake.sent if op == "record_location"] == [(10.0, 45.0)]
+
+    def test_no_more_locations_on_a_full_day(self, host, monkeypatch):
+        from src.gui.utils import account_runs
+        for n in range(2):
+            account_runs.record_confirmed("Blabla", {"settings_hash": f"h{n}"}, [10 + n, 45])
+        h = self._logged_in(host, SHARING)
+        for _ in range(2):
+            h._on_account_succeeded("record_location", {"status": "daily_limit"})
+        h._on_account_succeeded("restore", SHARING)
+        assert all(op != "record_location" for op, _a, _k in h.fake.sent)
+        monkeypatch.setattr(h, "_utc_day", lambda: "2099-01-01")         # the next day
+        h._on_account_succeeded("restore", SHARING)
+        assert len([1 for op, _a, _k in h.fake.sent if op == "record_location"]) == 2
+
+    def test_a_run_under_way_survives_closing_the_gui(self, host):
+        from src.gui.utils import account_runs
+        h = self._logged_in(host, STATUS)
+        h._on_run_recorded(_run())                           # no answer yet
+        assert len(account_runs.pending_for("Blabla")) == 1 and h._waiting_runs() == 1
+        h._on_account_succeeded("award_run", AWARDED)
+        assert account_runs.pending_for("Blabla") == [] and h._waiting_runs() == 0
+        assert h.fake.sent[-1][0] == "get_status"
+
+    def test_the_points_are_refreshed_when_the_first_answer_was_lost(self, host):
+        h = self._logged_in(host, STATUS)
+        h._on_run_recorded(_run())
+        h._on_account_succeeded("award_run", {"status": "same_settings"})
+        assert h.fake.sent[-1][0] == "get_status"
 
     def test_a_new_awarded_run_is_not_sent_again_as_an_earlier_one(self, host):
         h = self._logged_in(host, SHARING)
@@ -1362,6 +1407,23 @@ class TestNoPointIsLost:
         assert [k["settings_hash"] for k in known] == ["a" * 64]
         assert known[0]["timesteps"] == 60 and known[0]["gauge"] == [1.0, 2.0]
 
+    def _journal(self, monkeypatch, *steps):
+        entries = [dict(_run(), uid=f"j{n}", timesteps=n, settings_hash=f"{n:064d}")
+                   for n in steps]
+        monkeypatch.setattr(account_ui.run_ledger, "load_entries", lambda: entries)
+
+    def test_short_runs_never_start_a_recovery(self, h, monkeypatch):
+        account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
+        self._journal(monkeypatch, 10, 20)
+        h._on_account_succeeded("touch_activity", dict(STATUS, counted_runs=1))
+        assert all(op != "award_run" for op, _a, _k in h.fake.sent)
+
+    def test_only_the_extra_run_is_sent_when_nothing_was_lost(self, h, monkeypatch):
+        account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
+        self._journal(monkeypatch, 60)
+        h._on_account_succeeded("touch_activity", dict(STATUS, counted_runs=1))
+        assert [a[0] for op, a, _k in h.fake.sent if op == "award_run"] == ["j60"]
+
     def test_other_users_do_not_share_the_memory(self, h):
         account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
         assert account_ui.account_runs.confirmed_for("someone else") == []
@@ -1462,3 +1524,166 @@ class TestNoPointIsLost:
     def test_waiting_runs_show_on_the_button(self):
         assert account_button_text("logged_in", STATUS, waiting=2) == "Blabla · 1 pt (+2) · 💧1"
         assert account_button_text("logged_in", STATUS, waiting=0) == "Blabla · 1 pt · 💧1"
+
+
+class TestPointsAreThereAtOnce:
+    """After a login the last known points show until the points service answers."""
+    LOGIN = {"profile": {"username": "Blabla"}, "identity_only": True, "earned_points": 0,
+             "balance": 0, "badges": [], "purchases": [], "next_badge": None}
+
+    def test_the_last_points_and_purchases_show_with_the_name(self, host, monkeypatch):
+        monkeypatch.setattr(account_ui.account_config, "is_configured", lambda: True)
+        host._init_account()
+        host._on_account_succeeded("login", dict(self.LOGIN))
+        assert account_button_text("logged_in", host.account_status()) == "Blabla · …"
+        host._on_account_succeeded("touch_activity", dict(
+            _status_owning("advanced"), earned_points=49, balance=39))
+        host._on_account_succeeded("logout", None)
+        host._on_account_succeeded("login", dict(self.LOGIN))
+        assert account_button_text("logged_in", host.account_status()) \
+            == "Blabla · 49 pt · 💧39"
+        assert host.level_allowed("Advanced") and host.shop_visible()
+        host._on_account_failed("touch_activity", "offline", "waking")
+        assert host._cached_owned() == {"advanced"}      # not emptied by the login answer
+
+    def test_the_service_s_answer_replaces_them(self, host):
+        host._init_account()
+        host._on_account_succeeded("touch_activity", dict(STATUS, earned_points=49))
+        host._on_account_succeeded("login", dict(self.LOGIN))
+        host._on_account_succeeded("touch_activity", dict(STATUS, earned_points=50, balance=50))
+        assert "50 pt" in account_button_text("logged_in", host.account_status())
+
+
+class TestFieldTestScoreStays:
+    """The points service can lose its files at a restart; the own best comes back."""
+    def _login(self, host):
+        host._init_account()
+        host._on_account_succeeded("touch_activity", dict(STATUS))
+        return host
+
+    def _asked(self, host, op):
+        return [a for o, a, _k in host.fake.sent if o == op]
+
+    def test_a_lost_score_is_sent_again_with_its_initials(self, host):
+        h = self._login(host)
+        assert self._asked(h, "get_field_test_highscore") == []      # nothing to protect
+        h.remember_field_test(10500, "PB")
+        h.remember_field_test(300)                                   # lower: ignored
+        assert h.field_test_remembered() == (10500, "PB")
+        h._on_account_succeeded("touch_activity", dict(STATUS))      # the next login
+        assert len(self._asked(h, "get_field_test_highscore")) == 1
+        lost = {"highscore": 0, "initials": None, "record_score": 0}
+        h._on_account_succeeded("get_field_test_highscore", lost)
+        h._on_account_succeeded("get_field_test_highscore", lost)    # not in a loop
+        assert self._asked(h, "field_test_submit_score") == [(10500, "PB")]
+
+    def test_a_better_score_of_the_service_is_remembered(self, host):
+        h = self._login(host)
+        h.remember_field_test(100, "PB")
+        h._on_account_succeeded("get_field_test_highscore", {"highscore": 900, "initials": "XY"})
+        assert h.field_test_remembered() == (900, "XY")
+        assert self._asked(h, "field_test_submit_score") == []
+
+    @pytest.mark.parametrize("change", ["score", "initials", "no_signature", "other_user"])
+    def test_a_score_edited_on_this_computer_is_not_sent(self, host, change):
+        import json
+        h = self._login(host)
+        h.remember_field_test(100, "PB")
+        key = h._field_test_key()
+        entry = json.loads(h._settings.value(key))
+        if change == "score":
+            entry["score"] = 99999
+        elif change == "initials":
+            entry["initials"] = "XX"
+        elif change == "no_signature":
+            del entry["sig"]
+        else:                                          # copied from someone else's entry
+            from src.gui.components.account_ui import _field_test_signature
+            entry["sig"] = _field_test_signature(key + "x", 100, "PB")
+        h._settings.setValue(key, json.dumps(entry))
+        assert h.field_test_remembered() == (0, "")
+        h._on_account_succeeded("touch_activity", dict(STATUS))
+        h._on_account_succeeded("get_field_test_highscore", {"highscore": 0})
+        assert self._asked(h, "field_test_submit_score") == []
+        h.remember_field_test(50, "PB")                # a real score takes its place
+        assert h.field_test_remembered() == (50, "PB")
+
+    def test_a_reset_forgets_it(self, host):
+        h = self._login(host)
+        h.remember_field_test(100, "PB")
+        h._on_account_succeeded("reset_history", dict(STATUS))
+        assert h.field_test_remembered() == (0, "")
+
+
+class TestProfileChoicesStay:
+    """The leaderboard and run-location ticks survive a new login."""
+    ON = {"show_on_leaderboard": True, "share_locations": True,
+          "display_name": "Mo", "country": "Austria"}
+    OFF = {"show_on_leaderboard": False, "share_locations": False,
+           "display_name": "", "country": ""}
+
+    @staticmethod
+    def _status(profile=None, **extra):
+        return dict(STATUS, counted_runs=0,
+                    profile={"username": "Blabla", **(profile or {})}, **extra)
+
+    @staticmethod
+    def _updates(h):
+        return [k for op, _a, k in h.fake.sent if op == "update_profile"]
+
+    @pytest.fixture
+    def h(self, host):
+        host._init_account()
+        host._on_account_succeeded("login", self._status(identity_only=True))
+        host._on_account_succeeded("touch_activity", self._status(self.OFF))
+        host._submit_profile(**self.ON)
+        host._on_account_succeeded("update_profile", self._status(self.ON))
+        host._on_account_succeeded("logout", None)
+        host.fake.sent.clear()
+        return host
+
+    def test_shown_before_the_service_has_answered(self, h):
+        h._on_account_succeeded("login", self._status(identity_only=True))
+        assert h.account_show_on_leaderboard() and h.account_share_locations()
+        assert not self._updates(h)
+
+    def test_a_lost_profile_is_sent_again(self, h):
+        h._on_account_succeeded("touch_activity",
+                                self._status(self.OFF, profile_forgotten=True))
+        assert self._updates(h) == [self.ON] and h.account_share_locations()
+
+    def test_a_choice_changed_on_another_computer_wins(self, h):
+        h._on_account_succeeded("touch_activity", self._status(self.OFF))
+        assert not self._updates(h) and not h.account_share_locations()
+        h._on_account_succeeded("login", self._status(identity_only=True))
+        assert not h.account_share_locations()            # and is remembered
+
+    def test_unticking_before_the_answer_is_not_undone(self, h):
+        h._on_account_succeeded("login", self._status(identity_only=True))
+        h._submit_profile(share_locations=False)
+        h._on_account_succeeded("touch_activity",
+                                self._status(self.OFF, profile_forgotten=True))
+        assert all(u["share_locations"] is False for u in self._updates(h))
+
+    def test_a_failed_save_is_sent_at_the_next_login(self, h):
+        h._on_account_succeeded("login", self._status(identity_only=True))
+        h._submit_profile(country="Hungary")
+        h._on_account_failed("update_profile", "offline", "waking")
+        h.fake.sent.clear()
+        h._on_account_succeeded("touch_activity", self._status(self.ON))
+        assert self._updates(h) == [{**self.ON, "country": "Hungary"}]
+
+    def test_reset_forgets_the_choice(self, h):
+        h._on_account_succeeded("reset_history",
+                                self._status(self.OFF, profile_forgotten=True))
+        h._on_account_succeeded("touch_activity",
+                                self._status(self.OFF, profile_forgotten=True))
+        assert not self._updates(h) and not h.account_share_locations()
+
+    def test_runs_are_not_sent_again_before_the_service_has_answered(self, h):
+        account_ui.account_runs.record_confirmed("Blabla", {"settings_hash": "a" * 64})
+        h._healed_for = None
+        h._on_account_succeeded("login", self._status(identity_only=True))
+        assert not [1 for op, _a, _k in h.fake.sent if op == "award_run"]
+        h._on_account_succeeded("touch_activity", self._status(self.ON))
+        assert len([1 for op, _a, _k in h.fake.sent if op == "award_run"]) == 1

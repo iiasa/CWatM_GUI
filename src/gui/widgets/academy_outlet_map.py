@@ -68,7 +68,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QUrl, QByteArray, QBuffer, Signal
 from PySide6.QtGui import QImage, QColor
 
-from src.gui.utils import theme
+from src.gui.utils import academy_theme
 from src.gui.utils import display_format
 from src.gui.utils.assets import asset_path
 from src.gui.utils.gui_log import get_logger
@@ -84,7 +84,7 @@ except Exception as _e:  # pragma: no cover - import guard
     _MAP_AVAILABLE = False
     _MAP_IMPORT_ERROR = f"{type(_e).__name__}: {_e}"
 
-_C = theme.theme_colors("mikhail")
+_C = academy_theme.PALETTE       # the GUI's Mode, changed in place
 
 # The map's own floating labels (legend title/labels, opacity slider label -
 # not the surrounding Qt UI) use Calibri, with the usual cross-platform
@@ -206,12 +206,12 @@ def _ocean_rgba(basin_data, lats, lons):
     layer's ocean fill can be more visually prominent than the land relief
     itself, which is the opposite of what this exercise cares about - only
     land/catchments matter here). Transparent everywhere else, so land is
-    completely untouched. Coloured to match the page background (Mikhail
-    black) so the ocean recedes rather than drawing attention."""
+    completely untouched. Coloured (``map_sea``) so the ocean recedes rather
+    than drawing attention."""
     basin = np.asarray(basin_data, dtype=float)
     H, W = basin.shape
     ocean = ~(np.isfinite(basin) & (basin > 0))
-    bg = _C["window_bg"].lstrip("#")
+    bg = _C["map_sea"].lstrip("#")
     r, g, b = (int(bg[i:i + 2], 16) for i in (0, 2, 4))
     rgba = np.zeros((H, W, 4), dtype=np.uint8)
     rgba[..., 0], rgba[..., 1], rgba[..., 2] = r, g, b
@@ -445,7 +445,7 @@ class OutletMapWidget(QWidget):
                "width:auto!important;height:auto!important;"
                "border-radius:18px!important;overflow:hidden!important;"
                f"border:1px solid {_C['border']}!important;"
-               "box-shadow:0 24px 60px rgba(0,0,0,.65),"
+               f"box-shadow:0 24px 60px rgba({_C['map_shadow']}),"
                f"0 0 0 1px rgba({_rgb_css(accent_rgb)},.10)!important;}}"
                f".leaflet-container{{background:{_C['window_bg']}!important;}}"
                ".leaflet-image-layer{image-rendering:pixelated;"
@@ -466,7 +466,7 @@ class OutletMapWidget(QWidget):
                f"color:{_C['window_bg']}!important;}}"
                # Attribution - small and translucent, out of the way.
                ".leaflet-control-attribution{"
-               "background:rgba(0,0,0,.45)!important;"
+               f"background:rgba({_rgb_css(panel_rgb)},.7)!important;"
                f"color:{_C['text_gray']}!important;"
                "border-radius:6px 0 0 0!important;font-size:10px!important;"
                "padding:1px 6px!important;}"

@@ -3322,6 +3322,12 @@ class CWatMMainWindow(MenuBuilderMixin, RunControllerMixin,
             # The reversed-tooltip rule is built from theme tokens and lives on the
             # application stylesheet the switch just replaced - put it back first.
             self._apply_tooltip_style()
+            academy = getattr(self, "_academy_window", None)
+            if academy is not None:
+                try:
+                    academy.retheme()
+                except RuntimeError:
+                    log.debug("the Academy window is already gone", exc_info=True)
             self.menu_bar.setStyleSheet(self._menu_bar_stylesheet())
             self._banner_title.setStyleSheet(f"color: {theme.c('accent')};")
             self.interface_label.setStyleSheet(f"color: {theme.c('text_muted')};")

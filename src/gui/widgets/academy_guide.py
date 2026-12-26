@@ -92,13 +92,13 @@ from PySide6.QtGui import (
     QTextCursor,
 )
 
-from src.gui.utils import theme
+from src.gui.utils import academy_theme
 from src.gui.utils.assets import asset_path
 from src.gui.utils.gui_log import get_logger
 
 log = get_logger("academy_guide")
 
-_C = theme.theme_colors("mikhail")
+_C = academy_theme.PALETTE       # the GUI's Mode, changed in place
 
 _BUBBLE_WIDTH = 380
 _TAIL_SIZE = 14          # px, the speech-bubble tail's half-width (thickness)

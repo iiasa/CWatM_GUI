@@ -7,7 +7,7 @@ column per year, in mm/year. Storages are a state, so for them the annual **mean
 mm is stacked instead of a sum.
 
 Everything else is the Mean Weekly Fluxes window (``MeanFluxesWindow``): header,
-station navigation, month range slider, Save HTML / Save CSV, the colours of
+station navigation, month range slider, Save HTML / Save CSV, the components of
 ``PANELS`` and the gear window - whose choice is stored separately here, in QSettings
 ``annualbars/shown_panels`` (defaults: Surface Runoff, Interflow, Baseflow).
 """
@@ -34,6 +34,26 @@ except Exception as _ab_err:  # pragma: no cover - import guard
 SHOWN_KEY = "annualbars/shown_panels"
 DEFAULT_PANELS = {"Surface Runoff", "Interflow", "Baseflow"}
 WINDOW_TITLE = "Annual bars"
+
+# Stacked parts touch each other, so the shades of PANELS (one hue per topic) cannot be
+# told apart here. The Okabe-Ito colours can, in every pairing and also with a colour
+# vision deficiency; from the 7th component on the same colours come back hatched.
+BAR_COLORS = ("#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00")
+BAR_PATTERNS = ("", "/", ".", "x", "-", "|", "+", "\\")
+_FIRST = ("Surface Runoff", "Interflow", "Baseflow")     # always the first three colours
+
+
+def bar_styles(names):
+    """``{name: (colour, hatch)}``, a different pair for each shown component (up to 48).
+    A component keeps its own colour unless another shown one already has it."""
+    order = list(_FIRST) + [p[0] for p in PANELS if p[0] not in _FIRST]
+    styles = {}
+    for name in sorted(names, key=order.index):
+        home = order.index(name) % len(BAR_COLORS)
+        colors = BAR_COLORS[home:] + BAR_COLORS[:home]
+        styles[name] = next(((c, h) for h in BAR_PATTERNS for c in colors
+                             if (c, h) not in styles.values()), (colors[0], ""))
+    return styles
 
 
 def open_annual_bars(parent=None):
@@ -111,10 +131,10 @@ class AnnualBarsWindow(MeanFluxesWindow):
         year_list = sorted(full)
 
         available = []
-        for name, remark, cols, default, color in PANELS:
+        for name, remark, cols, _default, _color in PANELS:
             v = self._daily_mm(cols)
             if v is not None:
-                available.append((name, remark, color, v))
+                available.append((name, remark, v))
         if not available:
             raise ValueError("None of the components is in this csv.")
         # another csv may hold none of the chosen components: then the defaults
@@ -123,21 +143,25 @@ class AnnualBarsWindow(MeanFluxesWindow):
                  or [a for a in available if a[0] in DEFAULT_PANELS] or available[:1])
 
         bars = []
-        for name, remark, color, v in shown:
+        for name, remark, v in shown:
             s = pd.Series(v[keep]).groupby(years[keep])
             per_year = (s.mean() if _is_storage(name) else s.sum()).reindex(year_list)
-            bars.append((name, remark, color, per_year.to_numpy(dtype=float)))
+            bars.append((name, remark, per_year.to_numpy(dtype=float)))
         any_storage = any(_is_storage(b[0]) for b in bars)
         unit_text = "mm/year (storage: mm, annual mean)" if any_storage else "mm/year"
 
         fig = go.Figure()
         x = [str(y) for y in year_list]
-        for name, remark, color, y in bars:
+        styles = bar_styles([b[0] for b in bars])
+        for name, remark, y in bars:
+            color, hatch = styles[name]
             unit = "mm" if _is_storage(name) else "mm/year"
             fig.add_trace(go.Bar(
-                x=x, y=y, name=panel_label(name, remark), marker_color=color,
+                x=x, y=y, name=panel_label(name, remark),
+                marker=dict(color=color, line=dict(color=theme.c("editor_bg"), width=1),
+                            pattern=dict(shape=hatch, fgcolor=theme.c("editor_bg"))),
                 hovertemplate=f"{name}: %{{y:.1f}} {unit}<br>%{{x}}<extra></extra>"))
-        total = np.nansum([b[3] for b in bars], axis=0)
+        total = np.nansum([b[2] for b in bars], axis=0)
         fig.add_trace(go.Scatter(
             x=x, y=total, mode="markers", name="Total", showlegend=False,
             marker=dict(size=0.1, opacity=0),
@@ -163,7 +187,7 @@ class AnnualBarsWindow(MeanFluxesWindow):
             [("Basin", name), ("lon", self.lon), ("lat", self.lat),
              ("Period", self._period_text), ("Unit", unit_text)],
             ["Year"] + [b[0] for b in bars] + ["Total"],
-            [[y] + [None if np.isnan(b[3][i]) else round(float(b[3][i]), 4) for b in bars]
+            [[y] + [None if np.isnan(b[2][i]) else round(float(b[2][i]), 4) for b in bars]
              + [round(float(total[i]), 4)]
              for i, y in enumerate(year_list)])
         self._n_years = len(year_list)

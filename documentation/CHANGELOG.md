@@ -4,6 +4,25 @@ Release notes, newest first. The version itself lives in `src/gui/__init__.py`
 (`__version__`), which the About dialog reads and the installer scrapes at compile time.
 
 
+## v1.20.a (2026-12-26) - changes since 1.20
+
+- New plugin Low flow analysis: low flows of every station as a table or a Word report
+- New plugin Map animator2: discharge and precipitation in one animated map, with a chart and mp4 export
+- Plugins: install from one `.cwatm-plugin.zip` file, uninstall and bring back every plugin, ⓘ shows version, author and dates
+- Full Waterbalance: gear wheel to choose the sunbursts, sorted by theme; new ones such as green and blue water (IWMI) and summer / winter half-year
+- Manual brought up to date: new pictures, and chapters on plugins, Claude, the Academy, the account and runs on Accelerator
+- Account: *Show me on the leaderboard* and *Record the location* stay ticked after a new login
+- CWatM Academy: follows the GUI's Mode (Normal, Dark, Mikhail); Levels 3 to 10 are greyed out for now
+- Academy Field Test: your best score and highscore no longer get lost (service restart, or a game closed before the service answered); it opens faster and no longer waits for old runs being sent
+- Login window: new look, with buttons and links that are easy to tell from text; the account windows and the Shop have the same buttons, and the account window opens high enough to show every badge
+- Account: points, badges and bought levels show together with your name after the start
+- Account: a finished run no longer hangs at "+1", and run locations above the daily limit follow at a later login
+- Check Data asks before it overwrites the results of an earlier run in PathOut
+- Annual bars: colours that are easy to tell apart, also for colour-blind users
+- Date popup with OK, Cancel, Today and year buttons; Left / Right arrow keys move the timeline in the Analyse windows
+- CWatM updated from develop 009b9d5: percolation below flooded paddy fields is limited to 5 mm/day by default (`irrPaddy_maxPercolation`), so results with paddy irrigation can change
+
+
 ## v1.20 (2026-12-21) - changes since 1.15.a
 
 - Plugins (Configure ▸ Plugins): Explain that line, Explain the result, Map animator 3D, Mascot tips, Discharge at a station, Word report export

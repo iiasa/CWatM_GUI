@@ -20,6 +20,7 @@ next turn of the event loop. Requests still queued then run without a login and 
 fast (``not_logged_in``), the queued runs stay on this computer for the next login.
 """
 
+import itertools
 import queue
 
 from PySide6.QtCore import QThread, QTimer, Signal
@@ -41,6 +42,12 @@ OPS = frozenset({
 })
 
 
+# Somebody is looking at an open window that waits for these: they go before the requests
+# sent in the background (runs, run locations). Requests of one kind keep their order.
+_FIRST = frozenset({"get_field_test_record", "get_field_test_highscore",
+                    "field_test_submit_score", "get_shop_items", "get_leaderboard"})
+
+
 class AccountWorker(QThread):
     succeeded = Signal(str, object)
     failed = Signal(str, str, str)
@@ -49,7 +56,8 @@ class AccountWorker(QThread):
     def __init__(self, remember=True, parent=None):
         super().__init__(parent)
         self._remember = remember
-        self._queue = queue.Queue()
+        self._queue = queue.PriorityQueue()       # (rank, number, request)
+        self._numbers = itertools.count()
         self._client = None
 
     # ---- called from the GUI thread -------------------------------------------
@@ -60,7 +68,10 @@ class AccountWorker(QThread):
         if op == "logout":
             self._logout_now()
             return
-        self._queue.put((op, args, kwargs))
+        self._put(0 if op in _FIRST else 1, (op, args, kwargs))
+
+    def _put(self, rank, item):
+        self._queue.put((rank, next(self._numbers), item))
 
     def _logout_now(self):
         """Forget the login here and now, not behind a request that waits for the
@@ -80,12 +91,12 @@ class AccountWorker(QThread):
 
     def stop(self):
         """Finish the queued requests, then close the client and end the thread."""
-        self._queue.put(None)
+        self._put(2, None)
 
     # ---- runs on the worker thread --------------------------------------------
     def run(self):
         while True:
-            item = self._queue.get()
+            item = self._queue.get()[2]
             if item is None:
                 break
             op, args, kwargs = item

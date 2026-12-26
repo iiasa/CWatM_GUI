@@ -148,6 +148,14 @@ class _CheckItem(QTableWidgetItem):
             return self.text().strip().lower() < other.text().strip().lower()
 
 
+def holds_results(folder):
+    """Does ``folder`` hold model results (.nc / .csv / ...)? The check's own table
+    (``check_*.csv``) does not count."""
+    return any(name.lower().endswith((".nc", ".nc4", ".csv", ".tss", ".txt"))
+               and not name.lower().startswith("check_")
+               for name in os.listdir(folder))
+
+
 def _cell_true_bg():
     """Result-table cell background for OK/True cells (light blue; theme-aware)."""
     return QColor("#d9eff9") if not theme.is_dark() else theme.qcolor("changed_line")
@@ -751,6 +759,10 @@ class CheckDataWindow(QDialog):
                     self._log("The file was not saved - check cancelled.", True)
                     return
 
+        if not self._confirm_overwrite(settings_file):
+            self._log("Check cancelled - nothing was changed.")
+            return
+
         netcdf_file = self.netcdf_file_path or None
         self.log_view.clear()
         self._log(f"Starting CWatM data check for: {os.path.basename(settings_file)}")
@@ -764,6 +776,30 @@ class CheckDataWindow(QDialog):
         self._worker.output.connect(self._on_worker_output)   # bound -> queued
         self._worker.done.connect(self._on_check_done)
         self._worker.start()
+
+    def _confirm_overwrite(self, settings_file):
+        """Ask before the check replaces the results of an earlier run.
+
+        CWatM's ``-c`` runs one day of the model and opens its output files like a normal
+        run, so they are overwritten with one-day files. Asked when the PathOut of the
+        file on **disk** (what the check reads) holds results, or cannot be read."""
+        try:
+            with open(settings_file, encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            from src.gui.widgets.basin_viewer import pathout_exists  # lazy (startup)
+            exists, folder = pathout_exists(content)
+            if exists is False or (exists and not holds_results(folder)):
+                return True
+        except Exception:
+            log.debug("PathOut of the check not readable", exc_info=True)
+            folder = None
+        answer = QMessageBox.warning(
+            self, "Check Data",
+            f"The check runs one day of the model and overwrites the results of an earlier "
+            f"run in PathOut:\n{folder or 'PathOut'}\n\nTo keep them, choose Cancel, enter "
+            f"another PathOut and save.\n\nStart the check anyway?",
+            QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
+        return answer == QMessageBox.Yes
 
     def _set_busy(self, busy):
         """Disable what must not be touched during a check and tick the elapsed time."""

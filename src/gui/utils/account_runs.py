@@ -48,6 +48,17 @@ def qualifies(entry):
             and bool(entry.get("settings_hash")))
 
 
+MIN_TIMESTEPS = 30          # the service never counts a shorter run (award_run.MIN_TIMESTEPS)
+
+
+def long_enough(entry):
+    """The service would not refuse this run as too short."""
+    try:
+        return int(entry.get("timesteps") or 0) >= MIN_TIMESTEPS
+    except (TypeError, ValueError):
+        return False
+
+
 def run_meta(entry, gui_version=None):
     """What is sent with a run - only what the points rules need: the one-way
     fingerprint of the setup (stored: one point per setup) and the number of

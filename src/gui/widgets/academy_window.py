@@ -2,10 +2,8 @@
 ``src/gui/utils/academy_content.py`` for the curriculum and
 ``src/gui/utils/academy_progress.py`` for the persisted progress).
 
-Always styled in the Mikhail amber-on-black palette (``theme.theme_colors
-('mikhail')``), regardless of the app's own active Mode - CWatM Academy has its
-own fixed look rather than following Normal/Dark/Mikhail, the same way the
-saturated RUN/Compare buttons elsewhere are deliberately theme-independent.
+Uses the colours of the app's Mode - Normal, Dark or Mikhail (``academy_theme``) - and
+follows a switch while it is open (``retheme``). Levels above ``LAST_OPEN_LEVEL`` are greyed out and not selectable.
 
 Three pages in a QStackedWidget: a welcome page (the ``academy_welcome.png``
 artwork + New/Continue) shown every time the window opens, Level 1's
@@ -57,13 +55,14 @@ browser.
 """
 
 from PySide6.QtWidgets import (
+    QApplication,
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget,
     QListWidgetItem, QTextBrowser, QFrame, QStackedWidget, QMessageBox,
 )
 from PySide6.QtCore import Qt, QDate, QPoint, QSize, QTimer
-from PySide6.QtGui import QGuiApplication, QIcon, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPixmap
 
-from src.gui.utils import theme
+from src.gui.utils import academy_theme, i18n, theme
 from src.gui.utils.assets import asset_path
 from src.gui.utils.academy_content import LEVELS, LEVEL_COUNT, level_by_id
 from src.gui.utils import academy_progress as progress
@@ -73,11 +72,13 @@ from src.gui.utils.gui_log import get_logger
 
 log = get_logger("academy_window")
 
-# Fixed Mikhail palette - not theme.c(), which follows the app's live Mode.
-_C = theme.theme_colors("mikhail")
+_C = academy_theme.PALETTE       # the GUI's Mode, changed in place
 
 # From this level on the Academy needs a CWatM account login (_needs_login).
 LOGIN_LEVEL = 4
+
+# Levels above this one are not open yet: greyed out in the list, not selectable.
+LAST_OPEN_LEVEL = 2
 
 _PAGE_WELCOME = 0
 _PAGE_BROWSER = 1
@@ -129,11 +130,30 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
         except Exception:
             log.debug("setWindowIcon: ignored", exc_info=True)
 
+        academy_theme.apply()
         self._build_ui()
         self._apply_style()
         if not self._init_geometry_memory("academy"):
             self.resize(*scaled_default_size(self, 860, 620))
         self.show_welcome()
+        self._preload_map_modules()
+
+    @staticmethod
+    def _preload_map_modules():
+        """Load what the Field Test's map needs while the learner still reads the first page
+        (several seconds the first time). Modules only: no NetCDF file is opened here, HDF5
+        is not thread-safe (netcdf_lock.py)."""
+        import threading
+
+        def work():
+            try:
+                import folium  # noqa: F401
+                import netCDF4  # noqa: F401
+                import xarray
+                xarray.backends.list_engines()
+            except Exception:
+                log.debug("academy preload failed", exc_info=True)
+        threading.Thread(target=work, name="academy-preload", daemon=True).start()
 
     # ------------------------------------------------------------------ layout
 
@@ -144,9 +164,29 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
         outer.addWidget(self.stack)
         self.stack.addWidget(self._build_welcome_page())
         self.stack.addWidget(self._build_browser_page())
+        self._new_outlet_map()
+
+    def _new_outlet_map(self):
         self.outlet_map = OutletMapWidget(main_window=self.mw)
         self.outlet_map.outlet_picked.connect(self._on_outlet_picked)
-        self.stack.addWidget(self.outlet_map)
+        self.stack.insertWidget(_PAGE_MAP, self.outlet_map)
+        self._map_mode = theme.current_theme()
+
+    def _show_map_page(self):
+        if self._map_mode != theme.current_theme():       # built in another Mode
+            old = self.outlet_map
+            self.stack.removeWidget(old)
+            old.deleteLater()
+            self._new_outlet_map()
+        self.outlet_map.reset()
+        self.stack.setCurrentIndex(_PAGE_MAP)
+
+    def retheme(self):
+        """The GUI's Mode was switched: use its colours too."""
+        academy_theme.apply()
+        self._apply_style()
+        if self.stack.currentIndex() == _PAGE_BROWSER:
+            self.refresh_progress()                       # the greyed levels' colour
 
     def _build_welcome_page(self):
         page = QFrame()
@@ -262,6 +302,10 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
             item = QListWidgetItem(f"{mark}   {lvl['title']}")
             item.setData(Qt.UserRole, lvl["id"])
             item.setSizeHint(QSize(0, 34))
+            if lvl["id"] > LAST_OPEN_LEVEL:
+                item.setFlags(Qt.NoItemFlags)             # greyed out, not selectable
+                item.setForeground(QColor(_C["text_gray"]))
+                item.setToolTip(i18n.tr("This level is not available yet"))
             self.level_list.addItem(item)
         self.level_list.blockSignals(False)
 
@@ -326,8 +370,7 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
             if self.mw is not None and not self.mw.file_manager.has_file_loaded():
                 self._show_load_settings_prompt()
                 return
-            self.outlet_map.reset()
-            self.stack.setCurrentIndex(_PAGE_MAP)
+            self._show_map_page()
             return
         self.go_to_level(progress.current_level())
         self.stack.setCurrentIndex(_PAGE_BROWSER)
@@ -344,7 +387,11 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
                 old.close()
             except RuntimeError:
                 log.debug("previous Field Test already gone", exc_info=True)
-        self._replay_field_test = BasinFieldTestWindow(main_window=self.mw)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            self._replay_field_test = BasinFieldTestWindow(main_window=self.mw)
+        finally:
+            QApplication.restoreOverrideCursor()
         self._replay_field_test.show()
         self._replay_field_test.raise_()
         self._replay_field_test.activateWindow()
@@ -407,8 +454,7 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
         self.show()
         self.raise_()
         self.activateWindow()
-        self.outlet_map.reset()
-        self.stack.setCurrentIndex(_PAGE_MAP)
+        self._show_map_page()
 
     def _on_outlet_picked(self, lon, lat):
         """Level 1's map exercise confirmed a point: save it, mark Level 1
@@ -422,7 +468,9 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
     # -------------------------------------------------------------- navigation
 
     def go_to_level(self, level_id):
-        """Select ``level_id`` in the list and show its lesson."""
+        """Select ``level_id`` in the list and show its lesson (the last open level
+        instead of one that is not open yet)."""
+        level_id = min(level_id, LAST_OPEN_LEVEL)
         for row in range(self.level_list.count()):
             if self.level_list.item(row).data(Qt.UserRole) == level_id:
                 self.level_list.setCurrentRow(row)
@@ -880,13 +928,13 @@ class AcademyWindow(GeometryMemoryMixin, QDialog):
     # ----------------------------------------------------------------- theme
 
     def _apply_style(self):
-        """Fixed Mikhail-amber styling - see the module docstring for why this
-        does not follow theme.c()/the app's active Mode."""
+        """The colours of the GUI's Mode (``academy_theme``)."""
         c = _C
         self.setStyleSheet(f"""
             QDialog, QFrame#acadWelcome {{
                 background-color: {c['window_bg']};
             }}
+            QListWidget#acadLevels::item:disabled {{ color: {c['text_gray']}; }}
             QLabel#acadWelcomeStatus {{
                 color: {c['text']};
                 font-size: 13px;

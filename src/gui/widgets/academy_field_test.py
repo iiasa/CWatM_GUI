@@ -102,7 +102,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 
-from src.gui.utils import theme
+from src.gui.utils import academy_theme
 from src.gui.utils.window_geometry import scaled_default_size
 from src.gui.utils.gui_log import get_logger
 
@@ -122,7 +122,7 @@ from src.gui.widgets.academy_outlet_map import (
     _hex_to_rgb, _rgb_css, _MAP_LABEL_FONT, _BASEMAP_WMS_LAYER, _orient,
 )
 
-_C = theme.theme_colors("mikhail")
+_C = academy_theme.PALETTE       # the GUI's Mode, changed in place
 
 _BASINS_ASSET = "academy_biggest_basins.csv"
 _POOL_SIZE = 100                 # draw from all 100 basins of the list
@@ -908,7 +908,7 @@ class BasinFieldTestWindow(QDialog):
                f".leaflet-control-zoom a:hover{{background:{_C['accent']}!important;"
                f"color:{_C['window_bg']}!important;}}"
                ".leaflet-control-attribution{"
-               "background:rgba(0,0,0,.45)!important;"
+               f"background:rgba({_rgb_css(panel_rgb)},.7)!important;"
                f"color:{_C['text_gray']}!important;"
                "border-radius:6px 0 0 0!important;font-size:10px!important;"
                "padding:1px 6px!important;}"
@@ -1209,6 +1209,7 @@ class BasinFieldTestWindow(QDialog):
         if self._score > self._best:
             self._best = self._score
             if self._remote:
+                self._remember_score()         # on this computer at once, answer or not
                 submit = self._best_known      # unknown: settled on the answer
             else:
                 _settings().setValue(HIGHSCORE_KEY, int(self._best))
@@ -1261,11 +1262,17 @@ class BasinFieldTestWindow(QDialog):
     def _submit_score(self):
         if self._account_worker is None:
             return
+        self._remember_score()
         try:
             self._account_worker.submit("field_test_submit_score", self._score,
                                         self._my_initials or None)
         except Exception:
             log.warning("field test score not sent", exc_info=True)
+
+    def _remember_score(self):
+        remember = getattr(self.mw, "remember_field_test", None)
+        if remember is not None:
+            remember(self._score, self._my_initials or None)
 
     def _show_scores(self):
         if self._record_known:
@@ -1312,7 +1319,11 @@ class BasinFieldTestWindow(QDialog):
         if worker is not None:
             self._record_pending = True
             if self._remote:
-                self._best_known = False
+                # the service may have lost it at a restart: the main window remembers it
+                # and sends it again (AccountMixin._heal_field_test)
+                remembered = getattr(self.mw, "field_test_remembered", None)
+                self._best = self._session_best = remembered()[0] if remembered else 0
+                self._best_known = self._best > 0
                 worker.submit("get_field_test_highscore")   # own best + record
             else:
                 worker.submit("get_field_test_record")
@@ -1369,12 +1380,25 @@ class BasinFieldTestWindow(QDialog):
                 log.debug("field test: account signal already disconnected",
                           exc_info=True)
 
+    def _send_unanswered(self):
+        """Closed before the service said its scores: the best score of this game (kept on
+        this computer already) is sent now; the service keeps the greater one."""
+        if (self._remote and self._account_worker is not None and self._record_pending
+                and self._best > getattr(self, "_session_best", 0)):
+            try:
+                self._account_worker.submit("field_test_submit_score", int(self._best),
+                                            self._my_initials or None)
+            except Exception:
+                log.warning("field test score not sent", exc_info=True)
+
     def done(self, result):
         # the funnel of End test (close), the X button and Esc
+        self._send_unanswered()
         self._disconnect_account()
         super().done(result)
 
     def closeEvent(self, event):
+        self._send_unanswered()
         self._disconnect_account()
         super().closeEvent(event)
 

@@ -1,6 +1,6 @@
 # CWatM GUI — Documentation and User Manual
 
-## Version 1.14
+## Version 1.20
 
 A graphical user interface for the **Community Water Model (CWatM)** developed by
 IIASA. The application lets you load, edit, validate and run CWatM settings files,
@@ -8,9 +8,9 @@ inspect the model set-up on a map, edit the reservoir/crop Excel workbook, and
 visualise the model results — all without leaving the GUI. A guided course, the
 **CWatM Academy**, introduces new users step by step.
 
-> The screenshots in this manual were produced with the example set-up
-> `Danube_1min/Morava` (`settings_morava_1min.ini`) and its output folder, plus a
-> scenario of it with deeper soil (`soildepth_factor = 1.5`) for the comparison views.
+> The screenshots show version 1.20 with the example set-up `Danube_1min/Morava`
+> (`settings_morava_1min.ini`, 2010-2019) and its output folder, plus a scenario of it with
+> deeper soil (`soildepth_factor = 1.5`) for the comparison views.
 
 ---
 
@@ -32,9 +32,11 @@ visualise the model results — all without leaving the GUI. A guided course, th
 14. [Configuration and Appearance](#14-configuration-and-appearance)
 15. [CWatM Academy](#15-cwatm-academy)
 16. [CWatM Account, Badges and the Shop](#16-cwatm-account-badges-and-the-shop)
-17. [Building the Executable and Installer](#17-building-the-executable-and-installer)
-18. [Troubleshooting](#18-troubleshooting)
-19. [Versioning](#19-versioning)
+17. [Plugins](#17-plugins)
+18. [Working with Claude](#18-working-with-claude)
+19. [Building the Executable and Installer](#19-building-the-executable-and-installer)
+20. [Troubleshooting](#20-troubleshooting)
+21. [Versioning](#21-versioning)
 
 ---
 
@@ -57,11 +59,13 @@ period, and switches processes on/off. This GUI wraps the whole workflow:
 - **map and plot** windows to inspect the basin and the results, including several
   views of the **water balance** (sunburst, Sankey, chord, weekly and annual fluxes, the
   full balance of every part of the water cycle);
+- **plugins** that add their own menu entries: low-flow analysis, Word reports, animated
+  river maps, explanations by Claude, and your own;
 - the **CWatM Academy**, a guided ten-level introduction with a small map game;
 - an optional **CWatM account** with points, river badges, a leaderboard and a Shop.
 
-Everything works without an account: every skill level (Beginner / Advanced / Expert)
-and the whole Academy are free.
+The account is optional: loading, editing, running and analysing work without it. Only the
+CWatM Academy, the leaderboard, the Shop and runs on Accelerator need a login.
 
 ---
 
@@ -84,7 +88,7 @@ Do **not** install a separate GDAL wheel — rasterio ships its own GDAL.
 
 A pre-built **`CWatM_GUI.exe`** (one-folder build) or the per-user **installer**
 (`CWatM_GUI_Setup.exe`) can be run with no Python installation. See
-[Building the Executable and Installer](#17-building-the-executable-and-installer).
+[Building the Executable and Installer](#19-building-the-executable-and-installer).
 
 **Linux**: the GUI runs from source (the exe and installer are Windows-only). Start it
 with `./gui.sh`; `./gui.sh --check` diagnoses a missing library. The full guide —
@@ -99,12 +103,13 @@ troubleshooting — is in `cwatm_gui_linux.md` in the GUI folder.
    **maximised**.
 2. **File ▸ Load .ini** (Ctrl+O) and pick a settings file — or drag a `.ini`/`.txt`
    file onto the window, or start `CWatM_GUI.exe <settings.ini>`.
-3. The settings appear in the editor on the right; the date / PathOut / MaskMap /
-   Gauges fields on the left are filled in from the file.
+3. The settings appear in the editor on the right; the dates, MaskMap, Gauges, PathOut and
+   Excel fields on the left are filled in from the file, and a small map shows the basin.
 4. Edit as needed, then **RUN CWATM ▸ Run CWATM** (Ctrl+R).
 
 New to CWatM? Click **CWatM Academy** in the menu bar — it walks you through loading,
-checking, running and analysing a model in ten short levels ([§15](#15-cwatm-academy)).
+checking, running and analysing a model in ten short levels ([§15](#15-cwatm-academy));
+it needs a CWatM account login.
 The **skill level** button next to the editor (Beginner / Advanced / Expert) decides how
 much of the settings file and of the menus you see; start with Beginner and switch up
 when you need more.
@@ -115,32 +120,38 @@ when you need more.
 
 ## 4. User Interface Overview
 
-- **Banner** (top): the CWatM icon, the title *"The Community Water Model User
-  Interface"*, and the IIASA logo. It can be hidden with **Preferences ▸ Display ▸ Show Header**
-  to give the panels more room.
-- **Menu bar** (directly below the banner): the whole application is menu-driven — see
+- **Banner** (top): the CWatM logo and title and the IIASA emblem. It can be hidden with
+  **Preferences ▸ Display ▸ Show Header** to give the panels more room.
+- **Menu bar** (directly below the banner): the whole application is menu-driven - see
   [Menus](#5-menus-and-keyboard-shortcuts). Its right corner holds the **Shop** button
-  (once you own the Breg badge), the **account** button (*Log in* or *your name · points*)
-  and **⋮** (Preferences).
-- **Left panel**: the Start/Spin/End dates (with an optional 📅 calendar picker and a
-  draggable timeline), PathOut, MaskMap and Gauges fields, the **RUN CWATM** button
-  with a live *changed-fields* hint and warning label, the circular **progress clock**
-  and the live **discharge sparkline**.
-- **Right panel**: the **settings editor** (plain-text with syntax highlighting, a
-  line-number gutter with fold markers, and bookmarks), with the **tab bar** above it —
-  one tab per open settings file, so several can be open at once
-  ([§6](#6-editing-settings)). Above the editor sit the navigation buttons (Fold/Unfold,
-  Top/Down), **Font+ / Font-**, and the colour-coded **skill-level** button (green
-  Beginner, blue Advanced, gray Expert — click to cycle).
-- **Output box** (below): a read-only, copyable log of the model run, with the
-  progress clock and sparkline beneath it.
+  (once you own the Breg badge), the **account** button (*Log in*, or your name with your
+  points and droplets) and **⋮** (Preferences).
+- **Left panel**: one card with everything that describes the run:
+  - the **Start / Spin / End** dates, each with a 📅 calendar button;
+  - **MaskMap**, **Gauges**, **PathOut** and **Excel** (the workbook of
+    `Excel_settings_file`; the **green arrow** opens it in the [Excel editor](#12-excel-editor-crops--reservoirs));
+  - a **small map** of the basin (blue; orange in *Mikhail*) with the gauges (red dots). The strip below it gives
+    the basin's **Area** and the run's **Days**; hovering it also shows the length of the
+    basin. **Click the map** to open Show Basin. The slim handle **‹ / ›** at its left edge
+    slides the map out and in, which leaves more room for the editor.
+- Below the card: the **RUN CWATM** button with a *changed-fields* hint and the warnings,
+  the **output box** (a read-only, copyable log of the run), the circular **progress
+  clock** and the live **discharge sparkline**.
+- **Right panel**: the **settings editor** (plain text with syntax colours, line numbers,
+  fold markers and bookmarks), with the **tab bar** above it - one tab per open settings
+  file ([§6](#6-editing-settings)). The row of **icon buttons** holds Save, Save As, Fold
+  All, Unfold All, Top, Down, Font+ and Font-; hover an icon to read its name. Right of them
+  sits the colour-coded **skill-level** button (green Beginner, blue Advanced, gray Expert -
+  click to cycle). The small **#** above line 1 hides or shows the line numbers.
+
+Drag the grip between the two panels to give either side more room.
 
 ---
 
 ## 5. Menus and Keyboard Shortcuts
 
-Menu bar (left → right): **File · Settings · Tools · RUN CWATM ·
-Configure │ Analyse │ CWatM Academy · Help · Info**. Recently opened files
+Menu bar (left → right): **File · Settings · Tools · RUN CWATM │ Analyse ·
+Plugins │ Configure · CWatM Academy · Help · Info**. Recently opened files
 are listed directly in the **File** menu, and **CWatM Academy** is a
 clickable button, not a dropdown.
 
@@ -151,9 +162,10 @@ level and they come back.
 Inside the longer menus the items are grouped under **bold section headers** (for
 example Settings has *View · Find & Replace · Edit · Bookmarks & Changes · Check &
 Compare*; Tools has *Basin & Gauges · Outputs · Setup & Data*).
-**Configure** holds a single item, *Preferences…*, which opens the settings window
-described in [§14](#14-configuration-and-appearance); the **⋮** button on the far
-right of the menu bar opens the same window.
+**Configure** holds *Preferences…*, the settings window described in
+[§14](#14-configuration-and-appearance) (the **⋮** button on the far right of the menu bar
+opens it too), and *Plugins…* ([§17](#17-plugins)). The **Plugins** menu appears a few seconds
+after the start, once a plugin has added an entry.
 
 ![The Tools menu with its section headers](figures/screenshot_menubar.png)
 
@@ -194,8 +206,10 @@ right of the menu bar opens the same window.
 | RUN CWATM | **Journal of Runs** | — | *(Adv.)* Table of past runs; open results, show the log, reload settings, re-run, compare settings or results — see [§9](#9-running-the-model) |
 | RUN CWATM | Windowed Run CWatM | — | *(Adv.)* *Run CWatM in a separate window* — its own process, several in parallel — see [§9](#9-running-the-model) |
 | RUN CWATM | **Batch Run…** | — | *(Adv.)* Run many scenarios from the loaded file (base .ini + per-row overrides, N in parallel) — see [§9](#9-running-the-model) |
+| RUN CWATM | **Run CWatM on Accelerator…** | — | *(Adv.)* Run the model on IIASA's Accelerator instead of your PC — see [§9](#9-running-the-model) |
 | RUN CWATM | Create batch | — | *(Expert only)* Write a Windows `.bat` that runs the current settings file without the GUI |
-| Configure | **Preferences…** | **Ctrl+,** | The window holding **every** GUI setting, on seven pages — see [§14](#14-configuration-and-appearance) |
+| Configure | **Preferences…** | **Ctrl+,** | The window holding **every** GUI setting, on eight pages — see [§14](#14-configuration-and-appearance) |
+| Configure | **Plugins…** | — | *(Adv.)* Turn plugins on or off, install, uninstall and reload them — see [§17](#17-plugins) |
 | _(menu bar)_ | **⋮** | — | The button on the far right of the menu bar — opens the same Preferences window |
 | Analyse | Open PathOut Folder | — | Open the resolved PathOut directory |
 | Analyse | **Output Explorer** | — | Browse PathOut; double-click a result to open the right viewer |
@@ -207,12 +221,15 @@ right of the menu bar opens the same window.
 | Analyse ▸ Watercycle | Mean Weekly Fluxes | — | *(Adv.)* Mean seasonal cycle, week by week, one panel per component (experimental) |
 | Analyse ▸ Watercycle | Annual bars | — | *(Adv.)* One stacked column per complete year |
 | Analyse | Full Waterbalance | — | *(Adv.)* Balance table + sunbursts of **every** part of the water cycle (needs the WaterBalance csv) |
+| Plugins | (one sub-menu per plugin) | — | *(Adv.)* The entries of the running plugins — see [§17](#17-plugins) |
 | CWatM Academy | (button) | — | The guided introduction — see [§15](#15-cwatm-academy) |
 | Help | CWatM GUI Documentation / Features / **FAQ** | — | This manual / the feature tour / common questions & troubleshooting |
-| Help | CWatM account privacy | — | The privacy notice of the optional CWatM account |
+| Help | Writing plugins | — | *(Adv.)* The guide for writing your own plugin |
+| Help | Privacy policy | — | What the GUI stores on your PC, which servers it contacts, and what the optional CWatM account keeps |
 | Help | CWatM Homepage | — | Open the CWatM website in your browser |
+| Help | CWatM GUI Forum | — | Questions, problems and ideas: the GUI's GitHub issues page |
 | Info | About CWatM | — | Versions of the GUI and of the bundled CWatM model (GitHub branch + commit) |
-| Info | World Map | — | Where CWatM has been run (anonymous counts), and the users who chose to show their location — see [§16](#16-cwatm-account-badges-and-the-shop) |
+| Info | World Map | — | Where CWatM has been run (anonymous counts per 0.5° cell) — see [§16](#16-cwatm-account-badges-and-the-shop) |
 | Info | Leaderboard | — | *(only while logged in)* Ranking of the users who opted in |
 
 While CWatM is running the GUI stays fully usable (you can analyse results, browse the
@@ -237,12 +254,18 @@ see. Highlights:
 - **Duplicate keys** are drawn in a **strong red** — CWatM flattens all sections into
   one dictionary, so a repeated key silently overrides the earlier value. (This is a
   deeper red than the light-red used by Check settingsfile for a missing file.)
-- **Left-window fields** (dates, PathOut, MaskMap, Gauges) auto-apply into the
+- **Left-window fields** (dates, PathOut, MaskMap, Gauges, Excel) auto-apply into the
   settings after a short debounce (without saving to disk); a blue hint right of RUN
   CWATM lists which fields differ from the file. Undo/Redo cover these too.
-- **Date fields**: pick the Start/Spin/End dates with a 📅 calendar popup or drag them
-  on the **timeline** below the fields (the light band is the meteo-forcing coverage).
-  Both are toggled in **Preferences ▸ Editor & Dates ▸ Web-style date picker / Date timeline**.
+- **Date fields**: click a date (or its 📅 button) to open the calendar. **‹ / ›** step a
+  month, **« / »** a year, and a click on the year lets you type it; **Today** jumps to
+  today. A click on a day only selects it: **OK**, Enter or a double-click takes it over,
+  **Cancel**, Esc or a click outside leaves the date as it was. The coloured dots mark the
+  other two dates (green Start, orange Spin, red End), and days outside your forcing data are
+  dimmed. A draggable **timeline** below the fields can be switched on in **Preferences ▸
+  Editor & Dates ▸ Date timeline**.
+
+  ![The calendar of the End date](figures/screenshot_calendar.png)
 - **Change Options** (Tools) lists the boolean `[OPTIONS]` flags as tick boxes, grouped
   by topic, with a **filter box**, a **Changed only** tick, a **dot** on everything you
   changed and **Revert all** to undo the lot. Hover the small **ⓘ** beside an option to
@@ -420,6 +443,26 @@ Every finished run — main, Windowed or Batch — is recorded in the **Journal 
 
 ![A run in progress: progress clock with elapsed / remaining time, the live discharge sparkline, and the output box](figures/screenshot_run.png)
 
+### Run CWatM on Accelerator
+
+**RUN CWATM ▸ Run CWatM on Accelerator…** runs the model on **IIASA's Accelerator** instead
+of your PC. It needs the Accelerator login (the account button) and access to an Accelerator
+project that holds your input data.
+
+- By default the job uses **the settings open in the GUI**, as shown in the editor. In
+  *Project and settings source* you can name another project, or a settings file that already
+  lies in the project.
+- **Nothing is uploaded or copied**, so the paths in the settings must point to data in the
+  project (`/mnt/wdrv/…`). When the Accelerator drive is mounted as **W:** on your PC, the GUI
+  reads such paths from there, so the small map and the checks work too.
+- **Run on Accelerator** starts the job. The window shows its log, a progress circle and, at the
+  end, the project folder with the results. **Download and open the results** saves
+  them in a folder of your choice and opens the Output Explorer.
+- **Mount** connects the project as drive W: on your PC, for small tests that run here.
+- **Stop watching** ends only the watching - the job itself goes on.
+
+![Run CWatM on Accelerator](figures/screenshot_accelerator.png)
+
 ### Create batch *(Expert)*
 
 **RUN CWATM ▸ Create batch** writes a Windows `.bat` file that runs the **current
@@ -543,9 +586,10 @@ UTM33) are shown on the raw x/y without an OSM basemap.
   it** from the working list. **Copy Mask** also removes from Gauges every station
   that lies outside the new mask (typically left over from the previous basin); if none
   is left, the mask outlet becomes the gauge.
-- **OSM transparency slider**: fades between only-the-data and the OSM basemap with the
-  data on top; the start value comes from Preferences ▸ Display ▸ Initial map transparency. A **Basemap**
-  dropdown switches the OSM style.
+- **Data ↔ Terrain slider** (on the map, bottom left): left shows only the data, the middle
+  the data over the full map, right only the terrain. The start value comes from
+  **Preferences ▸ Display ▸ Initial map transparency**. A **Basemap** dropdown switches the
+  map style (OSM, Topographic, Terrain, Terrain dark, Dark).
 
 ---
 
@@ -557,6 +601,11 @@ resolutions, extents) and lists any trouble in a table. It works only with a
 button is disabled and says why. It can also compare against an existing discharge
 NetCDF, and **Restore settings from discharge map** opens that file in
 [Restore settingsfile](#137-restore-settingsfile--what-a-result-file-remembers).
+
+> **Check Data overwrites the results in PathOut.** CWatM opens its output files during the
+> check too, so the files of an earlier run are replaced by files with one day only. If you
+> want to keep them, enter another PathOut and save before you press **Run Check**. When
+> PathOut holds results, the GUI asks before it starts the check.
 
 The check **runs in the background**: the window (and the rest of the GUI) stays usable
 while it reads every input file, with an elapsed-time counter, and **CWatM's output
@@ -653,6 +702,10 @@ Add output Watercycle** writes into your settings; the **WaterBalance csv** from
 Add output WaterBalance**. Wherever a window shows a station's lon/lat, the **nearest
 city** and its distance follow it (e.g. *lon: 16.61, lat: 48.91 - 26 km from Břeclav
 (CZ)*) — offline, from GeoNames' list of places with more than 15,000 people.
+
+**Moving the timeline with the keyboard**: in every Analyse window with a timeline the
+**Left / Right** arrow keys move it by one step - the handle used last (marked with a ring),
+or the timestep in the NetCDF window.
 
 ### 13.1 Output Explorer
 
@@ -790,8 +843,10 @@ picks the panels from ~50 components; the choice is remembered.
 
 The components of a **daily** WaterCycle or WaterBalance csv summed per **complete
 year**: one **stacked column per year** in mm/year (a storage as its annual mean in mm).
-Same colours and **⚙ gear** as Mean Weekly Fluxes, with its own remembered choice
+The **⚙ gear** works as in Mean Weekly Fluxes, with its own remembered choice
 (default: Surface Runoff, Interflow, Baseflow — how the runoff splits, year by year).
+The colours can also be told apart by colour-blind readers; from the seventh component on
+they are repeated with a hatch pattern.
 
 ![Annual bars](figures/screenshot_annualbars.png)
 
@@ -802,43 +857,47 @@ cycle, not just the overall one. It reads `WaterBalance_areasum_daily.csv` (add 
 output with **Tools ▸ Add output WaterBalance** and run CWatM) and shows in one
 scrolling page:
 
-- the **sunbursts** of the parts in thematic chapters: Overview (Total, summer and winter half-year, green and
-  blue water), Storage (storage change, where the water is stored), Snow and
-  glacier, Interception and soil (also the three soil layers and soil per land cover),
-  Evapotranspiration (also potential vs. actual, by land cover), Groundwater (also the MODFLOW
-  layers, recharge by land cover),
-  Runoff, rivers and lakes (also the origin of the river water, direct runoff
-  by land cover), Water demand and use
-  (also the withdrawal by sector and the wastewater) — only for the options that are on;
-- at the bottom a **table** of all water-cycle parts — In, Out, storage change and balance error in
-  mm/year; an error above 1e-3 of the inputs is **red** — plus the parts that are not a
+- the **sunbursts** of the parts, in the thematic chapters below;
+- at the bottom the **table** of all parts - In, Out, storage change and balance error in
+  mm/year; an error above 1e-3 of the inputs is **red** - and the parts that are not a
   balance or are not drawn.
 
-The **gear wheel** at the top right chooses which sunbursts are shown; the choice is
-remembered. Sunbursts this run cannot have (e.g. glacier or MODFLOW) are listed but greyed,
-and **Reset** goes back to the default. The three sunbursts *by land cover* (ET, recharge,
-direct runoff) are off by default. On a small screen the list scrolls. **Apply** puts the choice into effect, **Done** does
-so and closes the window; closing it with the X changes nothing.
+| Chapter | Sunbursts |
+|---------|-----------|
+| Overview | Total, summer and winter half-year, green and blue water |
+| Storage | storage change, where the water is stored (the mean storage in mm, not a change) |
+| Snow and glacier | snow, glacier |
+| Interception and soil | interception, infiltration, soil, the three soil layers, soil per land cover |
+| Evapotranspiration | evapotranspiration, potential and actual, by land cover |
+| Groundwater | groundwater, the MODFLOW layers, recharge by land cover |
+| Runoff, rivers and lakes | runoff concentration, origin of the river water, direct runoff by land cover, channels, lakes, reservoirs, routing |
+| Water demand and use | demand and supply, use by source and sector, irrigation and other use, withdrawal by sector, wastewater |
 
-In every Analyse window with a timeline the **Left / Right** arrow keys move it by one step:
-the handle used last (marked with a ring), or the timestep in the NetCDF window.
+![Full Waterbalance: the first sunbursts](figures/screenshot_full_waterbalance.png)
+
+The **gear wheel** at the top right chooses the sunbursts. **Apply** puts the choice into
+effect, **Done** does so and closes the window, and closing it with the X changes nothing. The
+choice is remembered; **Reset** goes back to the default. Sunbursts this run cannot have (for
+example glacier or MODFLOW) are listed but greyed. ET, recharge and direct runoff *by land
+cover* are off by default.
+
+![The gear window of Full Waterbalance](figures/screenshot_fullwb_gear.png)
 
 **Green and blue water** follows the definition of
-[IWMI](https://www.iwmi.org/topics/blue-water/): it splits the **precipitation on land** into
-green water (stored in the soil and back to the air from soils, plants and other land surfaces)
-and blue water (to rivers, lakes and aquifers: direct runoff, interflow, groundwater recharge).
-Worldwide the split is about 60 : 40. Irrigation is blue water used again, not precipitation, so
-it is left out; how much of it evaporated is estimated from its share of the water entering the
-soil of each land cover, which needs the WaterBalance csv.
+[IWMI](https://www.iwmi.org/topics/blue-water/). It splits the **precipitation on land** into
 
-**Where the water is stored** shows the mean
-storage in mm, not a change.
+- **green water** - stored in the soil and going back to the air from soils, plants and other
+  land surfaces;
+- **blue water** - going to rivers, lakes and aquifers (direct runoff, interflow,
+  groundwater recharge).
+
+Worldwide the split is about 60 : 40. Irrigation is blue water used a second time, not
+precipitation, so it is left out. How much of it evaporated is estimated from its share of the
+water entering the soil of each land cover.
 
 A **month slider** fixed above the page sets the period, **Backward / Forward** switch
 the station, **Save HTML** keeps the whole page and **Save CSV** the table. A long run's
 WaterBalance csv is large, so reading it may take a moment.
-
-![Full Waterbalance: the summary table of every part of the water cycle](figures/screenshot_full_waterbalance.png)
 
 ### 13.7 Restore settingsfile — what a result file remembers
 
@@ -861,6 +920,8 @@ which CWatM version, which settings file) above the full attribute table:
   (**changed since the run**, orange), or is everything as it was? A line above counts
   them, **Re-check files** repeats it, and a **double-click opens the file** — a NetCDF
   in the map viewer, anything else in your desktop's program for it.
+  For a NetCDF, CWatM records the date written in the file's own `history` text, so an
+  unchanged file can also be listed as *changed since the run*.
 - The commands sit in the **File** (Export as CSV), **Action** (Preview, Compare, Show
   Inputfiles) and **Restore** menus. **Ctrl+C**, a right-click menu and **Export as
   CSV** work on both tables. Items a file cannot serve (an output without stored
@@ -877,7 +938,7 @@ which CWatM version, which settings file) above the full attribute table:
 All GUI settings live in one **Preferences** window, opened with
 **Configure ▸ Preferences…**, **Ctrl+,**, or the **⋮** button on the far right of the
 menu bar. Pick a category in the list on the left — *Output · Startup & Model ·
-Display · Editor & Dates · Run History · Account · CWatM Academy* — and set it on the
+Display · Editor & Dates · Run History · Account · CWatM Academy · Claude* — and set it on the
 page that appears.
 
 Your edits are **buffered**: **Apply** puts them into effect and leaves the window
@@ -910,12 +971,14 @@ the settings — the GUI does not ship the DLL.)*
 
 - **Language** — the language of menus, menu items, buttons, labels and tooltips:
   **English** (default), Deutsch, Français, Español, Italiano, Magyar, Română, Srpski,
-  Hrvatski, Slovenčina, Български, Čeština, Українська. Switches live and is remembered;
-  messages, window titles and the settings file itself stay in English.
+  Hrvatski, Slovenčina, Български, Čeština, Українська, 简体中文. Switches live and is
+  remembered; the settings file itself stays in English.
 - **Mode** — colour theme of the whole GUI: **Normal** (light), **Dark**, **Mikhail**
   (black + amber). Switches live and is remembered.
 
-  ![Dark Mode](figures/screenshot_dark_mode.png)
+  ![Dark](figures/screenshot_dark_mode.png)
+
+  ![Mikhail](figures/screenshot_mikhail.png)
 - **Show Header** — show or hide the top banner (CWatM icon + title + IIASA logo).
   Turning it off moves the menu, panels and editor up to reclaim the space.
 - **Font of settingsfile** / **Font size of settingsfile** — the (monospaced) family and
@@ -925,6 +988,9 @@ the settings — the GUI does not ship the DLL.)*
 - **Initial map transparency** — the transparency (0–100 %) that Show Basin and NetCDF
   open with.
 - **Default openstreet map** — the default basemap for the map windows.
+- **Tooltip reverse** — show tooltips light on dark instead of dark on light.
+- **Map background of the small map** — draw that basemap behind the small map of the main
+  window (off by default). It tells the map server roughly where your basin is.
 - **Select animal** — the little animal that occasionally appears on the live discharge
   sparkline during a run. Only the animals you bought in the **Shop** are listed (Trout / Catfish /
   Clownfish / Salmon / Otter / Beaver / Octopus / Bottle / Mole); with none bought the box reads *None – buy one
@@ -933,8 +999,9 @@ the settings — the GUI does not ship the DLL.)*
 **Editor & Dates**
 
 - **Skill of user** — **Beginner / Advanced / Expert**: how much of the settings file is
-  shown. Same setting as the coloured level button next to the editor. **Every level is
-  free**, logged in or not.
+  shown. Same setting as the coloured level button next to the editor. *Advanced* and
+  *Expert* are items of the [Shop](#the-shop); the **Cheat** tick on the *Account* page opens
+  them without buying, and it is on at every start.
   - **Beginner** shows `[FILE_PATHS]`, `[MASK_OUTLET]`, `[TIME-RELATED_CONSTANTS]` and
     `[OUTPUT]`; **Advanced** adds `[OPTIONS]`, `[INITITIAL CONDITIONS]`, `[METEO]` and
     `[EVAPORATION]`; **Expert** shows everything. Hidden sections are still saved and
@@ -948,9 +1015,9 @@ the settings — the GUI does not ship the DLL.)*
     uses it.
   - **Expert only**: the settings-file **tabs**, *Settings ▸ Compare Tab* (F8) and
     *RUN CWATM ▸ Create batch*.
-- **Web-style date picker** — the Start/Spin/End fields use a 📅 button + calendar
-  popup (on) or the classic drop-down calendar (off).
-- **Date timeline** — show the three-handle Start/Spin/End timeline below the date
+- **Web-style date picker** — the Start/Spin/End fields use a 📅 button (on) or a
+  drop-down arrow (off); both open the same calendar.
+- **Date timeline** (off by default) — show the three-handle Start/Spin/End timeline below the date
   fields; drag a handle (or click the track) to set a date. The light band behind it is
   the meteo-forcing coverage.
 - **Bookmark Change** — auto-bookmark a line when it is edited.
@@ -968,24 +1035,87 @@ the settings — the GUI does not ship the DLL.)*
 
 **Account**
 
-- **Stay logged in on this computer**, **Count my full CWatM runs (earn points)** and
-  **Record the location of my runs anonymously** (0.5° cells, about 50 km, no name, no
-  date) — see the account window.
-- **Cheat - and get the Expert level without buying it** — every skill level is open,
-  without buying it in the Shop. Works without a login, too. It is **for this session
-  only**: it is never saved, so it is off again the next time CWatM GUI starts.
+- **Stay logged in on this computer**, **Count my full CWatM runs (earn points)**, **Show
+  me on the leaderboard** and **Record the location of my runs anonymously** (0.5° cells,
+  about 50 km, no name, no date) — see [§16](#16-cwatm-account-badges-and-the-shop).
+- **Cheat - and get the Expert level without buying it** — opens every skill level, with or
+  without a login. It is **on at every start**; an untick lasts until the GUI is closed.
+- **Reset MODFLOW reward (the mole)** — lets you earn the mole again.
+
+**CWatM Academy**
+
+- **Enable CWatM Academy** — open the Academy at every start.
+- **Link CWatM Academy to your login** — keep your progress in your account, so it continues
+  on any computer.
+
+**Claude**
+
+- Let Claude read and control the GUI (off by default) — see [§18](#18-working-with-claude).
+
+---
+
+## 15. CWatM Academy
+
+The **CWatM Academy** button in the menu bar opens a guided introduction in ten levels, from
+*Welcome to CWatM* to *Going Expert*. It needs a CWatM account login ([§16](#16-cwatm-account-badges-and-the-shop)).
+
+![The levels of the CWatM Academy](figures/screenshot_academy_levels.png)
+
+- **Levels 1 and 2 are interactive**: you pick a catchment outlet on the map, then run CWatM and
+  look at the water cycle in the real windows of the GUI.
+- **Levels 3 to 10 are not available yet**: they are greyed out in the list. They will explain
+  checking, output variables, results, options, forcing, batch runs and the Expert tools.
+- The Academy and its game use the colour mode of the GUI: Normal, Dark or Mikhail.
+- The Academy sets the skill level to **Beginner**; switch back with the level button whenever
+  you like.
+- Every finished level earns **5 points**, once. With *Link CWatM Academy to your login* your
+  progress continues on any computer. **Start Over** clears the progress, not the points.
+
+**The Field Test** of Level 1 is a small game: find the outlet of one of the world's 100
+largest basins on the map.
+
+- A found basin gives **1000 points**; before that, every wrong click costs its distance in km (at
+  most 1000 for the first, then 500, then 250). *Another basin* costs 500 when the shown
+  one is not found yet.
+- From 5000 points the map starts with the whole world. From 10000 points you see only the
+  **shape** of the basin, not its name.
+- **End test** shows your statistics. The highscore is the record of all users, with the holder's
+  initials.
+
+![The Field Test](figures/screenshot_fieldtest.png)
+
+---
+
+## 16. CWatM Account, Badges and the Shop
+
+The account is **optional**. You log in with your **IIASA Accelerator** account: press **Log
+in** in the menu bar, open the Accelerator login page from the dialog, copy the short code it
+shows and type it into the dialog. CWatM never sees your password. You agree to the privacy notice with a
+tick; it is also under **Help ▸ Privacy policy**.
+
+- **Points**: every successful full run of a new model set-up earns one point - in the main
+  window, a Windowed Run, a batch or on Accelerator - and every finished Academy level five.
+- **River badges** come with the points: Breg 5 · Thames 15 · Morava 30 · Inn 50 · Drava
+  100 · Elbe 200 · Rhine 400 · Ganges 800 · Danube 1500 · Mekong 3000 · Nile 5000 · Amazonas
+  10000.
+- **More badges** (account window ▸ **Addition**): *MoleFlow*, *pySnowClim* and *Glacier OGGM* for
+  runs with that part of the model switched on (bronze with the first, silver at 20, gold at
+  50), and the *Field Test* badge of the Academy.
+- **Leaderboard** (**Info ▸ Leaderboard**, while logged in): the users who chose to take part,
+  under the name they typed, ranked by points.
+- **World map** (**Info ▸ World Map**, for everyone): where CWatM has been run. If you agree, the
+  first gauge of a run that earned a point is counted in a 0.5° cell (about 50 km), without
+  name or date.
 
 ### The Shop
 
-Logged in to your CWatM account (an IIASA Accelerator login), full CWatM runs with a new
-model setup and finished CWatM Academy levels earn **points** and **droplets** 💧, and points
-earn river badges. Once you hold the **Breg** badge, a **Shop** button appears in the menu
+Every point you earn also brings a **droplet** 💧 to spend in the Shop. Once you hold the **Breg** badge, a **Shop** button appears in the menu
 bar, left of your name.
 
 | Item | Price | Note |
 |------|-------|------|
-| Advanced skill level | 20 droplets | |
-| Expert skill level | 40 droplets | needs Advanced first - greyed out until then |
+| Advanced skill level | 10 droplets | |
+| Expert skill level | 20 droplets | needs Advanced first - greyed out until then |
 | Bottle · Trout · Salmon · Otter · Octopus · Catfish · Clownfish · Beaver | 2 · 10 · 20 · 20 · 20 · 30 · 30 · 30 droplets | animals for the live discharge plot; only the ones you can afford are offered |
 | Mole | - | not for sale: the reward for your first successful run with coupled MODFLOW |
 
@@ -1012,7 +1142,108 @@ bar, left of your name.
 
 ---
 
-## 17. Building the Executable and Installer
+## 17. Plugins
+
+Plugins add their own entries to the GUI. Eight come with it, and you can install others.
+They start a few seconds after the GUI. At the *Beginner* level they are not shown.
+
+![The Plugins menu](figures/screenshot_plugins_menu.png)
+
+| Plugin | What it does | Needs |
+|--------|--------------|-------|
+| **Low flow analysis** | Low flows of every station as a table, or as a Word report with figures | a daily `discharge*.csv` |
+| **Report export** | A Word report of the run: settings, discharge at the stations, water balance, mean map | the results in PathOut |
+| **Map animator** | The rivers of a discharge NetCDF as an animated 3D map in your browser | `discharge*.nc` in PathOut |
+| **Map animator2** | The same with precipitation on the ground, a chart and mp4 export | a discharge and a precipitation NetCDF |
+| **Discharge at a station** | A table of all stations: period, mean, lowest and highest discharge | `discharge*.csv` |
+| **Explain that line** | Right-click a line in the editor: Claude explains it | Claude Code |
+| **Explain the result** | Claude describes the results in plain language | Claude Code |
+| **Mascot tips** | An animal gives a short tip about your settings or your run | – |
+
+![A tip from Mascot tips](figures/screenshot_tip.png)
+
+Only the two *Explain* plugins send anything away, and only when you click: the line with the
+lines around it, or a small summary of the results in numbers. They use **Claude Code** on
+your PC with your own Claude login. *Report export* puts Claude's explanation at the top of the
+report while *Explain the result* is turned on; turn that plugin off to keep the report local.
+
+### Low flow analysis
+
+**Plugins ▸ Low flow analysis ▸ Low flow table** lists the low flows of every station:
+percentiles, the 7-day low flow of several return periods, baseflow, trend and drought events.
+**Write a Word report of the low flows** saves them with figures as `low_flow_report.docx` in
+PathOut. It reads the table that `OUT_TSS_Daily = discharge` writes; use a run of ten years or
+more for return periods.
+
+![Low flow table](figures/screenshot_lowflow.png)
+
+### Map animator2
+
+**Plugins ▸ Map animator2 ▸ Animate a discharge NetCDF…** asks for a discharge file (daily or
+monthly) and then for a precipitation file in metres per day; press Cancel there to show the
+rivers only. The page opens in your browser and is saved next to the discharge file
+(`…_animation2.html`).
+
+- Every river stands as a **wall as high as the discharge** of that day; its colour shows whether
+  the day is dry (red) or wet (teal) for that river.
+- **Precipitation** lies on the ground from light grey to blue. Cells with less than 0.5 mm for
+  more than 5 days turn yellow.
+- Drag to turn and tilt, use the wheel to zoom and drag with the right button to move the map.
+- The **chart** shows the basin's mean precipitation (bars) and the discharge (line), one year
+  at a time.
+- **Create mp4** saves the animation as a video (Chrome or Edge).
+
+![Map animator2: discharge as walls, precipitation on the ground](figures/screenshot_map_animator2.png)
+
+### Turning on, installing and uninstalling
+
+**Configure ▸ Plugins…** lists the plugins on the left and shows the selected one on the right.
+
+![The Plugins window](figures/screenshot_plugins.png)
+
+- **Turned on** starts or stops a plugin at once. A plugin that fails three times in a row is
+  stopped and marked **⚠**.
+- **ⓘ** or **Info…** shows the version, author, dates, where it was installed from and its
+  folder.
+
+  ![Plugin information](figures/screenshot_plugin_info.png)
+- **Install from file…** takes **one file** ending in `.cwatm-plugin.zip`: choose it or drop it
+  into the window, without unpacking it. The GUI checks the file and names the author and
+  what the plugin may do. A new plugin starts turned off.
+
+  ![Installing a plugin](figures/screenshot_plugin_install.png)
+- **Uninstall** works for every plugin. One that comes with the GUI moves to *Available*, where
+  **Install** brings it back without a file. The files of any other plugin are deleted.
+- **Save as plugin file…** makes that one file from a plugin, to pass it on.
+
+> **Install only plugins from people you trust**: a plugin has full access to your PC and
+> your Accelerator login.
+
+**Help ▸ Writing plugins** explains how to write your own.
+
+---
+
+## 18. Working with Claude
+
+Claude Desktop or Claude Code can work with the running GUI: read and change the settings,
+check and save them, run CWatM, read the results and open the Analyse windows.
+
+1. Open **Preferences ▸ Claude** and tick **Allow Claude to control the CWatM GUI** (off by
+   default).
+2. Press **Add to Claude Desktop** (then restart Claude Desktop) or **Add to Claude Code**.
+3. Ask Claude, for example *"Set the run to 2001-2005, check the settings and run CWatM"*.
+
+![Preferences, Claude page](figures/screenshot_preferences_claude.png)
+
+- Every change is one **Ctrl+Z**, and is listed in the output box. **● Claude** shows in the menu
+  bar while Claude works.
+- **Start the CWatM GUI when Claude needs it** lets Claude start the GUI.
+- The connection stays on your PC and works for your user account only. What Claude reads
+  becomes part of your Claude conversation.
+
+---
+
+## 19. Building the Executable and Installer
 
 A release is built with the script **`build_release.ps1`**, which copies the source to a
 local build folder (never build on a network drive), runs PyInstaller with
@@ -1036,8 +1267,12 @@ current user's locations. Packaging details are in `documentation/CWatM_GUI_Buil
 
 ---
 
-## 18. Troubleshooting
+## 20. Troubleshooting
 
+- **The Plugins menu is missing** — it appears a few seconds after the start and not at the
+  *Beginner* level; check **Configure ▸ Plugins…** that a plugin is turned on.
+- **The GUI looks frozen** — if it does not answer for a few seconds, the place is written to
+  the diagnostic log (`gui.log`, see below); send that file along with a problem report.
 - **A map or plot is blank** — the map/plot windows need QtWebEngine; behind a
   corporate proxy the tiles are fetched with Python (proxy-proof). If the OSM basemap
   is missing, only the tiles failed — the data overlay and controls still work.
@@ -1068,11 +1303,11 @@ current user's locations. Packaging details are in `documentation/CWatM_GUI_Buil
 
 ---
 
-## 19. Versioning
+## 21. Versioning
 
 The **CWatM GUI** carries its own version number, independent of the CWatM model
-version it drives. The current release is **Version 1.14**. A build made with
-`/creategui` adds a build letter (`1.14.a`, `1.14.b`, …).
+version it drives. The current release is **Version 1.20**. A build made with
+`/creategui` adds a build letter (`1.20.a`, `1.20.b`, …).
 
 You can see it in-app under **Info ▸ About CWatM**, where the **CWatM GUI version** is
 shown above the **CWatM Version** block — the GitHub repository, branch and commit of
@@ -1086,6 +1321,8 @@ disagree. Only this manual — the header above and the table below — needs it
 
 | Version | Date | Notes |
 |---------|------|-------|
+| 1.20.a | 26/12/2026 | New plugins **Low flow analysis** and **Map animator2**; plugins are installed from one file and can all be uninstalled; **Full Waterbalance** with a gear wheel, thematic chapters and new sunbursts (green and blue water, summer / winter half-year); calendar with OK / Cancel; arrow keys move the timelines; updated CWatM model — see [CHANGELOG.md](CHANGELOG.md). |
+| 1.20 | 21/12/2026 | **Plugins**; **Claude** can work with the GUI; **new design** in Normal, Dark and Mikhail with the small map; runs on **Accelerator** count for points; updated CWatM model — see [CHANGELOG.md](CHANGELOG.md). |
 | 1.14 | 02/11/2026 | **Everything open without a login**: Advanced and Expert are free for everyone (the Cheat tick is gone), and the whole **CWatM Academy** runs logged out. **Trout** and **Bottle** are free animals; the Shop sells animals only. **Nearest city** shown next to a station's lon/lat in the Analyse windows — see [CHANGELOG.md](CHANGELOG.md). |
 | 1.13 | 20/10/2026 | **Analyse ▸ Full Waterbalance** (balance table + sunbursts of every part of the water cycle) with **Tools ▸ Add output WaterBalance**; **Chord Analysis** and **Mean Weekly Fluxes** (experimental); Flow Diagram shows channel evaporation; *Add output Watercycle* writes the daily output and appends to an existing line; **Salmon** in the Shop; corrected monthly/yearly WaterCycle output in the bundled CWatM — see [CHANGELOG.md](CHANGELOG.md). |
 | 1.12 | 16/10/2026 | Updated **CWatM model** (new `WaterBalance` output, a more complete WaterCycle, reworked MODFLOW coupling, many bug fixes); Watercycle / Flow Diagram **right-click ▸ Timeseries**; an easier CWatM AI login — see [CHANGELOG.md](CHANGELOG.md). |
@@ -1105,8 +1342,3 @@ disagree. Only this manual — the header above and the table below — needs it
 *This manual is also available in-app under **Help ▸ CWatM GUI Documentation**; the
 shorter feature tour is under **Help ▸ CWatM GUI Features**, and common questions under
 **Help ▸ FAQ**.*
-
-
-
-
-
